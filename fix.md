@@ -121,7 +121,23 @@ Asumsi beban: satu server kecil untuk demo kompetisi dan beberapa freelancer, bu
 
 ---
 
-**Verdict:** Temuan 1–15 sudah ditangani. Fokus berikutnya: uji E2E live dengan `GEMINI_API_KEY` dan SMTP asli, lalu load test ringan sebelum demo publik.
+## Temuan Uji Live (12 Des 2026)
+
+16. **Email klien bisa dihalusinasikan saat Auto-Masking PII aktif** (`app/Services/Agent/AgentService.php:61-85`, `app/Services/Agent/PiiMasker.php:37-42`)
+    - **Apa ini:** Saat masking aktif, email diganti `[EMAIL_1]` sebelum dikirim ke Gemini. Pada uji-02, brief berisi `rani@larasatiwedding.id` tetapi preview menampilkan `rani@larasatiwedding.com`.
+    - **Masalah:** `agent_logs` mencatat `EMAIL:1`, jadi email asli memang tidak terkirim. Model mengembalikan alamat karangan (bukan token), sehingga `unmask` tidak bisa memulihkan domain yang benar. Privasi aman, akurasi tidak. Email ini dipakai untuk invoice & email negosiasi Fase 4.
+    - **Perbaikan:** Kalau masking aktif dan teks asli punya tepat satu email, pakai email asli dari `tokenMap` ketika nilai model bukan hasil unmask token. Alternatif: prompt mewajibkan mengembalikan token apa adanya, lalu validasi. Tambah test.
+    - **Kalau dilewati:** Invoice atau email negosiasi bisa dikirim ke alamat yang salah.
+
+17. **Permintaan "nanti" berharga belum jelas tidak dijadikan red flag** (`app/Services/Agent/AgentService.php:419-422`)
+    - **Apa ini:** Uji-01 (dashboard admin + payment gateway + 10 artikel blog) dan uji-02 (20 konten TikTok sebulan) sama-sama tidak muncul sebagai red flag, padahal harganya belum disepakati.
+    - **Masalah:** Baseline tetap benar (item tidak bocor ke `scope_items`), tetapi risiko future work/add-on tanpa harga jadi tidak terlihat pengguna.
+    - **Perbaikan:** Tambah aturan prompt eksplisit: permintaan lanjutan/pekerjaan "nanti" tanpa harga = red flag minimal medium; sertakan contoh. Tambah test payload.
+    - **Kalau dilewati:** Freelancer melewatkan potensi scope creep saat negosiasi awal.
+
+---
+
+**Verdict:** Temuan 1–15 sudah ditangani. Temuan uji live **#16–#17 masih terbuka** (diputuskan "nanti"). Fokus berikutnya: uji E2E live dengan `GEMINI_API_KEY` dan SMTP asli, lalu load test ringan sebelum demo publik.
 
 **Lean:** -~280 lines, -0 dependencies possible.
 
