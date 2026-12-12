@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Livewire\Dashboard\Overview;
 use App\Livewire\Profile\RateCardSettings;
+use App\Livewire\Projects\ScopeCreepRadar;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -36,6 +37,8 @@ Route::middleware('auth')->group(function () {
         'pageTitle' => 'Smart Project Intake & Red-Flag Auditor',
         'description' => 'Paste chat kesepakatan awal atau unggah PDF kontrak untuk diekstrak dan diaudit secara otomatis menggunakan Gemini 2.5 Flash pada Fase 2.',
     ]))->name('projects.intake');
+
+    Route::get('/projects/{project}/radar', ScopeCreepRadar::class)->name('projects.radar');
 
     Route::get('/approvals', fn () => view('phase-placeholder', [
         'phaseLabel' => 'Dijadwalkan pada Fase 4',

@@ -105,6 +105,14 @@
                                     <p class="text-[11px] text-zinc-400">Belum ada add-on</p>
                                 @endif
                             </div>
+
+                            <a
+                                href="{{ route('projects.radar', $project) }}"
+                                class="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-2xs transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                            >
+                                <span>Scope Radar</span>
+                                <span aria-hidden="true">→</span>
+                            </a>
                         </div>
                     </div>
                 @empty
@@ -157,12 +165,12 @@
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 1: Setup, Skema DB & Profil Rate Card</span>
                     </li>
-                    <li class="flex items-center gap-2.5 text-zinc-600">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700">2</span>
-                        <span>Fase 2: CRUD Proyek & Smart Brief Audit AI</span>
+                    <li class="flex items-center gap-2.5 text-amber-700 font-medium">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] font-semibold text-amber-800">2</span>
+                        <span>Fase 2: CRUD Proyek & Smart Brief Audit AI (Paralel)</span>
                     </li>
-                    <li class="flex items-center gap-2.5 text-zinc-600">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700">3</span>
+                    <li class="flex items-center gap-2.5 text-emerald-700 font-medium">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 3: Scope Creep Radar + Tool Calling</span>
                     </li>
                     <li class="flex items-center gap-2.5 text-zinc-600">

@@ -44,9 +44,9 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 
 ---
 
-## 3. Status Saat Ini — Fase 1 (SELESAI ✅)
+## 3. Status Saat Ini — Fase 1 & Fase 3 (SELESAI ✅)
 
-Hal-hal berikut sudah dibangun dan terverifikasi lulus (`php artisan test` 5/5 passed, `npm run build` sukses):
+### Fase 1 (SELESAI ✅)
 - **Konfigurasi:** `config/sonex.php`, `.env`, `.env.example`, `phpunit.xml` (MySQL `sonex` & `sonex_test`), direktori `storage/app/private/briefs` dan `storage/app/private/invoices`.
 - **Enums (`app/Enums/`):** `ActionStatus`, `ActionType`, `EmailTone`, `ProjectStatus`, `RiskLevel`, `ScopeItemStatus`.
 - **Migrasi (`database/migrations/`):**
@@ -59,46 +59,43 @@ Hal-hal berikut sudah dibangun dan terverifikasi lulus (`php artisan test` 5/5 p
 - **Seeder (`database/seeders/DemoScenarioSeeder.php`):** Akun demo `demo@sonex.app` / `password` + proyek utama skenario PRD (*Landing Page UMKM — Kopi Nusantara*, Rp2.000.000, maks 2x revisi, tanpa dashboard admin) + 1 proyek contoh berisiko tinggi (*Kampanye 4 Video Reels — GlowSkin ID*).
 - **Auth & Base UI:** `AuthController`, `layouts/app.blade.php`, `layouts/guest.blade.php`, Livewire `Dashboard\Overview`, Livewire `Profile\RateCardSettings`, dan route placeholder sementara untuk `/projects`, `/projects/intake`, `/approvals` di `routes/web.php`.
 
+### Fase 3 (SELESAI ✅ — Terverifikasi 15/15 tests, 90 assertions, `npm run build` sukses)
+- **Fondasi AI Bersama (`app/Services/Agent/`):**
+  - `Exceptions/GeminiApiException.php`, `GeminiClient.php` (REST asli `v1beta/models/{model}:generateContent` dengan `x-goog-api-key`, retry 429/503, `generateContent()` + `generateJson()` + `decodeJsonText()`), `PiiMasker.php`, dan `AgentTraceLogger.php`.
+- **Tool Calling Engine & Guardrail HITL:**
+  - `Contracts/AgentToolInterface.php`, `ToolRegistry.php` (memblokir keras registrasi `generate_invoice_pdf` & `send_client_email`), `Data/ScopeCreepAnalysisResult.php`.
+  - Safe tools: `Tools/GetProjectBaselineTool.php`, `Tools/CalculateAddonPriceTool.php`, `Tools/CreateApprovalTaskTool.php` (`PENDING_APPROVAL` + `STOP_FOR_APPROVAL`).
+  - `AgentService.php`: `buildScopeCreepRegistry()` & `analyzeScopeCreep()` (multi-turn loop dengan **HITL Hard Stop** & penanganan jalur **In-Scope**).
+- **UI Livewire & Routing:**
+  - `App\Livewire\Projects\ScopeCreepRadar` (`GET /projects/{project}/radar`, juga siap di-embed di `ProjectShow` via `<livewire:projects.scope-creep-radar :project="$project" :embedded="true" />`).
+  - `App\Livewire\Agent\LiveAgentTrace` (timeline kronologis `agent_logs` + payload JSON expandable + switcher sesi trace).
+  - Tombol **Scope Radar →** di setiap kartu proyek pada `Dashboard\Overview`.
+- **Automated Tests:** `PiiMaskerTest`, `CalculateAddonPriceToolTest`, dan `ScopeCreepHitlGuardrailTest`.
+- **Catatan Uji Live:** Kode 100% terhubung ke Gemini API asli; tinggal isi `GEMINI_API_KEY` di `.env` lokal untuk uji klik langsung ke server Gemini.
+
 ---
 
 ## 4. Langkah-Langkah Selanjutnya (Roadmap Eksekusi)
 
-Kerjakan secara bertahap satu fase per siklus. Selesaikan dan verifikasi tiap fase sebelum lanjut ke fase berikutnya.
-
-### Fase 2: CRUD Proyek & Smart Brief Audit (Modul 1) — **NEXT**
-1. **Fondasi Layer AI & Brief (`app/Services/`):**
-   - `app/Services/Agent/Exceptions/GeminiApiException.php` — exception terstruktur (API key kosong, timeout, HTTP error).
-   - `app/Services/Agent/GeminiClient.php` — HTTP client asli ke `v1beta/models/{model}:generateContent` yang mendukung `systemInstruction`, `contents`, `tools.functionDeclarations`, dan `responseMimeType: application/json` + retry terbatas (429/503).
-   - `app/Services/Agent/PiiMasker.php` — deteksi & masking email, nomor HP/WA, NIK, dan nomor rekening (`[EMAIL_1]`, `[PHONE_1]`, dll.) + method `unmask()` dengan peta token.
-   - `app/Services/Agent/AgentTraceLogger.php` — pencatatan kronologis ke `agent_logs` berdasarkan `run_id` UUID (step order, tool name, status, detail JSON, `duration_ms`).
+### Fase 2: CRUD Proyek & Smart Brief Audit (Modul 1) — **SEDANG DIKERJAKAN PARALEL OLEH TIM**
+*Catatan: `GeminiApiException`, `GeminiClient`, `PiiMasker`, dan `AgentTraceLogger` sudah tersedia di `app/Services/Agent/` dari Fase 3 — gunakan ulang kelas tersebut agar tidak duplikat.*
+1. **Layer Brief & Audit (`app/Services/`):**
    - `app/Services/Brief/BriefParserService.php` — ekstraksi teks bersih dari unggahan PDF menggunakan `smalot/pdfparser` dan simpan file ke `storage/app/private/briefs/`.
    - `app/Services/Agent/Tools/AuditBriefRisksTool.php` — validasi hasil ekstraksi + pembobotan skor risiko (0–100) dan pemetaan `RiskLevel::fromScore()`.
-   - `app/Services/Agent/AgentService.php` — implementasi awal `auditBrief(User $user, string $rawText, ?string $pdfPath, bool $maskPii)` yang memanggil Gemini 2.5 Flash untuk mengekstrak field proyek, `scope_items` awal, `red_flags[]`, `risk_score`, dan `audit_summary`.
+   - Tambahkan method `auditBrief(User $user, string $rawText, ?string $pdfPath, bool $maskPii)` ke `app/Services/Agent/AgentService.php` (pertahankan `analyzeScopeCreep()` yang sudah ada).
 2. **UI Livewire & Routing:**
    - `App\Livewire\Projects\ProjectIndex` (`GET /projects`) — daftar proyek dengan filter status & `risk_level`, pencarian, dan aksi cepat.
    - `App\Livewire\Projects\ProjectIntake` (`GET /projects/intake`) — tab **Paste Chat Kesepakatan** & **Unggah PDF Brief**, toggle **Auto-Masking PII**, tombol **Audit dengan AI**, panel preview hasil ekstraksi + Red Flags + Skor Risiko (bisa diedit manual oleh user), lalu tombol **Simpan Proyek & Baseline**.
-   - `App\Livewire\Projects\ProjectShow` (`GET /projects/{project}`) — detail proyek, edit data proyek/status, tambah/hapus/edit `scope_items` baseline, kontrol counter `used_revisions / max_revisions`, daftar Red Flags, dan slot tab untuk **Scope Creep Radar** (Fase 3).
-   - Ganti route placeholder `/projects` dan `/projects/intake` di `routes/web.php`, serta sambungkan link detail proyek dari Dashboard `Overview`.
+   - `App\Livewire\Projects\ProjectShow` (`GET /projects/{project}`) — detail proyek, edit data proyek/status, tambah/hapus/edit `scope_items` baseline, kontrol counter `used_revisions / max_revisions`, daftar Red Flags, dan embed `<livewire:projects.scope-creep-radar :project="$project" :embedded="true" />`.
+   - Ganti route placeholder `/projects` dan `/projects/intake` di `routes/web.php` (pertahankan route `/projects/{project}/radar`), serta sambungkan link detail proyek dari Dashboard `Overview`.
 3. **Verifikasi Fase 2:**
-   - Unit test `PiiMaskerTest` dan Feature test `ProjectCrudAndAuditTest` (menguji CRUD proyek, upload/parse brief, dan alur audit dengan `Http::fake()`).
+   - Feature test `ProjectCrudAndAuditTest` (menguji CRUD proyek, upload/parse brief, dan alur audit dengan `Http::fake()`).
    - Uji manual dengan `GEMINI_API_KEY` asli di `.env`.
 
-### Fase 3: Scope Creep Radar + Real Tool Calling + Live Agent Trace (Modul 2)
-1. **Tool Calling Engine (`app/Services/Agent/`):**
-   - `app/Services/Agent/Contracts/AgentToolInterface.php` (`name()`, `declaration()`, `execute(array $arguments, array $context)`).
-   - `app/Services/Agent/ToolRegistry.php` — registrasi safe tools, export `functionDeclarations`, dan eksekusi tool dengan pencatatan durasi.
-   - `app/Services/Agent/Tools/GetProjectBaselineTool.php` — baca `projects`, `baselineScopeItems`, revisi, dan `users.hourly_rate` dari MySQL.
-   - `app/Services/Agent/Tools/CalculateAddonPriceTool.php` — kalkulator deterministik PHP (`estimated_hours * hourly_rate * complexity_multiplier`, pembulatan ke kelipatan `config('sonex.pricing.rounding_increment')`).
-   - `app/Services/Agent/Tools/CreateApprovalTaskTool.php` — membuat record `agent_actions` berstatus `PENDING_APPROVAL` (berisi `comparison_data`, 3 varian draf email berdasarkan `EmailTone`, rincian item invoice, `final_addon_fee`, `invoice_number`), menulis trace `waiting_hitl`, dan mengembalikan sinyal `STOP_FOR_APPROVAL`.
-   - Lengkapi `AgentService::analyzeScopeCreep(Project $project, string $clientMessage, bool $maskPii)` dengan loop multi-turn `functionCall` → `functionResponse` (maks. `config('sonex.gemini.max_iterations')`) dan **HITL Hard Stop** saat `create_approval_task` dipanggil, plus penanganan kasus **In-Scope** (tidak membuat invoice add-on).
-2. **UI Livewire:**
-   - `App\Livewire\Projects\ScopeCreepRadar` — input chat permintaan baru klien, toggle Auto-Masking PII, tombol **Analisis Scope Creep**, tampilan **Side-by-Side Comparison** (Kesepakatan Awal vs Permintaan Baru), badge `In-Scope` / `Out-of-Scope`, rincian perhitungan tarif, dan CTA langsung ke Approval Center.
-   - `App\Livewire\Agent\LiveAgentTrace` — panel sisi kanan yang menampilkan setiap langkah `agent_logs` berdasarkan `run_id` terbaru secara kronologis (status ikon, nama tool, durasi ms, ringkasan payload).
-3. **Verifikasi Fase 3:**
-   - Unit test `CalculateAddonPriceToolTest` dan Feature test `ScopeCreepHitlGuardrailTest` (memastikan loop multi-turn berhenti pada `PENDING_APPROVAL` dan tool privileged tidak pernah terdaftar di deklarasi Gemini).
-   - Uji langsung dengan skenario PRD (*"Landing Page UMKM"* + chat *"bikinin dashboard admin & ubah semua ilustrasi, deadline besok"*).
+### Fase 3: Scope Creep Radar + Real Tool Calling + Live Agent Trace (Modul 2) — **SELESAI ✅**
+- Seluruh komponen engine, safe tools, guardrail HITL, Livewire UI (`ScopeCreepRadar` & `LiveAgentTrace`), route `/projects/{project}/radar`, dan test suite sudah selesai & lulus.
 
-### Fase 4: Approval Center + DomPDF + Laravel Mail + E2E Verification (Modul 3 & 4)
+### Fase 4: Approval Center + DomPDF + Laravel Mail + E2E Verification (Modul 3 & 4) — **NEXT**
 1. **Eksekusi Pasca-Approval (`app/Services/`, `app/Mail/`, `app/Http/Controllers/`):**
    - `resources/views/pdf/addon-invoice.blade.php` — template PDF Invoice / Addendum resmi SONEX (layout bersih, nomor invoice, identitas freelancer & klien, tabel rincian add-on, total Rupiah, catatan termin).
    - `app/Services/Agent/Tools/GenerateInvoicePdfTool.php` — render & simpan PDF via `barryvdh/laravel-dompdf` ke `storage/app/private/invoices/{invoice_number}.pdf`.
