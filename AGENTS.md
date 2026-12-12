@@ -98,7 +98,7 @@ Kerjakan secara bertahap satu fase per siklus. Selesaikan dan verifikasi tiap fa
    - Unit test `CalculateAddonPriceToolTest` dan Feature test `ScopeCreepHitlGuardrailTest` (memastikan loop multi-turn berhenti pada `PENDING_APPROVAL` dan tool privileged tidak pernah terdaftar di deklarasi Gemini).
    - Uji langsung dengan skenario PRD (*"Landing Page UMKM"* + chat *"bikinin dashboard admin & ubah semua ilustrasi, deadline besok"*).
 
-### Fase 4: Approval Center + DomPDF + Laravel Mail + E2E Verification (Modul 3 & 4)
+### Fase 4: Approval Center + DomPDF + Laravel Mail + E2E Verification (Modul 3 & 4) — **SELESAI (kode + test) ✅ / E2E SMTP+Gemini manual pending**
 1. **Eksekusi Pasca-Approval (`app/Services/`, `app/Mail/`, `app/Http/Controllers/`):**
    - `resources/views/pdf/addon-invoice.blade.php` — template PDF Invoice / Addendum resmi SONEX (layout bersih, nomor invoice, identitas freelancer & klien, tabel rincian add-on, total Rupiah, catatan termin).
    - `app/Services/Agent/Tools/GenerateInvoicePdfTool.php` — render & simpan PDF via `barryvdh/laravel-dompdf` ke `storage/app/private/invoices/{invoice_number}.pdf`.

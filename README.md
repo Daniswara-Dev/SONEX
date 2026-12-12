@@ -144,10 +144,10 @@ SONEX/
 │       ├── livewire/                           [✓ / Fase 2-4] Template Blade komponen Livewire
 │       ├── emails/client-negotiation.blade.php [Fase 4] Template HTML email ke klien
 │       └── pdf/addon-invoice.blade.php         [Fase 4] Template resmi PDF Invoice / Addendum (DomPDF)
-├── routes/web.php                              [✓] Routing halaman auth, dashboard, projects, approvals & settings
+├── routes/web.php                              [✓] Routing auth, dashboard & settings; placeholder projects/approvals (Fase 2/4)
 ├── storage/app/private/
-│   ├── briefs/                                 [✓] Penyimpanan file PDF brief yang diunggah
-│   └── invoices/                               [✓] Output file PDF invoice hasil generate DomPDF
+│   ├── briefs/                                 [Fase 2] Penyimpanan file PDF brief yang diunggah (dibuat saat upload)
+│   └── invoices/                               [Fase 4] Output file PDF invoice hasil generate DomPDF
 └── tests/                                      [✓ / Fase 2-4] Unit & Feature tests (MySQL sonex_test)
 ```
 
@@ -185,7 +185,7 @@ Agar pembagian kerja jelas dan minim konflik file:
 
 ## 7. Tech Stack
 
-- **Backend:** Laravel 13 (PHP 8.5+)
+- **Backend:** Laravel 13 (PHP 8.3+, diuji pada PHP 8.5)
 - **Frontend:** Blade + Livewire 4 + Alpine.js + Tailwind CSS v4 (Vite)
 - **Database:** MySQL / MariaDB
 - **AI Engine:** Google Gemini 2.5 Flash API (*Native Function Calling* via Laravel `Http` Client)
@@ -196,7 +196,7 @@ Agar pembagian kerja jelas dan minim konflik file:
 ## 8. Cara Setup & Menjalankan Lokal
 
 ### Prasyarat
-- PHP 8.2+ (dengan ekstensi `pdo_mysql`, `gd`, `dom`, `mbstring`, `xml`, `zip`, `curl`, `fileinfo`)
+- PHP 8.3+ (diuji pada PHP 8.5; dengan ekstensi `pdo_mysql`, `gd`, `dom`, `mbstring`, `xml`, `zip`, `curl`, `fileinfo`)
 - Composer, Node.js & npm
 - MySQL / MariaDB aktif
 

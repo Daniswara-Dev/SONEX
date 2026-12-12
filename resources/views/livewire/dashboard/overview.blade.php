@@ -145,7 +145,7 @@
 
                 @if (! $geminiConfigured)
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-                        Isi <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> pada file <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> sebelum menjalankan fitur Audit Brief (Fase 2) & Scope Creep Radar (Fase 3).
+                        Isi <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> pada file <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> sebelum menjalankan fitur AI (Audit Brief Fase 2, Scope Creep Fase 3, regenerasi draf email Fase 4).
                     </div>
                 @endif
             </div>
@@ -165,9 +165,9 @@
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700">3</span>
                         <span>Fase 3: Scope Creep Radar + Tool Calling</span>
                     </li>
-                    <li class="flex items-center gap-2.5 text-zinc-600">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700">4</span>
-                        <span>Fase 4: Approval Center + DomPDF + Mail</span>
+                    <li class="flex items-center gap-2.5 text-emerald-700 font-medium">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
+                        <span>Fase 4: Approval Center + DomPDF + Mail <span class="font-normal text-emerald-600">(kode+test)</span></span>
                     </li>
                 </ol>
             </div>

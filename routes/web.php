@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\InvoiceController;
+use App\Livewire\Approvals\ApprovalCenter;
 use App\Livewire\Dashboard\Overview;
 use App\Livewire\Profile\RateCardSettings;
 use Illuminate\Support\Facades\Route;
@@ -37,9 +39,7 @@ Route::middleware('auth')->group(function () {
         'description' => 'Paste chat kesepakatan awal atau unggah PDF kontrak untuk diekstrak dan diaudit secara otomatis menggunakan Gemini 2.5 Flash pada Fase 2.',
     ]))->name('projects.intake');
 
-    Route::get('/approvals', fn () => view('phase-placeholder', [
-        'phaseLabel' => 'Dijadwalkan pada Fase 4',
-        'pageTitle' => 'Approval Center (Human-in-the-Loop)',
-        'description' => 'Antrean eksekusi PENDING_APPROVAL, editor gaya bahasa email, preview PDF Invoice DomPDF, dan eksekusi pengiriman email akan diaktifkan pada Fase 4.',
-    ]))->name('approvals.index');
+    Route::get('/approvals', ApprovalCenter::class)->name('approvals.index');
+    Route::get('/approvals/{action}/preview-pdf', [InvoiceController::class, 'preview'])->name('approvals.preview-pdf');
+    Route::get('/approvals/{action}/download-pdf', [InvoiceController::class, 'download'])->name('approvals.download-pdf');
 });
