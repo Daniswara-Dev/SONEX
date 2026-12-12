@@ -15,6 +15,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -125,11 +126,13 @@ class ProjectIntake extends Component
                 $this->maskPii,
             );
         } catch (GeminiApiException|InvalidArgumentException $exception) {
+            $this->discardBriefFile();
             $this->auditError = $exception->getMessage();
 
             return;
         } catch (Throwable $exception) {
             report($exception);
+            $this->discardBriefFile();
             $this->auditError = 'Audit gagal karena kesalahan tak terduga. Coba lagi beberapa saat.';
 
             return;
@@ -261,9 +264,9 @@ class ProjectIntake extends Component
 
     private function resetAuditPreview(): void
     {
+        $this->discardBriefFile();
         $this->audited = false;
         $this->runId = null;
-        $this->briefFilePath = null;
         $this->title = '';
         $this->clientName = '';
         $this->clientEmail = '';
@@ -275,5 +278,17 @@ class ProjectIntake extends Component
         $this->auditSummary = '';
         $this->scopeItems = [];
         $this->redFlags = [];
+    }
+
+    private function discardBriefFile(): void
+    {
+        if ($this->briefFilePath === null) {
+            return;
+        }
+
+        Storage::disk((string) config('sonex.storage.briefs_disk', 'local'))
+            ->delete($this->briefFilePath);
+
+        $this->briefFilePath = null;
     }
 }

@@ -145,43 +145,6 @@ class GeminiClient
     }
 
     /**
-     * Convenience helper for structured JSON generation (accepts string prompt or Gemini contents array).
-     *
-     * @param  string|array<int, array<string, mixed>>  $promptOrContents
-     * @param  array<string, mixed>|null  $responseSchema
-     * @return array<string, mixed>
-     */
-    public function generateJson(
-        string $systemInstruction,
-        string|array $promptOrContents,
-        ?array $responseSchema = null,
-    ): array {
-        $contents = is_string($promptOrContents)
-            ? [[
-                'role' => 'user',
-                'parts' => [['text' => $promptOrContents]],
-            ]]
-            : $promptOrContents;
-
-        $generationConfig = [
-            'temperature' => 0.2,
-            'responseMimeType' => 'application/json',
-        ];
-
-        if ($responseSchema !== null) {
-            $generationConfig['responseSchema'] = $responseSchema;
-        }
-
-        $result = $this->generateContent(
-            systemInstruction: $systemInstruction,
-            contents: $contents,
-            generationConfig: $generationConfig,
-        );
-
-        return self::decodeJson(self::extractText($result));
-    }
-
-    /**
      * Extract text from either generateContent() normalized array or raw Gemini JSON response.
      *
      * @param  array<string, mixed>  $response

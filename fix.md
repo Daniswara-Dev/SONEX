@@ -84,31 +84,36 @@ Asumsi beban: satu server kecil untuk demo kompetisi dan beberapa freelancer, bu
 
 ## Nice to have
 
-11. **Simulasi rate card hardcode multiplier 1.25** (`app/Livewire/Profile/RateCardSettings.php:49`, `config/sonex.php:18-22`)
+11. **[SELESAI ✅] Simulasi rate card hardcode multiplier 1.25** (`app/Livewire/Profile/RateCardSettings.php:49`, `config/sonex.php:18-22`)
+    - **Status:** Estimasi memakai `config('sonex.pricing.complexity_multipliers.medium', 1.25)`; label UI ikut config; test dengan multiplier 1.3.
     - **Apa ini:** `getSampleAddonEstimateProperty` memakai `4 * 1.25`; config punya `complexity_multipliers.medium = 1.25`.
     - **Masalah:** Ubah config ke 1.3, preview UI tetap 1.25; kalkulator Fase 3 akan memakai 1.3. Dua angka berbeda untuk aturan yang sama.
     - **Perbaikan:** `config('sonex.pricing.complexity_multipliers.medium', 1.25)`.
     - **Kalau dilewati:** Estimasi yang dilihat user tidak cocok dengan invoice.
 
-12. **Pesan error parser PDF mentah ditampilkan ke user** (`app/Services/Brief/BriefParserService.php:37-41`; `BriefParseException.php:9-12` tidak dipakai)
+12. **[SELESAI ✅] Pesan error parser PDF mentah ditampilkan ke user** (`app/Services/Brief/BriefParserService.php:37-41`; `BriefParseException.php:9-12` tidak dipakai)
+    - **Status:** Exception asli di-`report()` lalu dilempar `BriefParseException::unreadablePdf()`; test memastikan pesan generik.
     - **Apa ini:** Semua exception parser dibungkus jadi pesan yang ditampilkan di `auditError`.
     - **Masalah:** Pesan parser bisa memuat path internal atau detail teknis; `BriefParseException::unreadablePdf()` sudah ada tetapi tidak pernah dipakai.
     - **Perbaikan:** `report($exception); throw BriefParseException::unreadablePdf();`.
     - **Kalau dilewati:** Info internal bocor sedikit dan pesan ke user membingungkan.
 
-13. **File PDF tertinggal saat audit gagal atau draft ditinggalkan** (`app/Services/Brief/BriefParserService.php:21-27`, `app/Livewire/Projects/ProjectIntake.php:88`)
+13. **[SELESAI ✅] File PDF tertinggal saat audit gagal atau draft ditinggalkan** (`app/Services/Brief/BriefParserService.php:21-27`, `app/Livewire/Projects/ProjectIntake.php:88`)
+    - **Status:** File dihapus saat parse gagal, audit Gemini gagal, atau audit diulang (`discardBriefFile()`). Belum ada fitur hapus proyek, jadi cleanup saat proyek dihapus tidak relevan.
     - **Apa ini:** File disimpan sebelum parsing dan sebelum panggilan Gemini; tidak ada pembersihan.
     - **Masalah:** Setiap audit gagal/retry meninggalkan file baru; proyek yang dihapus juga tidak menghapus PDF-nya. Storage tumbuh tanpa pemilik.
     - **Perbaikan:** Parse dulu dari file temporary upload; simpan ke disk hanya setelah audit sukses dan proyek disimpan. Atau hapus file di cabang gagal.
     - **Kalau dilewati:** Storage `briefs/` penuh file yatim.
 
-14. **Sekitar 280 baris kode mati** (`resources/views/welcome.blade.php:1-223`, `tests/Unit/ExampleTest.php`, `app/Services/Agent/GeminiClient.php:107-116`, `app/DTOs/*.php`)
+14. **[SELESAI ✅] Sekitar 280 baris kode mati** (`resources/views/welcome.blade.php:1-223`, `tests/Unit/ExampleTest.php`, `app/Services/Agent/GeminiClient.php:107-116`, `app/DTOs/*.php`)
+    - **Status:** `welcome.blade.php`, `ExampleTest.php`, `GeminiClient::generateJson()`, dan dua `toArray()` DTO dihapus; method Fase 3/4 tetap.
     - **Apa ini:** `welcome.blade.php` tidak punya route; `tests/Unit/ExampleTest.php` hanya `assertTrue(true)`; `generateJson()` dan dua `toArray()` tidak dipanggil.
     - **Masalah:** Kode mati tetap harus dibaca dan dirawat; halaman welcome adalah sisa scaffold Laravel.
     - **Perbaikan:** Hapus. Pertahankan method Fase 3/4 yang sudah direncanakan (`approvedActions`, `agentLogs`, `ActionStatus::canBe...`).
     - **Kalau dilewati:** Tidak ada yang rusak; repo hanya lebih besar dari perlu.
 
-15. **Dokumen repo bertentangan dengan kode** (`README.md:272`, `CLAUDE.md:39-44`)
+15. **[SELESAI ✅] Dokumen repo bertentangan dengan kode** (`README.md:272`, `CLAUDE.md:39-44`)
+    - **Status:** README sudah mencentang Fase 2; `CLAUDE.md` diganti satu baris penunjuk ke `AGENTS.md`.
     - **Apa ini:** README masih mencentang kosong Fase 2, padahal sudah selesai; `CLAUDE.md` menyuruh agent menjalankan `composer require laravel/boost --dev` dan `boost:install`.
     - **Masalah:** Juri/rekan tim bisa mengira Fase 2 belum jalan; agent yang mengikuti `CLAUDE.md` menambah dependency dan mengubah repo sebelum mengerjakan tugas, bertentangan dengan AGENTS global.
     - **Perbaikan:** Centang Fase 2 di README; hapus `CLAUDE.md` atau ganti dengan satu baris yang menunjuk ke `AGENTS.md`.
@@ -116,7 +121,7 @@ Asumsi beban: satu server kecil untuk demo kompetisi dan beberapa freelancer, bu
 
 ---
 
-**Verdict:** Perbaiki 1–3 dulu; itu menyentuh data kontrak dan privasi. Lalu 4–10 sebelum repo dipakai tim atau demo publik; sisanya bisa bertahap.
+**Verdict:** Temuan 1–15 sudah ditangani. Fokus berikutnya: uji E2E live dengan `GEMINI_API_KEY` dan SMTP asli, lalu load test ringan sebelum demo publik.
 
 **Lean:** -~280 lines, -0 dependencies possible.
 

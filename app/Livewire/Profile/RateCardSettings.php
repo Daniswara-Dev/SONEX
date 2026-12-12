@@ -46,7 +46,8 @@ class RateCardSettings extends Component
 
     public function getSampleAddonEstimateProperty(): int
     {
-        $raw = (int) round($this->hourly_rate * 4 * 1.25);
+        $multiplier = (float) config('sonex.pricing.complexity_multipliers.medium', 1.25);
+        $raw = (int) round($this->hourly_rate * 4 * $multiplier);
         $step = (int) config('sonex.pricing.rounding_increment', 50000);
 
         return (int) (ceil($raw / $step) * $step);

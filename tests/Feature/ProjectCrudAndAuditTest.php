@@ -11,6 +11,8 @@ use App\Models\AgentLog;
 use App\Models\Project;
 use App\Models\ScopeItem;
 use App\Models\User;
+use App\Services\Brief\BriefParserService;
+use App\Services\Brief\Exceptions\BriefParseException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -135,6 +137,47 @@ class ProjectCrudAndAuditTest extends TestCase
         $project = Project::query()->firstOrFail();
 
         $this->assertSame(30000, mb_strlen($project->raw_brief));
+    }
+
+    public function test_failed_audit_deletes_uploaded_pdf_file(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+
+        Http::fake([
+            '*generativelanguage.googleapis.com*' => Http::response(['error' => ['message' => 'invalid api key']], 400),
+        ]);
+
+        $pdf = Pdf::loadHTML('<p>'.str_repeat('Kesepakatan proyek desain dengan revisi terbatas. ', 20).'</p>')->output();
+
+        Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('mode', 'pdf')
+            ->set('briefPdf', UploadedFile::fake()->createWithContent('brief-gagal.pdf', $pdf))
+            ->call('auditWithAi')
+            ->assertSet('audited', false);
+
+        $this->assertCount(0, Storage::disk('local')->allFiles());
+    }
+
+    public function test_unreadable_pdf_returns_safe_message_and_removes_file(): void
+    {
+        Storage::fake('local');
+
+        $file = UploadedFile::fake()->createWithContent('rusak.pdf', 'bukan file pdf');
+
+        try {
+            (new BriefParserService)->parse($file);
+            $this->fail('Expected BriefParseException for an unreadable PDF.');
+        } catch (BriefParseException $exception) {
+            $this->assertSame(
+                'File PDF tidak dapat dibaca. Pastikan file tidak rusak atau terenkripsi.',
+                $exception->getMessage(),
+            );
+        }
+
+        $this->assertCount(0, Storage::disk('local')->allFiles());
     }
 
     public function test_audit_failure_is_reported_and_never_saves_a_project(): void

@@ -25,27 +25,4 @@ class BriefAuditResult
         public readonly string $auditSummary,
         public readonly ?string $briefFilePath = null,
     ) {}
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function toArray(): array
-    {
-        return [
-            'run_id' => $this->runId,
-            'title' => $this->title,
-            'client_name' => $this->clientName,
-            'client_email' => $this->clientEmail,
-            'base_budget' => $this->baseBudget,
-            'max_revisions' => $this->maxRevisions,
-            'deadline' => $this->deadline,
-            'scope_items' => $this->scopeItems,
-            'red_flags' => $this->redFlags,
-            'risk_score' => $this->riskScore,
-            'risk_level' => $this->riskLevel->value,
-            'risk_level_label' => $this->riskLevel->label(),
-            'audit_summary' => $this->auditSummary,
-            'brief_file_path' => $this->briefFilePath,
-        ];
-    }
 }

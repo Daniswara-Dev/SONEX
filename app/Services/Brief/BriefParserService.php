@@ -26,7 +26,13 @@ class BriefParserService
             throw new BriefParseException('Gagal menyimpan file brief ke storage.');
         }
 
-        $text = $this->extractText(Storage::disk($disk)->path($path));
+        try {
+            $text = $this->extractText(Storage::disk($disk)->path($path));
+        } catch (BriefParseException $exception) {
+            Storage::disk($disk)->delete($path);
+
+            throw $exception;
+        }
 
         return new BriefParseResult($path, $text);
     }
@@ -37,10 +43,9 @@ class BriefParserService
             $pdf = (new Parser)->parseFile($absolutePath);
             $text = $pdf->getText();
         } catch (Throwable $exception) {
-            throw new BriefParseException(
-                'File PDF tidak dapat dibaca: '.$exception->getMessage(),
-                previous: $exception,
-            );
+            report($exception);
+
+            throw BriefParseException::unreadablePdf();
         }
 
         $normalized = $this->normalize($text);

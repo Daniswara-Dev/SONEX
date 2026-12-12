@@ -62,6 +62,17 @@ class Phase1FoundationTest extends TestCase
             ->assertOk();
     }
 
+    public function test_sample_addon_estimate_uses_configured_multiplier(): void
+    {
+        config(['sonex.pricing.complexity_multipliers.medium' => 1.3]);
+
+        $user = User::factory()->create(['hourly_rate' => 100000]);
+
+        Livewire::actingAs($user)
+            ->test(RateCardSettings::class)
+            ->assertSee('Rp550.000');
+    }
+
     public function test_user_can_update_rate_card_and_privacy_settings(): void
     {
         $user = User::factory()->create([

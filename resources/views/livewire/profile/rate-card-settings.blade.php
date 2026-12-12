@@ -55,7 +55,7 @@
                 </div>
 
                 <div class="rounded-xl border border-zinc-200 bg-white px-4 py-2.5">
-                    <p class="text-[11px] font-medium text-zinc-500">Simulasi Add-On (4 jam × Kompleksitas Medium 1.25×)</p>
+                    <p class="text-[11px] font-medium text-zinc-500">Simulasi Add-On (4 jam × Kompleksitas Medium {{ (float) config('sonex.pricing.complexity_multipliers.medium', 1.25) }}×)</p>
                     <p class="mt-0.5 text-lg font-bold text-zinc-950 tabular-nums">
                         {{ \App\Models\Project::formatRupiah($this->sampleAddonEstimate) }}
                     </p>

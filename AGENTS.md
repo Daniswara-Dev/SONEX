@@ -4,7 +4,7 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 
 > ## ⚠️ Catatan Audit (`fix.md`)
 >
-> File [`fix.md`](fix.md) memuat hasil audit repo (15 temuan berurut prioritas dari pengerjaan Fase 2). Temuan **Must fix #1–3 sudah diselesaikan & dilengkapi test regresi** saat integrasi Fase 1–4. Prioritaskan **Should fix #4–10** sebelum demo publik. Nomor temuan di `fix.md` adalah referensi tetap — jangan dinomori ulang.
+> File [`fix.md`](fix.md) memuat hasil audit repo (15 temuan berurut prioritas). Seluruh temuan **#1–#15 sudah diselesaikan** dan dilengkapi test regresi. Langkah berikutnya adalah uji E2E live dengan kredensial asli (lihat §4).
 
 ---
 
@@ -96,7 +96,7 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
    - Isi `GEMINI_API_KEY` dan konfigurasi SMTP (`MAIL_MAILER=smtp`, Gmail App Password / Mailtrap / Resend) pada `.env` lokal.
    - Uji alur demo lengkap PRD: Smart Brief Audit → Scope Creep Radar → Review & ubah nominal di Approval Center → **Approve & Execute** → verifikasi email + PDF Invoice benar-benar masuk ke inbox tujuan.
 2. **Hardening Pra-Demo ([`fix.md`](fix.md)):**
-   - Must fix **#1–3** sudah selesai; lanjutkan **Should fix #4–10** (rate limit login/AI, konsistensi skor risiko, dll.) sebelum presentasi publik.
+   - Seluruh temuan **#1–#15** sudah diselesaikan dan dilengkapi test. Fokus berikutnya: uji E2E live dan load test ringan.
 
 ---
 
