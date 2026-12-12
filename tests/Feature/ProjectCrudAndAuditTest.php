@@ -1,0 +1,333 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ProjectStatus;
+use App\Enums\RiskLevel;
+use App\Livewire\Projects\ProjectIndex;
+use App\Livewire\Projects\ProjectIntake;
+use App\Livewire\Projects\ProjectShow;
+use App\Models\AgentLog;
+use App\Models\Project;
+use App\Models\ScopeItem;
+use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ProjectCrudAndAuditTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['sonex.gemini.api_key' => 'test-gemini-key']);
+    }
+
+    public function test_user_can_audit_pasted_brief_with_pii_masking_and_save_baseline(): void
+    {
+        $user = User::factory()->create(['auto_mask_pii' => true]);
+
+        $this->fakeGemini($this->auditPayload());
+
+        $component = Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('briefText', 'Kesepakatan Landing Page: nilai Rp2.000.000, DP 50%. Hubungi budi.kopi@example.com atau WA 0812-3456-7890. Revisi maksimal 2 kali, deadline 14 hari.')
+            ->set('maskPii', true)
+            ->call('auditWithAi')
+            ->assertHasNoErrors()
+            ->assertSet('audited', true)
+            ->assertSet('title', 'Landing Page UMKM — Kopi Nusantara')
+            ->assertSet('riskScore', 78)
+            ->assertSet('riskLevel', RiskLevel::HIGH_RISK->value)
+            ->assertSet('clientEmail', 'budi.kopi@example.com');
+
+        $this->assertIsString($component->get('runId'));
+
+        $component->call('saveProject')->assertHasNoErrors();
+
+        $project = Project::query()->firstOrFail();
+
+        $this->assertSame($user->id, $project->user_id);
+        $this->assertSame('budi.kopi@example.com', $project->client_email);
+        $this->assertSame(2000000, $project->base_budget);
+        $this->assertSame(78, $project->risk_score);
+        $this->assertSame(RiskLevel::HIGH_RISK, $project->risk_level);
+        $this->assertSame(ProjectStatus::ACTIVE, $project->status);
+        $this->assertCount(2, $project->red_flags);
+        $this->assertSame(2, $project->scopeItems()->count());
+        $this->assertSame(0, $project->scopeItems()->where('is_addon', true)->count());
+        $this->assertSame('Budi Santoso (Kopi Nusantara)', $project->client_name);
+
+        $this->assertDatabaseHas('agent_logs', ['run_id' => $component->get('runId'), 'step_name' => 'audit_normalized']);
+        $this->assertGreaterThanOrEqual(4, AgentLog::query()->where('run_id', $component->get('runId'))->count());
+
+        Http::assertSent(function ($request): bool {
+            $body = $request->body();
+
+            return str_contains($body, '[EMAIL_1]')
+                && str_contains($body, '[PHONE_1]')
+                && ! str_contains($body, 'budi.kopi@example.com')
+                && ! str_contains($body, '0812-3456-7890');
+        });
+    }
+
+    public function test_user_can_upload_pdf_brief_and_extract_text_before_audit(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create(['auto_mask_pii' => false]);
+        $this->fakeGemini($this->auditPayload());
+
+        $pdf = Pdf::loadHTML(
+            '<h1>Kesepakatan Proyek Landing Page</h1>'
+            .'<p>Nilai kontrak Rp2.000.000 dengan DP 50 persen di awal.</p>'
+            .'<p>Ruang lingkup satu halaman landing page, revisi maksimal dua kali, deadline empat belas hari.</p>'
+        )->output();
+
+        $file = UploadedFile::fake()->createWithContent('brief-kopi.pdf', $pdf);
+
+        Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('mode', 'pdf')
+            ->set('briefPdf', $file)
+            ->call('auditWithAi')
+            ->assertHasNoErrors()
+            ->assertSet('audited', true)
+            ->call('saveProject')
+            ->assertHasNoErrors();
+
+        $project = Project::query()->firstOrFail();
+
+        $this->assertNotNull($project->brief_file_path);
+        $this->assertTrue(Storage::disk('local')->exists($project->brief_file_path));
+        $this->assertStringContainsString('Kesepakatan Proyek Landing Page', $project->raw_brief);
+        $this->assertStringContainsString('DP 50 persen', $project->raw_brief);
+    }
+
+    public function test_audit_failure_is_reported_and_never_saves_a_project(): void
+    {
+        $user = User::factory()->create();
+
+        Http::fake([
+            '*generativelanguage.googleapis.com*' => Http::response(['error' => ['message' => 'invalid api key']], 400),
+        ]);
+
+        $component = Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('briefText', 'Kesepakatan proyek desain logo dengan nilai lima ratus ribu rupiah dan dua kali revisi.')
+            ->call('auditWithAi')
+            ->assertSet('audited', false);
+
+        $this->assertNotNull($component->get('auditError'));
+        $this->assertSame(0, Project::query()->count());
+        $this->assertDatabaseHas('agent_logs', ['step_name' => 'gemini_failed', 'status' => 'failed']);
+    }
+
+    public function test_audit_requires_brief_text(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->call('auditWithAi')
+            ->assertHasErrors(['briefText' => 'required']);
+    }
+
+    public function test_guest_and_non_owner_cannot_access_project_detail(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $project = $this->makeProject($owner);
+
+        $this->get(route('projects.show', $project))->assertRedirect(route('login'));
+
+        $this->actingAs($other)
+            ->get(route('projects.show', $project))
+            ->assertForbidden();
+    }
+
+    public function test_project_index_filters_by_search_risk_and_status(): void
+    {
+        $user = User::factory()->create();
+
+        $this->makeProject($user, ['title' => 'Landing Page Kopi Nusantara', 'risk_score' => 10, 'risk_level' => RiskLevel::SAFE]);
+        $this->makeProject($user, ['title' => 'Kampanye Video GlowSkin', 'risk_score' => 80, 'risk_level' => RiskLevel::HIGH_RISK]);
+        $this->makeProject($user, ['title' => 'Desain Logo Lama', 'status' => ProjectStatus::COMPLETED, 'risk_score' => 5, 'risk_level' => RiskLevel::SAFE]);
+
+        Livewire::actingAs($user)
+            ->test(ProjectIndex::class)
+            ->assertSee('Landing Page Kopi Nusantara')
+            ->assertSee('Kampanye Video GlowSkin')
+            ->set('riskLevel', RiskLevel::HIGH_RISK->value)
+            ->assertSee('Kampanye Video GlowSkin')
+            ->assertDontSee('Landing Page Kopi Nusantara')
+            ->set('riskLevel', '')
+            ->set('search', 'Kopi')
+            ->assertSee('Landing Page Kopi Nusantara')
+            ->assertDontSee('Kampanye Video GlowSkin')
+            ->set('search', '')
+            ->set('status', ProjectStatus::COMPLETED->value)
+            ->assertSee('Desain Logo Lama')
+            ->assertDontSee('Landing Page Kopi Nusantara')
+            ->call('resetFilters')
+            ->assertSet('search', '')
+            ->assertSet('status', '')
+            ->assertSet('riskLevel', '');
+    }
+
+    public function test_user_can_manage_baseline_scope_items_and_revision_counter(): void
+    {
+        $user = User::factory()->create();
+        $project = $this->makeProject($user, ['max_revisions' => 2, 'used_revisions' => 0]);
+
+        $component = Livewire::actingAs($user)
+            ->test(ProjectShow::class, ['project' => $project])
+            ->call('adjustRevisions', 1)
+            ->call('adjustRevisions', 1)
+            ->call('adjustRevisions', 1)
+            ->call('adjustRevisions', -1);
+
+        $this->assertSame(1, $project->fresh()->used_revisions);
+
+        $component
+            ->set('scopeForm.title', 'Desain Halaman About')
+            ->set('scopeForm.description', 'Satu halaman statis.')
+            ->call('saveScopeItem')
+            ->assertHasNoErrors();
+
+        $item = ScopeItem::query()->where('project_id', $project->id)->firstOrFail();
+        $this->assertSame('Desain Halaman About', $item->title);
+        $this->assertFalse($item->is_addon);
+
+        $component
+            ->call('startEditScopeItem', $item->id)
+            ->assertSet('scopeForm.title', 'Desain Halaman About')
+            ->set('scopeForm.title', 'Desain Halaman Tentang Kami')
+            ->call('saveScopeItem')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Desain Halaman Tentang Kami', $item->fresh()->title);
+
+        $component->call('deleteScopeItem', $item->id);
+
+        $this->assertSame(0, ScopeItem::query()->where('project_id', $project->id)->count());
+    }
+
+    public function test_user_can_update_project_data_from_detail_page(): void
+    {
+        $user = User::factory()->create();
+        $project = $this->makeProject($user);
+
+        Livewire::actingAs($user)
+            ->test(ProjectShow::class, ['project' => $project])
+            ->set('title', 'Landing Page Revisi Kontrak')
+            ->set('clientName', 'Nadia Putri')
+            ->set('clientEmail', 'nadia@example.com')
+            ->set('baseBudget', 2500000)
+            ->set('maxRevisions', 3)
+            ->set('riskScore', 45)
+            ->set('status', ProjectStatus::COMPLETED->value)
+            ->set('deadline', '2027-01-31')
+            ->set('auditSummary', 'Kontrak diperbarui setelah negosiasi.')
+            ->call('saveProject')
+            ->assertHasNoErrors();
+
+        $project->refresh();
+
+        $this->assertSame('Landing Page Revisi Kontrak', $project->title);
+        $this->assertSame('Nadia Putri', $project->client_name);
+        $this->assertSame(2500000, $project->base_budget);
+        $this->assertSame(3, $project->max_revisions);
+        $this->assertSame(45, $project->risk_score);
+        $this->assertSame(RiskLevel::WARNING, $project->risk_level);
+        $this->assertSame(ProjectStatus::COMPLETED, $project->status);
+        $this->assertSame('2027-01-31', $project->deadline->toDateString());
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function fakeGemini(array $payload): void
+    {
+        Http::fake([
+            '*generativelanguage.googleapis.com*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [
+                            ['text' => json_encode($payload, JSON_UNESCAPED_UNICODE)],
+                        ],
+                    ],
+                    'finishReason' => 'STOP',
+                ]],
+            ]),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function auditPayload(): array
+    {
+        return [
+            'title' => 'Landing Page UMKM — Kopi Nusantara',
+            'client_name' => 'Budi Santoso (Kopi Nusantara)',
+            'client_email' => 'budi.kopi@example.com',
+            'base_budget' => 2000000,
+            'max_revisions' => 2,
+            'deadline' => now()->addDays(14)->toDateString(),
+            'scope_items' => [
+                ['title' => 'Landing page 1 halaman', 'description' => 'Hero, katalog, testimoni.'],
+                ['title' => 'Tombol order WhatsApp', 'description' => 'CTA ke nomor toko.'],
+            ],
+            'red_flags' => [
+                [
+                    'code' => 'NO_DOWN_PAYMENT',
+                    'severity' => 'high',
+                    'title' => 'Tidak ada skema DP',
+                    'explanation' => 'Pembayaran penuh di akhir proyek.',
+                    'recommendation' => 'Minta DP 50% sebelum mulai.',
+                ],
+                [
+                    'code' => 'UNLIMITED_REVISIONS',
+                    'severity' => 'high',
+                    'title' => 'Revisi tanpa batas',
+                    'explanation' => 'Tidak ada batas jumlah revisi tertulis.',
+                    'recommendation' => 'Tetapkan maksimal 2x revisi minor.',
+                ],
+            ],
+            'risk_score' => 78,
+            'audit_summary' => 'Kontrak berisiko tinggi karena tanpa DP dan revisi tanpa batas.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function makeProject(User $user, array $overrides = []): Project
+    {
+        return Project::query()->create(array_merge([
+            'user_id' => $user->id,
+            'title' => 'Proyek Uji',
+            'client_name' => 'Klien Uji',
+            'client_email' => 'klien@example.com',
+            'raw_brief' => 'Brief uji untuk pengujian.',
+            'base_budget' => 1000000,
+            'approved_addon_total' => 0,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+            'deadline' => now()->addDays(7)->toDateString(),
+            'risk_score' => 10,
+            'risk_level' => RiskLevel::SAFE,
+            'red_flags' => [],
+            'audit_summary' => 'Kontrak aman.',
+            'status' => ProjectStatus::ACTIVE,
+        ], $overrides));
+    }
+}

@@ -2,26 +2,116 @@
 
 namespace App\Services\Agent;
 
+use App\DTOs\BriefAuditResult;
 use App\Models\AgentAction;
 use App\Models\Project;
+use App\Models\User;
 use App\Services\Agent\Data\ScopeCreepAnalysisResult;
 use App\Services\Agent\Exceptions\GeminiApiException;
+use App\Services\Agent\Tools\AuditBriefRisksTool;
 use App\Services\Agent\Tools\CalculateAddonPriceTool;
 use App\Services\Agent\Tools\CreateApprovalTaskTool;
 use App\Services\Agent\Tools\GetProjectBaselineTool;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Throwable;
 
 class AgentService
 {
     public function __construct(
-        private readonly GeminiClient $geminiClient,
-        private readonly PiiMasker $piiMasker,
-        private readonly AgentTraceLogger $traceLogger,
-        private readonly GetProjectBaselineTool $getProjectBaselineTool,
-        private readonly CalculateAddonPriceTool $calculateAddonPriceTool,
-        private readonly CreateApprovalTaskTool $createApprovalTaskTool,
-    ) {}
+        private ?GeminiClient $geminiClient = null,
+        private ?AuditBriefRisksTool $riskTool = null,
+        private ?AgentTraceLogger $traceLogger = null,
+        private ?GetProjectBaselineTool $getProjectBaselineTool = null,
+        private ?CalculateAddonPriceTool $calculateAddonPriceTool = null,
+        private ?CreateApprovalTaskTool $createApprovalTaskTool = null,
+    ) {
+        $this->geminiClient ??= new GeminiClient;
+        $this->riskTool ??= new AuditBriefRisksTool;
+        $this->traceLogger ??= new AgentTraceLogger;
+        $this->getProjectBaselineTool ??= new GetProjectBaselineTool;
+        $this->calculateAddonPriceTool ??= new CalculateAddonPriceTool;
+        $this->createApprovalTaskTool ??= new CreateApprovalTaskTool;
+    }
+
+    /**
+     * Modul 1 — audit brief/kontrak awal. Hanya membaca & mengekstrak,
+     * tidak pernah menyentuh database proyek maupun aksi eksternal.
+     */
+    public function auditBrief(
+        User $user,
+        string $rawText,
+        ?string $briefFilePath = null,
+        ?bool $maskPii = null,
+    ): BriefAuditResult {
+        $rawText = trim($rawText);
+
+        if ($rawText === '') {
+            throw new InvalidArgumentException('Teks brief masih kosong. Paste chat kesepakatan atau unggah PDF terlebih dahulu.');
+        }
+
+        $this->geminiClient->ensureConfigured();
+
+        $trace = AgentTraceLogger::start();
+        $trace->log('brief_received', [
+            'characters' => mb_strlen($rawText),
+            'source' => $briefFilePath !== null ? 'pdf' : 'paste',
+        ]);
+
+        $masker = new PiiMasker;
+        $shouldMask = $maskPii ?? (bool) $user->auto_mask_pii;
+        $sendText = $shouldMask ? $masker->mask($rawText) : $rawText;
+
+        $trace->log('pii_masking', [
+            'enabled' => $shouldMask,
+            'tokens' => $masker->summary(),
+        ], durationMs: 0);
+
+        $startedAt = hrtime(true);
+
+        try {
+            $payload = $this->requestAuditPayload($sendText);
+        } catch (GeminiApiException $exception) {
+            $trace->log('gemini_failed', [
+                'exception' => $exception::class,
+                'status_code' => $exception->statusCode,
+            ], status: 'failed', durationMs: $this->elapsedMs($startedAt));
+
+            throw $exception;
+        }
+
+        $elapsed = $this->elapsedMs($startedAt);
+
+        $payload = $masker->unmaskArray($payload);
+        $normalized = $this->riskTool->normalize($payload);
+
+        $trace->log('gemini_completed', [
+            'characters' => mb_strlen($sendText),
+        ], durationMs: $elapsed);
+
+        $trace->log('audit_normalized', [
+            'risk_score' => $normalized['risk_score'],
+            'risk_level' => $normalized['risk_level']->value,
+            'red_flags' => count($normalized['red_flags']),
+            'scope_items' => count($normalized['scope_items']),
+        ]);
+
+        return new BriefAuditResult(
+            runId: $trace->runId(),
+            title: $normalized['title'],
+            clientName: $normalized['client_name'],
+            clientEmail: $normalized['client_email'],
+            baseBudget: $normalized['base_budget'],
+            maxRevisions: $normalized['max_revisions'],
+            deadline: $normalized['deadline'],
+            scopeItems: $normalized['scope_items'],
+            redFlags: $normalized['red_flags'],
+            riskScore: $normalized['risk_score'],
+            riskLevel: $normalized['risk_level'],
+            auditSummary: $normalized['audit_summary'],
+            briefFilePath: $briefFilePath,
+        );
+    }
 
     /**
      * Build the safe ToolRegistry exposed to Gemini during Scope Creep analysis.
@@ -29,14 +119,14 @@ class AgentService
      */
     public function buildScopeCreepRegistry(): ToolRegistry
     {
-        return (new ToolRegistry())
+        return (new ToolRegistry)
             ->register($this->getProjectBaselineTool)
             ->register($this->calculateAddonPriceTool)
             ->register($this->createApprovalTaskTool);
     }
 
     /**
-     * Execute the multi-turn Gemini 2.5 Flash Function Calling loop to detect Scope Creep
+     * Modul 2 — Execute the multi-turn Gemini 2.5 Flash Function Calling loop to detect Scope Creep
      * and enforce a hard Human-in-the-Loop (HITL) checkpoint via create_approval_task.
      */
     public function analyzeScopeCreep(
@@ -49,8 +139,8 @@ class AgentService
         $runId = $this->traceLogger->newRunId();
         $shouldMaskPii = $maskPii ?? (bool) ($project->user?->auto_mask_pii ?? true);
         $rawClientMessage = trim($clientMessage);
+        $masker = new PiiMasker;
         $promptClientMessage = $rawClientMessage;
-        $tokenMap = [];
         $maskedCount = 0;
 
         $this->traceLogger->record(
@@ -68,10 +158,8 @@ class AgentService
         );
 
         if ($shouldMaskPii) {
-            $masked = $this->piiMasker->mask($rawClientMessage);
-            $promptClientMessage = $masked['masked_text'];
-            $tokenMap = $masked['token_map'];
-            $maskedCount = $masked['masked_count'];
+            $promptClientMessage = $masker->mask($rawClientMessage);
+            $maskedCount = $masker->tokenCount();
 
             if ($maskedCount > 0) {
                 $this->traceLogger->record(
@@ -82,7 +170,7 @@ class AgentService
                     status: 'completed',
                     detail: [
                         'masked_count' => $maskedCount,
-                        'masked_tokens' => array_keys($tokenMap),
+                        'masked_tokens' => array_keys($masker->tokenMap()),
                     ],
                 );
             }
@@ -119,7 +207,7 @@ PROMPT,
             'project' => $project,
             'run_id' => $runId,
             'mask_pii' => $shouldMaskPii,
-            'pii_token_map' => $tokenMap,
+            'pii_masker' => $masker,
             'raw_client_message' => $rawClientMessage,
             'last_price_calculation' => null,
         ];
@@ -135,7 +223,7 @@ PROMPT,
                     functionDeclarations: $declarations,
                     generationConfig: ['temperature' => 0.2],
                 );
-                $llmDurationMs = max(1, (int) round((hrtime(true) - $llmStartedAt) / 1_000_000));
+                $llmDurationMs = max(1, $this->elapsedMs($llmStartedAt));
 
                 // Preserve exact candidate content parts (including any Gemini 2.5 thinking signatures)
                 $contents[] = $response['candidate_content'];
@@ -147,7 +235,7 @@ PROMPT,
                         project: $project,
                         runId: $runId,
                         rawText: $response['text'],
-                        tokenMap: $tokenMap,
+                        masker: $masker,
                         maskedCount: $maskedCount,
                         llmDurationMs: $llmDurationMs,
                     );
@@ -268,6 +356,8 @@ PROMPT,
                 "Agen mencapai batas maksimum {$maxIterations} iterasi tanpa menghasilkan keputusan final."
             );
         } catch (Throwable $exception) {
+            $safeMessage = (new PiiMasker)->mask(Str::limit($exception->getMessage(), 300));
+
             $this->traceLogger->record(
                 projectId: $project->id,
                 runId: $runId,
@@ -275,7 +365,8 @@ PROMPT,
                 toolName: null,
                 status: 'failed',
                 detail: [
-                    'error' => Str::limit($exception->getMessage(), 400),
+                    'exception' => $exception::class,
+                    'error' => $safeMessage,
                 ],
             );
 
@@ -284,21 +375,79 @@ PROMPT,
     }
 
     /**
-     * Handle final Gemini response when the client request is determined to be In-Scope.
+     * Satu percobaan ulang tambahan jika Gemini mengembalikan JSON rusak saat audit brief.
      *
-     * @param  array<string, string>  $tokenMap
+     * @return array<string, mixed>
      */
+    private function requestAuditPayload(string $briefText): array
+    {
+        $lastError = null;
+
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            $response = $this->geminiClient->generateContent(
+                $this->briefAuditSystemInstruction(),
+                [[
+                    'role' => 'user',
+                    'parts' => [[
+                        'text' => 'Tanggal hari ini: '.now()->toDateString()."\n\nAudit teks kesepakatan berikut:\n\n".$briefText,
+                    ]],
+                ]],
+                generationConfig: ['responseMimeType' => 'application/json'],
+            );
+
+            try {
+                return GeminiClient::decodeJson(GeminiClient::extractText($response));
+            } catch (GeminiApiException $exception) {
+                $lastError = $exception;
+            }
+        }
+
+        throw $lastError ?? GeminiApiException::invalidJson('');
+    }
+
+    private function briefAuditSystemInstruction(): string
+    {
+        return <<<'PROMPT'
+Kamu adalah analis kontrak freelance untuk SONEX. Tugasmu mengaudit brief/kontrak awal dari teks chat kesepakatan atau PDF, lalu mengembalikan data terstruktur. Balas HANYA dengan JSON valid tanpa markdown.
+
+Aturan:
+1. Ekstrak hanya informasi yang benar-benar ada di teks. Jangan mengarang nama, email, nominal, atau tanggal.
+2. Semua nominal uang dalam Rupiah penuh (integer, tanpa titik/koma). Contoh: Rp2.000.000 menjadi 2000000.
+3. Deadline harus format YYYY-MM-DD. Jika hanya disebut durasi (misal "14 hari sejak DP"), hitung dari tanggal hari ini. Jika tidak jelas, isi null.
+4. max_revisions = batas revisi yang tertulis. Jika "revisi sampai cocok" atau tanpa batas, isi 99.
+5. scope_items = daftar deliverable awal yang eksplisit, ringkas, maksimal 20 item.
+6. red_flags = risiko nyata pada kesepakatan. Fokus pada: revisi tanpa batas, tanpa DP/pembayaran penuh di akhir, termin tidak jelas, lisensi iklan permanen, kepemilikan aset ambigu, scope tidak terukur, harga di bawah beban kerja, klausul refund sepihak, deadline tidak realistis, dan permintaan di luar keahlian.
+7. risk_score 0-100 dihitung dari red flags: high=30, medium=15, low=5, akumulatif lalu dibatasi 100.
+8. severity hanya "low", "medium", atau "high". code singkat kapital dengan garis bawah, contoh UNLIMITED_REVISIONS.
+9. audit_summary 1-3 kalimat, bahasa Indonesia, menjelaskan inti risiko dan langkah negosiasi paling penting.
+
+Skema JSON:
+{
+  "title": string,
+  "client_name": string,
+  "client_email": string,
+  "base_budget": integer,
+  "max_revisions": integer,
+  "deadline": "YYYY-MM-DD" atau null,
+  "scope_items": [{"title": string, "description": string}],
+  "red_flags": [{"code": string, "severity": string, "title": string, "explanation": string, "recommendation": string}],
+  "risk_score": integer,
+  "audit_summary": string
+}
+PROMPT;
+    }
+
     private function handleInScopeFinalResponse(
         Project $project,
         string $runId,
         string $rawText,
-        array $tokenMap,
+        PiiMasker $masker,
         int $maskedCount,
         int $llmDurationMs,
     ): ScopeCreepAnalysisResult {
         $decoded = $this->geminiClient->decodeJsonText($rawText);
-        $decoded = is_array($decoded) ? $this->piiMasker->unmaskRecursive($decoded, $tokenMap) : null;
-        $unmaskedText = $this->piiMasker->unmask($rawText, $tokenMap);
+        $decoded = is_array($decoded) ? $masker->unmaskArray($decoded) : null;
+        $unmaskedText = $masker->unmask($rawText);
 
         $aiReasoning = trim((string) ($decoded['ai_reasoning'] ?? $unmaskedText));
         if ($aiReasoning === '') {
@@ -435,5 +584,10 @@ INSTRUCTION;
             ],
             default => $result,
         };
+    }
+
+    private function elapsedMs(int $startedAt): int
+    {
+        return (int) round((hrtime(true) - $startedAt) / 1_000_000);
     }
 }

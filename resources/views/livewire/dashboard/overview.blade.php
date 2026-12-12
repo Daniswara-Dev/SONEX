@@ -73,7 +73,9 @@
                     <div class="flex flex-col gap-4 px-5 py-4 transition hover:bg-zinc-50/70 sm:flex-row sm:items-center sm:justify-between">
                         <div class="min-w-0 space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h4 class="truncate text-sm font-semibold text-zinc-950">{{ $project->title }}</h4>
+                                <a href="{{ route('projects.show', $project) }}" class="truncate text-sm font-semibold text-zinc-950 hover:underline">
+                                    {{ $project->title }}
+                                </a>
                                 <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ $project->risk_level->badgeClasses() }}">
                                     {{ $project->risk_level->label() }} ({{ $project->risk_score }})
                                 </span>
@@ -92,7 +94,7 @@
                             </p>
                         </div>
 
-                        <div class="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+                        <div class="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
                             <div class="text-left sm:text-right">
                                 <p class="text-sm font-bold text-zinc-950 tabular-nums">
                                     {{ \App\Models\Project::formatRupiah($project->total_budget) }}
@@ -106,13 +108,21 @@
                                 @endif
                             </div>
 
-                            <a
-                                href="{{ route('projects.radar', $project) }}"
-                                class="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-2xs transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
-                            >
-                                <span>Scope Radar</span>
-                                <span aria-hidden="true">→</span>
-                            </a>
+                            <div class="flex items-center gap-1.5">
+                                <a
+                                    href="{{ route('projects.show', $project) }}"
+                                    class="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950"
+                                >
+                                    Detail
+                                </a>
+                                <a
+                                    href="{{ route('projects.radar', $project) }}"
+                                    class="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 shadow-2xs transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white"
+                                >
+                                    <span>Scope Radar</span>
+                                    <span aria-hidden="true">→</span>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 @empty
@@ -165,9 +175,9 @@
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 1: Setup, Skema DB & Profil Rate Card</span>
                     </li>
-                    <li class="flex items-center gap-2.5 text-amber-700 font-medium">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-amber-100 text-[11px] font-semibold text-amber-800">2</span>
-                        <span>Fase 2: CRUD Proyek & Smart Brief Audit AI (Paralel)</span>
+                    <li class="flex items-center gap-2.5 text-emerald-700 font-medium">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
+                        <span>Fase 2: CRUD Proyek & Smart Brief Audit AI</span>
                     </li>
                     <li class="flex items-center gap-2.5 text-emerald-700 font-medium">
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>

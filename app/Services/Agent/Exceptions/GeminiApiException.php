@@ -18,7 +18,24 @@ class GeminiApiException extends RuntimeException
     public static function missingApiKey(): self
     {
         return new self(
-            'GEMINI_API_KEY belum diisi di file .env. Masukkan kunci Google Gemini API terlebih dahulu untuk menjalankan agen AI SONEX.'
+            'GEMINI_API_KEY belum diisi di file .env. Lengkapi kunci Google Gemini API terlebih dahulu sebelum menjalankan agen AI SONEX.'
+        );
+    }
+
+    public static function timeout(string $message, ?\Throwable $previous = null): self
+    {
+        return new self('Koneksi ke Gemini API timeout: '.$message, null, null, $previous);
+    }
+
+    public static function httpError(int $status, string $body): self
+    {
+        $decoded = json_decode($body, true);
+        $snippet = trim(mb_substr($body, 0, 400));
+
+        return new self(
+            sprintf('Gemini API mengembalikan HTTP %d. %s', $status, $snippet),
+            $status,
+            is_array($decoded) ? $decoded : null
         );
     }
 
@@ -35,6 +52,29 @@ class GeminiApiException extends RuntimeException
         };
 
         return new self($message, $statusCode, $body);
+    }
+
+    public static function blocked(string $reason, ?array $body = null): self
+    {
+        return new self('Permintaan diblokir oleh Gemini API dengan alasan: '.$reason, null, $body);
+    }
+
+    public static function emptyResponse(string $finishReason, ?array $body = null): self
+    {
+        return new self(
+            'Gemini API tidak mengembalikan teks (finishReason: '.$finishReason.'). Coba ulangi dengan brief yang lebih jelas.',
+            null,
+            $body
+        );
+    }
+
+    public static function invalidJson(string $raw, ?array $body = null): self
+    {
+        return new self(
+            'Respons Gemini bukan JSON yang valid. Cuplikan: '.trim(mb_substr($raw, 0, 300)),
+            null,
+            $body
+        );
     }
 
     public static function invalidResponse(string $reason, ?array $body = null): self

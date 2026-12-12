@@ -5,127 +5,179 @@ namespace App\Services\Agent;
 class PiiMasker
 {
     /**
-     * Mask sensitive PII (email, Indonesian phone/WA numbers, NIK, bank account numbers)
-     * before sending raw text to external LLMs.
+     * Peta token => nilai asli, dipakai untuk unmask().
      *
-     * @param  array<string, string>  $existingTokenMap  Optional token map to keep numbering consistent across multiple texts
-     * @return array{masked_text: string, token_map: array<string, string>, masked_count: int}
+     * @var array<string, string>
      */
-    public function mask(string $text, array $existingTokenMap = []): array
-    {
-        $tokenMap = $existingTokenMap;
-        $reverseMap = array_flip($tokenMap);
-        $counters = $this->seedCounters($tokenMap);
-        $maskedCount = 0;
-
-        $register = function (string $prefix, string $original) use (&$tokenMap, &$reverseMap, &$counters, &$maskedCount): string {
-            if (isset($reverseMap[$original])) {
-                return $reverseMap[$original];
-            }
-
-            $counters[$prefix] = ($counters[$prefix] ?? 0) + 1;
-            $token = "[{$prefix}_{$counters[$prefix]}]";
-            $tokenMap[$token] = $original;
-            $reverseMap[$original] = $token;
-            $maskedCount++;
-
-            return $token;
-        };
-
-        $masked = $text;
-
-        // 1. Email addresses
-        $masked = (string) preg_replace_callback(
-            '/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/',
-            fn (array $m) => $register('EMAIL', $m[0]),
-            $masked
-        );
-
-        // 2. Indonesian NIK (16 consecutive digits)
-        $masked = (string) preg_replace_callback(
-            '/(?<!\d)\d{16}(?!\d)/',
-            fn (array $m) => $register('NIK', $m[0]),
-            $masked
-        );
-
-        // 3. Bank / e-wallet account numbers preceded by financial keywords
-        $masked = (string) preg_replace_callback(
-            '/\b((?:no\.?\s*)?(?:rek(?:ening)?|bca|bni|bri|mandiri|bsi|cimb|permata|danamon|jago|seabank|blu)\s*[:#\-]?\s*)(\d[\d\-\s]{7,18}\d)\b/i',
-            fn (array $m) => $m[1].$register('ACCOUNT', trim($m[2])),
-            $masked
-        );
-
-        // 4. Phone / WhatsApp numbers (+62, 628, 08, or international +XX formats)
-        $masked = (string) preg_replace_callback(
-            '/(?<!\d)(?:\+62|62|0)8[\d\-\s]{7,13}\d(?!\d)/',
-            fn (array $m) => $register('PHONE', $m[0]),
-            $masked
-        );
-
-        return [
-            'masked_text' => $masked,
-            'token_map' => $tokenMap,
-            'masked_count' => $maskedCount,
-        ];
-    }
+    private array $tokens = [];
 
     /**
-     * Restore masked PII tokens back to their original values locally.
+     * Peta "TIPE|nilai asli" => token agar nilai yang sama tidak menghasilkan token ganda.
      *
-     * @param  array<string, string>  $tokenMap
+     * @var array<string, string>
      */
-    public function unmask(string $text, array $tokenMap): string
+    private array $valueTokens = [];
+
+    /**
+     * @var array<string, int>
+     */
+    private array $counters = [
+        'EMAIL' => 0,
+        'PHONE' => 0,
+        'NIK' => 0,
+        'ACCOUNT' => 0,
+    ];
+
+    public function mask(string $text): string
     {
-        if ($tokenMap === []) {
+        if (trim($text) === '') {
             return $text;
         }
 
-        return strtr($text, $tokenMap);
+        // 1. Email addresses
+        $masked = (string) preg_replace_callback(
+            '/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/',
+            fn (array $match): string => $this->tokenFor('EMAIL', $match[0]),
+            $text,
+        );
+
+        // 2. Indonesian phone / WhatsApp numbers (+62, 62, 08)
+        $masked = $this->replace(
+            $masked,
+            '/(?<!\d)(?:\+62|62|0)8[1-9](?:[\s.\-]?\d){6,11}(?!\d)/',
+            'PHONE',
+        );
+
+        // 3. Indonesian NIK (16 consecutive digits) — mask before bank account patterns
+        $masked = $this->replace(
+            $masked,
+            '/(?<!\d)\d{16}(?!\d)/',
+            'NIK',
+        );
+
+        // 4. Bank / e-wallet account numbers with explicit labels or Indonesian bank names
+        $masked = (string) preg_replace_callback(
+            '/\b((?:no\.?\s*)?(?:rek(?:ening)?|account|a\/n|bca|bni|bri|mandiri|bsi|cimb|permata|danamon|jago|seabank|blu)\b[^\d\n]{0,12})(\d[\d\s.\-]{6,22}\d)\b/i',
+            function (array $match): string {
+                $number = trim($match[2], " \t\n\r\0\x0B.-");
+
+                return $match[1].$this->tokenFor('ACCOUNT', $number);
+            },
+            $masked,
+        );
+
+        // 5. Unlabeled account numbers: 10–16 consecutive digits
+        $masked = $this->replace(
+            $masked,
+            '/(?<!\d)\d{10,16}(?!\d)/',
+            'ACCOUNT',
+        );
+
+        return $masked;
     }
 
     /**
-     * Recursively unmask strings within nested arrays.
+     * Restore masked tokens back to original values locally.
      *
-     * @param  array<string, string>  $tokenMap
+     * @param  array<string, string>|null  $tokenMap
      */
-    public function unmaskRecursive(mixed $data, array $tokenMap): mixed
+    public function unmask(string $text, ?array $tokenMap = null): string
     {
-        if ($tokenMap === []) {
-            return $data;
+        $map = $tokenMap ?? $this->tokens;
+
+        return $map === []
+            ? $text
+            : strtr($text, $map);
+    }
+
+    /**
+     * Unmask semua string di dalam struktur array secara rekursif.
+     *
+     * @param  array<mixed>  $data
+     * @param  array<string, string>|null  $tokenMap
+     * @return array<mixed>
+     */
+    public function unmaskArray(array $data, ?array $tokenMap = null): array
+    {
+        $result = [];
+
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $result[$key] = $this->unmaskArray($value, $tokenMap);
+
+                continue;
+            }
+
+            $result[$key] = is_string($value) ? $this->unmask($value, $tokenMap) : $value;
         }
 
+        return $result;
+    }
+
+    /**
+     * Recursively unmask strings or nested arrays.
+     *
+     * @param  array<string, string>|null  $tokenMap
+     */
+    public function unmaskRecursive(mixed $data, ?array $tokenMap = null): mixed
+    {
         if (is_string($data)) {
             return $this->unmask($data, $tokenMap);
         }
 
         if (is_array($data)) {
-            $restored = [];
-            foreach ($data as $key => $value) {
-                $restored[$key] = $this->unmaskRecursive($value, $tokenMap);
-            }
-
-            return $restored;
+            return $this->unmaskArray($data, $tokenMap);
         }
 
         return $data;
     }
 
     /**
-     * @param  array<string, string>  $tokenMap
+     * @return array<string, string>
+     */
+    public function tokenMap(): array
+    {
+        return $this->tokens;
+    }
+
+    /**
+     * Ringkasan jumlah token per jenis, aman ditulis ke trace tanpa membocorkan PII.
+     *
      * @return array<string, int>
      */
-    private function seedCounters(array $tokenMap): array
+    public function summary(): array
     {
-        $counters = [];
+        return array_filter($this->counters, fn (int $count): bool => $count > 0);
+    }
 
-        foreach (array_keys($tokenMap) as $token) {
-            if (preg_match('/^\[([A-Z]+)_(\d+)\]$/', $token, $matches)) {
-                $prefix = $matches[1];
-                $number = (int) $matches[2];
-                $counters[$prefix] = max($counters[$prefix] ?? 0, $number);
-            }
+    public function tokenCount(): int
+    {
+        return count($this->tokens);
+    }
+
+    private function replace(string $text, string $pattern, string $type): string
+    {
+        return (string) preg_replace_callback(
+            $pattern,
+            fn (array $match): string => $this->tokenFor($type, trim($match[0])),
+            $text,
+        );
+    }
+
+    private function tokenFor(string $type, string $value): string
+    {
+        $key = $type.'|'.$value;
+
+        if (isset($this->valueTokens[$key])) {
+            return $this->valueTokens[$key];
         }
 
-        return $counters;
+        $this->counters[$type]++;
+        $token = '['.$type.'_'.$this->counters[$type].']';
+
+        $this->tokens[$token] = $value;
+        $this->valueTokens[$key] = $token;
+
+        return $token;
     }
 }

@@ -35,12 +35,12 @@ Berikut gambaran seluruh halaman dan fitur utama di aplikasi web SONEX:
   - **Antrean Menunggu Persetujuan (HITL)** — jumlah rencana aksi agen yang perlu direview
 - Daftar seluruh proyek lengkap dengan **Badge Skor Risiko** (*Aman* / *Waspada* / *Berisiko Tinggi*), jumlah revisi terpakai, deadline, dan status kesiapan `GEMINI_API_KEY`.
 
-### 3) Smart Project Intake & Red-Flag Auditor (`/projects/intake` — *Fase 2*)
+### 3) Smart Project Intake & Red-Flag Auditor (`/projects/intake` — *✓ Fase 2*)
 - **Cara pakai:** User cukup *copy-paste* chat kesepakatan awal (WhatsApp/DM/Email) **atau** unggah file **PDF brief/kontrak**.
 - **Kerja AI:** Gemini API mengekstrak data proyek secara otomatis (nama proyek, nama & email klien, daftar *deliverable* awal, batas revisi, deadline, budget) sekaligus mendeteksi **Red Flags** (mis. *"revisi sampai cocok"*, tanpa DP, harga terlalu rendah, atau hak pakai iklan permanen).
 - **Output:** Preview hasil audit + Skor Risiko + rekomendasi klausul perbaikan → user bisa edit dulu lalu simpan sebagai **Baseline Proyek**.
 
-### 4) Detail Proyek & Scope Creep Radar (`/projects/{id}` — *Fase 2* · `/projects/{id}/radar` — *✓ Fase 3*)
+### 4) Detail Proyek & Scope Creep Radar (`/projects/{id}` — *✓ Fase 2* · `/projects/{id}/radar` — *✓ Fase 3*)
 - Menampilkan rincian kesepakatan awal (*Baseline Deliverables*), status revisi (`used/max`), dan add-on yang sudah disetujui.
 - **Fitur Unggulan — Scope Creep Radar:**
   - User *paste* chat permintaan baru dari klien di tengah proyek (mis. *"Mas, sekalian bikinin dashboard admin sama ubah semua ilustrasi ya, deadline tetap besok"*).
@@ -95,23 +95,24 @@ Chat Klien Masuk
 
 ## 4. Struktur Folder Proyek
 
-Tanda `[✓]` berarti sudah dibuat dan terverifikasi (Fase 1 & Fase 3), sedangkan `[Fase 2]` / `[Fase 4]` adalah modul yang sedang/akan ditambahkan pada fase tersebut.
+Tanda `[✓]` berarti sudah dibuat dan terverifikasi (Fase 1, Fase 2 & Fase 3), sedangkan `[Fase 4]` adalah modul yang akan ditambahkan pada fase akhir.
 
 ```text
 SONEX/
 ├── app/
+│   ├── DTOs/                                   [✓] BriefAuditResult, BriefParseResult
 │   ├── Enums/                                  [✓] Status & konstanta domain (ActionStatus, EmailTone, RiskLevel, dll.)
 │   ├── Http/
 │   │   └── Controllers/
 │   │       ├── AuthController.php              [✓] Login, Register, Logout
 │   │       └── InvoiceController.php           [Fase 4] Live preview & download PDF Invoice
 │   ├── Livewire/                               Komponen UI reaktif (Livewire 4)
-│   │   ├── Dashboard/Overview.php              [✓] KPI, Protected Revenue & ringkasan proyek (+ tombol Scope Radar)
+│   │   ├── Dashboard/Overview.php              [✓] KPI, Protected Revenue & ringkasan proyek (+ Detail & Scope Radar)
 │   │   ├── Profile/RateCardSettings.php        [✓] Pengaturan tarif per jam, tone & Auto-Mask PII
 │   │   ├── Projects/
-│   │   │   ├── ProjectIndex.php                [Fase 2] Daftar & filter proyek
-│   │   │   ├── ProjectIntake.php               [Fase 2] Paste brief / upload PDF + Red-Flag Audit AI
-│   │   │   ├── ProjectShow.php                 [Fase 2] Detail proyek, CRUD baseline & revisi
+│   │   │   ├── ProjectIndex.php                [✓] Daftar & filter proyek (pencarian, status, risk level)
+│   │   │   ├── ProjectIntake.php               [✓] Paste brief / upload PDF + Red-Flag Audit AI & simpan baseline
+│   │   │   ├── ProjectShow.php                 [✓] Detail proyek, CRUD baseline, kontrol revisi & Red Flags
 │   │   │   └── ScopeCreepRadar.php             [✓] Input chat klien, Side-by-Side Comparison & riwayat deteksi
 │   │   ├── Agent/LiveAgentTrace.php            [✓] Panel log langkah berpikir agen & tool calls real-time
 │   │   └── Approvals/
@@ -121,7 +122,9 @@ SONEX/
 │   │   └── ClientNegotiationMail.php           [Fase 4] Mailable balasan + lampiran PDF invoice
 │   ├── Models/                                 [✓] User, Project, ScopeItem, AgentAction, AgentLog
 │   └── Services/
-│       ├── Brief/BriefParserService.php        [Fase 2] Ekstraksi teks dari PDF brief (smalot/pdfparser)
+│       ├── Brief/
+│       │   ├── BriefParserService.php          [✓] Ekstraksi teks dari PDF brief (smalot/pdfparser) & storage private
+│       │   └── Exceptions/BriefParseException.php [✓] Error handling unggahan/parsing PDF
 │       ├── Agent/                              Inti Agentic AI (Gemini 2.5 Flash — tanpa mock)
 │       │   ├── Exceptions/GeminiApiException.php [✓] Error handling terstruktur Gemini API
 │       │   ├── Data/ScopeCreepAnalysisResult.php [✓] DTO hasil analisis Scope Creep
@@ -129,13 +132,13 @@ SONEX/
 │       │   ├── GeminiClient.php                [✓] HTTP client asli ke Gemini REST API (multi-turn & JSON)
 │       │   ├── PiiMasker.php                   [✓] Auto-masking & unmasking data sensitif (email, HP, NIK, rekening)
 │       │   ├── AgentTraceLogger.php            [✓] Pencatat kronologis langkah agen ke tabel agent_logs
-│       │   ├── AgentService.php                [✓ Fase 3 / +auditBrief di Fase 2] Orchestrator Scope Creep Loop + HITL Stop
+│       │   ├── AgentService.php                [✓] Orchestrator Audit Brief (Fase 2) & Scope Creep Loop + HITL Stop (Fase 3)
 │       │   ├── ToolRegistry.php                [✓] Registrasi safe tools & pemblokiran keras privileged tools
 │       │   └── Tools/
+│       │       ├── AuditBriefRisksTool.php     [✓] Normalisasi hasil audit brief, Red Flags & skor risiko
 │       │       ├── GetProjectBaselineTool.php  [✓] Baca baseline proyek & rate card dari MySQL
 │       │       ├── CalculateAddonPriceTool.php [✓] Kalkulator tarif add-on deterministik PHP
 │       │       ├── CreateApprovalTaskTool.php  [✓] Kunci aksi PENDING_APPROVAL (3 tone + invoice) & STOP_FOR_APPROVAL
-│       │       ├── AuditBriefRisksTool.php     [Fase 2] Audit Red Flags & skor risiko brief
 │       │       ├── GenerateInvoicePdfTool.php  [Fase 4] Generate PDF Invoice (privileged, pasca-Approve)
 │       │       └── SendClientEmailTool.php     [Fase 4] Kirim email + PDF ke klien (privileged, pasca-Approve)
 │       └── Execution/
@@ -150,14 +153,14 @@ SONEX/
 │   └── views/
 │       ├── layouts/                            [✓] Shell utama (sidebar, status Gemini, disclaimer legal/finansial)
 │       ├── auth/                               [✓] Halaman login & register
-│       ├── livewire/                           [✓ Fase 1 & 3 / Fase 2 & 4] Template Blade komponen Livewire
+│       ├── livewire/                           [✓ Fase 1-3 / Fase 4] Template Blade komponen Livewire
 │       ├── emails/client-negotiation.blade.php [Fase 4] Template HTML email ke klien
 │       └── pdf/addon-invoice.blade.php         [Fase 4] Template resmi PDF Invoice / Addendum (DomPDF)
-├── routes/web.php                              [✓] Routing auth, dashboard, projects/{project}/radar, approvals & settings
+├── routes/web.php                              [✓] Routing auth, dashboard, projects, radar, approvals & settings
 ├── storage/app/private/
 │   ├── briefs/                                 [✓] Penyimpanan file PDF brief yang diunggah
 │   └── invoices/                               [✓] Output file PDF invoice hasil generate DomPDF
-└── tests/                                      [✓ 15/15 passed] Unit & Feature tests (MySQL sonex_test)
+└── tests/                                      [✓ Fase 1-3 passed] Unit & Feature tests (MySQL sonex_test)
 ```
 
 ---
@@ -278,8 +281,8 @@ php artisan test
 ## 9. Roadmap & Progres Pengerjaan
 
 - [x] **Fase 1 — Setup & Database:** Instalasi Laravel + Livewire + Tailwind + DomPDF + PDFParser, konfigurasi MySQL & `config/sonex.php`, 6 Enums, 5 tabel inti + Model, Seeder skenario demo PRD, Auth, Layout utama, Dashboard KPI, dan halaman Rate Card & Privasi.
-- [ ] **Fase 2 — CRUD Proyek & Smart Brief Audit *(Sedang dikerjakan paralel oleh tim)*:** `BriefParserService` (upload PDF), `AuditBriefRisksTool`, method `AgentService::auditBrief()`, serta UI CRUD proyek (`ProjectIndex`, `ProjectIntake`, `ProjectShow`). *(Fondasi `GeminiClient`, `PiiMasker`, dan `AgentTraceLogger` sudah tersedia dari Fase 3).*
-- [x] **Fase 3 — Scope Creep Radar + Real Tool Calling + Live Agent Trace:** Integrasi `GeminiClient` asli, `PiiMasker`, `AgentTraceLogger`, `ToolRegistry` (dengan guardrail anti privileged-tool), 3 safe tools (`get_project_baseline` → `calculate_addon_price` → `create_approval_task`), multi-turn loop dengan **HITL Hard Stop**, halaman `/projects/{project}/radar` (*Side-by-Side Comparison* + pratinjau 3 tone), panel **Live Agent Trace**, dan 15/15 automated tests lulus. *(Tinggal isi `GEMINI_API_KEY` asli di `.env` untuk uji klik langsung ke Gemini API).*
+- [x] **Fase 2 — CRUD Proyek & Smart Brief Audit:** `BriefParserService` (`smalot/pdfparser`), `AuditBriefRisksTool`, `AgentService::auditBrief()`, serta UI `ProjectIndex`, `ProjectIntake` (Paste & Upload PDF + Audit Red-Flag AI), dan `ProjectShow` (CRUD proyek, baseline deliverables & kontrol revisi).
+- [x] **Fase 3 — Scope Creep Radar + Real Tool Calling + Live Agent Trace:** Integrasi `GeminiClient` asli, `PiiMasker`, `AgentTraceLogger`, `ToolRegistry` (guardrail anti privileged-tool), 3 safe tools (`get_project_baseline` → `calculate_addon_price` → `create_approval_task`), multi-turn loop dengan **HITL Hard Stop**, halaman `/projects/{project}/radar` (*Side-by-Side Comparison* + pratinjau 3 tone), dan panel **Live Agent Trace**.
 - [ ] **Fase 4 — Approval Center + DomPDF + Laravel Mail:** Review HITL (ubah tone/nominal, live preview PDF), eksekusi nyata generate PDF Invoice & kirim email ke klien, mutasi otomatis nilai proyek, serta uji *end-to-end* skenario presentasi.
 
 ---

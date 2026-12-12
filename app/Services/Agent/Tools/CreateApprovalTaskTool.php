@@ -15,9 +15,12 @@ use InvalidArgumentException;
 class CreateApprovalTaskTool implements AgentToolInterface
 {
     public function __construct(
-        private readonly PiiMasker $piiMasker,
-        private readonly CalculateAddonPriceTool $priceCalculator,
-    ) {}
+        private ?PiiMasker $piiMasker = null,
+        private ?CalculateAddonPriceTool $priceCalculator = null,
+    ) {
+        $this->piiMasker ??= new PiiMasker;
+        $this->priceCalculator ??= new CalculateAddonPriceTool;
+    }
 
     public function name(): string
     {
@@ -117,7 +120,10 @@ class CreateApprovalTaskTool implements AgentToolInterface
         $project = $context['project'] ?? null;
         $runId = (string) ($context['run_id'] ?? Str::uuid());
         $rawClientMessage = (string) ($context['raw_client_message'] ?? '');
-        $tokenMap = is_array($context['pii_token_map'] ?? null) ? $context['pii_token_map'] : [];
+        $tokenMap = is_array($context['pii_token_map'] ?? null) ? $context['pii_token_map'] : null;
+        $masker = ($context['pii_masker'] ?? null) instanceof PiiMasker
+            ? $context['pii_masker']
+            : $this->piiMasker;
         $lastCalculation = is_array($context['last_price_calculation'] ?? null) ? $context['last_price_calculation'] : null;
 
         if (! $project instanceof Project) {
@@ -142,7 +148,7 @@ class CreateApprovalTaskTool implements AgentToolInterface
         $multiplier = (float) $lastCalculation['complexity_multiplier'];
 
         // Restore any PII tokens locally before storing drafts
-        $unmasked = $this->piiMasker->unmaskRecursive($arguments, $tokenMap);
+        $unmasked = $masker->unmaskRecursive($arguments, $tokenMap);
 
         $aiReasoning = trim((string) ($unmasked['ai_reasoning'] ?? 'Permintaan klien berada di luar daftar deliverable kesepakatan awal.'));
         $baselineConflicts = array_values(array_filter(

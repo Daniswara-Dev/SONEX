@@ -7,50 +7,76 @@ use PHPUnit\Framework\TestCase;
 
 class PiiMaskerTest extends TestCase
 {
-    public function test_it_masks_and_unmasks_emails_phones_nik_and_bank_accounts(): void
+    public function test_it_masks_email_phone_nik_and_bank_account_then_restores_them(): void
     {
-        $masker = new PiiMasker();
-        $raw = 'Hubungi saya di budi.santoso@kopi.id atau WA 0812-3456-7890. NIK 3271012345678901, transfer ke BCA 1234567890.';
+        $masker = new PiiMasker;
 
-        $result = $masker->mask($raw);
+        $original = 'Hubungi budi@example.com atau WA 0812-3456-7890. '
+            .'NIK 3273012345678901, rekening BCA 1234567890123. '
+            .'Transfer DP ke 9876543210 ya.';
 
-        $this->assertSame(4, $result['masked_count']);
-        $this->assertStringNotContainsString('budi.santoso@kopi.id', $result['masked_text']);
-        $this->assertStringNotContainsString('0812-3456-7890', $result['masked_text']);
-        $this->assertStringNotContainsString('3271012345678901', $result['masked_text']);
-        $this->assertStringNotContainsString('1234567890', $result['masked_text']);
-        $this->assertStringContainsString('[EMAIL_1]', $result['masked_text']);
-        $this->assertStringContainsString('[PHONE_1]', $result['masked_text']);
-        $this->assertStringContainsString('[NIK_1]', $result['masked_text']);
-        $this->assertStringContainsString('[ACCOUNT_1]', $result['masked_text']);
+        $masked = $masker->mask($original);
 
-        $restored = $masker->unmask($result['masked_text'], $result['token_map']);
-        $this->assertSame($raw, $restored);
+        $this->assertStringNotContainsString('budi@example.com', $masked);
+        $this->assertStringNotContainsString('0812-3456-7890', $masked);
+        $this->assertStringNotContainsString('3273012345678901', $masked);
+        $this->assertStringNotContainsString('1234567890123', $masked);
+        $this->assertStringNotContainsString('9876543210', $masked);
+
+        $this->assertStringContainsString('[EMAIL_1]', $masked);
+        $this->assertStringContainsString('[PHONE_1]', $masked);
+        $this->assertStringContainsString('[NIK_1]', $masked);
+        $this->assertStringContainsString('[ACCOUNT_', $masked);
+
+        $this->assertSame($original, $masker->unmask($masked));
+        $this->assertSame(5, $masker->tokenCount());
     }
 
-    public function test_it_reuses_tokens_for_duplicate_pii_and_unmasks_recursively(): void
+    public function test_same_value_is_masked_into_the_same_token(): void
     {
-        $masker = new PiiMasker();
-        $raw = 'Kirim ke budi@kopi.id dan CC budi@kopi.id serta WA +6281234567890.';
+        $masker = new PiiMasker;
 
-        $result = $masker->mask($raw);
+        $masked = $masker->mask('Email a@b.com dan a@b.com lagi, lalu wa +6281234567890 dan 081234567890.');
 
-        $this->assertSame(2, $result['masked_count']);
-        $this->assertSame(2, substr_count($result['masked_text'], '[EMAIL_1]'));
+        $this->assertSame(
+            'Email [EMAIL_1] dan [EMAIL_1] lagi, lalu wa [PHONE_1] dan [PHONE_2].',
+            $masked,
+        );
+        $this->assertSame(3, $masker->tokenCount());
+    }
 
-        $nested = [
-            'subject' => 'Tagihan untuk [EMAIL_1]',
-            'drafts' => [
-                'professional' => 'Silakan konfirmasi lewat [PHONE_1] atau [EMAIL_1].',
+    public function test_plain_text_is_untouched(): void
+    {
+        $masker = new PiiMasker;
+        $text = 'Landing page statis dengan revisi maksimal 2 kali.';
+
+        $this->assertSame($text, $masker->mask($text));
+        $this->assertSame($text, $masker->unmask($masker->mask($text)));
+        $this->assertSame([], $masker->summary());
+    }
+
+    public function test_unmask_array_and_recursive_walk_nested_payloads(): void
+    {
+        $masker = new PiiMasker;
+        $masker->mask('Kontak raka@studio.id atau WA +6281234567890');
+
+        $expected = [
+            'client' => [
+                'email' => 'raka@studio.id',
+                'tags' => ['raka@studio.id', '+6281234567890'],
             ],
+            'score' => 42,
         ];
 
-        $restored = $masker->unmaskRecursive($nested, $result['token_map']);
+        $maskedPayload = [
+            'client' => [
+                'email' => '[EMAIL_1]',
+                'tags' => ['[EMAIL_1]', '[PHONE_1]'],
+            ],
+            'score' => 42,
+        ];
 
-        $this->assertSame('Tagihan untuk budi@kopi.id', $restored['subject']);
-        $this->assertSame(
-            'Silakan konfirmasi lewat +6281234567890 atau budi@kopi.id.',
-            $restored['drafts']['professional']
-        );
+        $this->assertSame($expected, $masker->unmaskArray($maskedPayload));
+        $this->assertSame($expected, $masker->unmaskRecursive($maskedPayload));
     }
 }

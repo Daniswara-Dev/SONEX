@@ -4,11 +4,29 @@ namespace App\Services\Agent;
 
 use App\Services\Agent\Exceptions\GeminiApiException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 class GeminiClient
 {
     private const MAX_RETRIES = 2;
+
+    /** @var list<int> */
+    private const RETRYABLE_STATUSES = [429, 500, 503];
+
+    public function __construct(
+        private ?string $apiKey = null,
+        private ?string $model = null,
+        private ?string $baseUrl = null,
+        private ?int $timeout = null,
+    ) {}
+
+    public function ensureConfigured(): void
+    {
+        if (blank($this->resolvedApiKey())) {
+            throw GeminiApiException::missingApiKey();
+        }
+    }
 
     /**
      * Send a generateContent request to the real Google Gemini REST API.
@@ -33,15 +51,12 @@ class GeminiClient
         array $generationConfig = [],
         ?array $toolConfig = null,
     ): array {
-        $apiKey = (string) config('sonex.gemini.api_key');
+        $this->ensureConfigured();
 
-        if (blank($apiKey)) {
-            throw GeminiApiException::missingApiKey();
-        }
-
-        $baseUrl = rtrim((string) config('sonex.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
-        $model = (string) config('sonex.gemini.model', 'gemini-2.5-flash');
-        $timeout = (int) config('sonex.gemini.timeout', 45);
+        $apiKey = $this->resolvedApiKey();
+        $baseUrl = rtrim($this->resolvedBaseUrl(), '/');
+        $model = $this->resolvedModel();
+        $timeout = $this->resolvedTimeout();
         $endpoint = "{$baseUrl}/models/{$model}:generateContent";
 
         $payload = [
@@ -77,15 +92,14 @@ class GeminiClient
             throw GeminiApiException::invalidResponse('Body respons bukan JSON.');
         }
 
+        $blockReason = data_get($body, 'promptFeedback.blockReason');
+        if (is_string($blockReason) && $blockReason !== '') {
+            throw GeminiApiException::blocked($blockReason, $body);
+        }
+
         $candidate = data_get($body, 'candidates.0');
-
         if (! is_array($candidate)) {
-            $blockReason = data_get($body, 'promptFeedback.blockReason');
-            $reason = $blockReason
-                ? "Prompt diblokir oleh safety filter ({$blockReason})."
-                : 'Tidak ada kandidat respons yang dikembalikan.';
-
-            throw GeminiApiException::invalidResponse($reason, $body);
+            throw GeminiApiException::invalidResponse('Tidak ada kandidat respons yang dikembalikan.', $body);
         }
 
         $content = data_get($candidate, 'content', ['role' => 'model', 'parts' => []]);
@@ -131,16 +145,24 @@ class GeminiClient
     }
 
     /**
-     * Convenience helper for structured JSON generation (also reusable by Phase 2 Brief Audit).
+     * Convenience helper for structured JSON generation (accepts string prompt or Gemini contents array).
      *
+     * @param  string|array<int, array<string, mixed>>  $promptOrContents
      * @param  array<string, mixed>|null  $responseSchema
      * @return array<string, mixed>
      */
     public function generateJson(
         string $systemInstruction,
-        string $userPrompt,
+        string|array $promptOrContents,
         ?array $responseSchema = null,
     ): array {
+        $contents = is_string($promptOrContents)
+            ? [[
+                'role' => 'user',
+                'parts' => [['text' => $promptOrContents]],
+            ]]
+            : $promptOrContents;
+
         $generationConfig = [
             'temperature' => 0.2,
             'responseMimeType' => 'application/json',
@@ -152,26 +174,81 @@ class GeminiClient
 
         $result = $this->generateContent(
             systemInstruction: $systemInstruction,
-            contents: [
-                [
-                    'role' => 'user',
-                    'parts' => [['text' => $userPrompt]],
-                ],
-            ],
+            contents: $contents,
             generationConfig: $generationConfig,
         );
 
-        $decoded = $this->decodeJsonText($result['text']);
+        return self::decodeJson(self::extractText($result));
+    }
+
+    /**
+     * Extract text from either generateContent() normalized array or raw Gemini JSON response.
+     *
+     * @param  array<string, mixed>  $response
+     */
+    public static function extractText(array $response): string
+    {
+        $raw = is_array($response['raw'] ?? null) ? $response['raw'] : $response;
+
+        $blockReason = data_get($raw, 'promptFeedback.blockReason');
+        if (is_string($blockReason) && $blockReason !== '') {
+            throw GeminiApiException::blocked($blockReason, $raw);
+        }
+
+        if (isset($response['text']) && is_string($response['text']) && trim($response['text']) !== '') {
+            return $response['text'];
+        }
+
+        $parts = data_get($raw, 'candidates.0.content.parts', []);
+        $text = '';
+
+        foreach ((array) $parts as $part) {
+            if (is_array($part) && isset($part['text']) && is_string($part['text']) && empty($part['thought'])) {
+                $text .= $part['text'];
+            }
+        }
+
+        if (trim($text) === '') {
+            $finishReason = (string) ($response['finish_reason'] ?? data_get($raw, 'candidates.0.finishReason', 'UNKNOWN'));
+
+            throw GeminiApiException::emptyResponse($finishReason, $raw);
+        }
+
+        return $text;
+    }
+
+    /**
+     * Strictly decode JSON from Gemini text output (strips markdown fences and extracts outer braces).
+     *
+     * @return array<string, mixed>
+     */
+    public static function decodeJson(string $raw): array
+    {
+        $text = trim($raw);
+
+        if (str_starts_with($text, '```')) {
+            $text = (string) preg_replace('/^```[a-zA-Z]*\s*/', '', $text);
+            $text = (string) preg_replace('/\s*```$/', '', $text);
+        }
+
+        $start = strpos($text, '{');
+        $end = strrpos($text, '}');
+
+        if ($start !== false && $end !== false && $end > $start) {
+            $text = substr($text, $start, $end - $start + 1);
+        }
+
+        $decoded = json_decode($text, true);
 
         if (! is_array($decoded)) {
-            throw GeminiApiException::invalidResponse('Output JSON terstruktur tidak dapat di-parse.', $result['raw']);
+            throw GeminiApiException::invalidJson($raw);
         }
 
         return $decoded;
     }
 
     /**
-     * Decode JSON even if wrapped in markdown code fences.
+     * Leniently decode JSON text; returns null when output is plain text instead of JSON.
      *
      * @return array<string, mixed>|null
      */
@@ -183,19 +260,17 @@ class GeminiClient
             return null;
         }
 
-        if (preg_match('/```(?:json)?\s*(\{.*\}|\[.*\])\s*```/s', $trimmed, $matches)) {
-            $trimmed = $matches[1];
+        try {
+            return self::decodeJson($trimmed);
+        } catch (GeminiApiException) {
+            return null;
         }
-
-        $decoded = json_decode($trimmed, true);
-
-        return is_array($decoded) ? $decoded : null;
     }
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function sendWithRetry(string $endpoint, string $apiKey, array $payload, int $timeout): \Illuminate\Http\Client\Response
+    private function sendWithRetry(string $endpoint, string $apiKey, array $payload, int $timeout): Response
     {
         $attempt = 0;
 
@@ -203,6 +278,7 @@ class GeminiClient
             try {
                 $response = Http::timeout($timeout)
                     ->acceptJson()
+                    ->asJson()
                     ->withHeaders([
                         'x-goog-api-key' => $apiKey,
                     ])
@@ -211,15 +287,11 @@ class GeminiClient
                 if ($attempt < self::MAX_RETRIES) {
                     $attempt++;
                     usleep($attempt * 400_000);
+
                     continue;
                 }
 
-                throw new GeminiApiException(
-                    'Koneksi ke server Google Gemini API terputus atau timeout. Periksa koneksi internet Anda lalu coba lagi.',
-                    null,
-                    null,
-                    $exception
-                );
+                throw GeminiApiException::timeout($exception->getMessage(), $exception);
             }
 
             if ($response->successful()) {
@@ -227,15 +299,40 @@ class GeminiClient
             }
 
             $status = $response->status();
-            $shouldRetry = in_array($status, [429, 503], true) && $attempt < self::MAX_RETRIES;
+            $shouldRetry = in_array($status, self::RETRYABLE_STATUSES, true) && $attempt < self::MAX_RETRIES;
 
             if ($shouldRetry) {
                 $attempt++;
                 usleep($attempt * 450_000);
+
                 continue;
             }
 
-            throw GeminiApiException::requestFailed($status, $response->json());
+            $decoded = $response->json();
+
+            throw is_array($decoded)
+                ? GeminiApiException::requestFailed($status, $decoded)
+                : GeminiApiException::httpError($status, $response->body());
         }
+    }
+
+    private function resolvedApiKey(): string
+    {
+        return trim((string) ($this->apiKey ?? config('sonex.gemini.api_key', '')));
+    }
+
+    private function resolvedModel(): string
+    {
+        return (string) ($this->model ?? config('sonex.gemini.model', 'gemini-2.5-flash'));
+    }
+
+    private function resolvedBaseUrl(): string
+    {
+        return (string) ($this->baseUrl ?? config('sonex.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'));
+    }
+
+    private function resolvedTimeout(): int
+    {
+        return (int) ($this->timeout ?? config('sonex.gemini.timeout', 45));
     }
 }

@@ -1,0 +1,115 @@
+# fix.md — Hasil Audit SONEX (12 Desember 2026)
+
+Hasil audit penuh repo (skill `ponytail-audit`, cakupan `ponytail-review` untuk kode Fase 2). Tidak ada kode yang diubah saat audit; laporan ini satu-satunya output. Nomor temuan dipakai sebagai referensi tetap — jangan dinomori ulang saat item selesai.
+
+**What this repo does:** SONEX adalah back-office AI untuk freelancer: mengaudit brief/kontrak dengan Gemini, mendeteksi risiko, menyimpan baseline proyek, dan nanti menangani scope creep serta approval invoice/email. Saat ini Fase 1–2 jalan: auth, dashboard, CRUD proyek, audit dari paste/PDF, PII masking, dan trace agen.
+
+Asumsi beban: satu server kecil untuk demo kompetisi dan beberapa freelancer, bukan trafik produksi besar. Audit membaca seluruh `app/`, `routes`, `config`, migrasi, seeder, view, dan test, termasuk kode Fase 2 (commit hingga `485c612`). `php artisan test` lulus **20/20** (121 assertion).
+
+---
+
+## Must fix
+
+1. **Hasil audit lama bisa tersimpan dengan brief baru** (`app/Livewire/Projects/ProjectIntake.php:75-128`, `:159-165`, `:195`, `:245`)
+   - **Apa ini:** `auditWithAi()` mengisi `audited`, `briefFilePath`, dan semua field preview; `saveProject()` hanya memeriksa `audited`.
+   - **Masalah:** `audited` tidak pernah direset dan `briefFilePath` tidak dibersihkan saat pindah dari PDF ke paste. Audit PDF A, pindah ke paste, audit teks B yang sukses → proyek menyimpan `raw_brief` B tetapi `brief_file_path` A. Kalau audit kedua gagal, `audited` tetap `true`, jadi data audit lama tetap bisa disimpan dengan brief baru. Sudah direproduksi dengan test sementara: proyek berisi judul audit pertama dan teks brief kedua.
+   - **Perbaikan:** Di awal `auditWithAi()`, set `$this->audited = false`, `$this->briefFilePath = null`, dan kosongkan field preview; di cabang paste pastikan path null; di cabang PDF set path setelah parse. Tambah test: audit sukses → ganti brief → audit gagal → simpan harus ditolak.
+   - **Kalau dilewati:** Baseline proyek bisa berisi kontrak yang salah; risiko dan scope dari brief lama menempel ke brief baru.
+
+2. **Tanggal "hari ini" memakai UTC, bukan WIB** (`config/app.php:68`, `app/Services/Agent/AgentService.php:114`)
+   - **Apa ini:** Aplikasi memakai `'timezone' => 'UTC'`; prompt AI memakai `now()->toDateString()` untuk menghitung deadline dari durasi.
+   - **Masalah:** OS mesin ini `Asia/Jakarta` (`timedatectl`), tetapi Laravel tetap UTC. Antara 00:00–06:59 WIB, "hari ini" di prompt adalah kemarin; brief "14 hari sejak DP" menghasilkan deadline satu hari lebih awal.
+   - **Perbaikan:** `'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta')` dan tambahkan `APP_TIMEZONE=Asia/Jakarta` ke `.env.example`. Tambah test dengan waktu dibekukan di 00:30 WIB.
+   - **Kalau dilewati:** Deadline kontrak bisa meleset satu hari setiap pagi.
+
+3. **PII bisa masuk ke `agent_logs` saat masking dimatikan** (`app/Services/Agent/AgentService.php:56-63`, `app/Services/Agent/Exceptions/GeminiApiException.php:36-38`)
+   - **Apa ini:** Saat Gemini gagal, `AgentService` menulis `$exception->getMessage()` ke `agent_logs.detail`.
+   - **Masalah:** `invalidJson()` menyertakan 300 karakter respons mentah. Kalau user mematikan Auto-Masking dan respons Gemini yang rusak memuat email/telepon klien, data itu tersimpan di log. Sudah direproduksi dengan test sementara: email klien muncul di `agent_logs.detail`.
+   - **Perbaikan:** Jangan log isi pesan; log kelas exception dan status saja. Kalau perlu cuplikan, masking dulu dengan `PiiMasker`. Tambah test untuk `maskPii=false`.
+   - **Kalau dilewati:** Klaim privasi tidak benar; data klien bisa muncul di trace dan backup DB.
+
+## Should fix
+
+4. **Tidak ada rate limit di login dan audit AI** (`routes/web.php:19`, `app/Http/Controllers/AuthController.php:20-36`, `app/Livewire/Projects/ProjectIntake.php:73`)
+   - **Apa ini:** `POST /login` dan aksi `auditWithAi` bisa dipanggil tanpa batas.
+   - **Masalah:** Password bisa dicoba tanpa henti; user yang login bisa memanggil audit berulang untuk menghabiskan kuota/tagihan Gemini (1–2 panggilan per audit).
+   - **Perbaikan:** `->middleware('throttle:6,1')` pada route login; `RateLimiter` per user (misalnya 10 audit/menit) di dalam `auditWithAi`.
+   - **Kalau dilewati:** Akun bisa di-brute force dan biaya API membengkak saat demo publik.
+
+5. **Skor risiko bisa bertentangan dengan red flag** (`app/Services/Agent/Tools/AuditBriefRisksTool.php:12-16`, `:137-144`, `app/Enums/RiskLevel.php:11-18`)
+   - **Apa ini:** `risk_score` dari AI dipakai apa adanya; skor turunan dari red flag hanya dipakai kalau AI tidak memberi angka. Bobot `high=30`, batas warning `35`.
+   - **Masalah:** AI bisa mengembalikan `risk_score: 10` bersama red flag `high` → badge "Aman". Bahkan tanpa AI, satu red flag high hanya bernilai 30, jadi tetap "Aman". Contoh: brief dengan "revisi tanpa batas" saja tampil hijau.
+   - **Perbaikan:** Pakai `max($provided, $this->deriveScore($redFlags))`, dan pastikan minimal satu high flag → minimal `WARNING` (turunkan batas warning ke 30 atau naikkan skor high). Samakan teks UI dan prompt.
+   - **Kalau dilewati:** Pengguna bisa mengabaikan klausul berbahaya karena badge hijau.
+
+6. **Baseline terakhir bisa dihapus dari halaman detail** (`app/Livewire/Projects/ProjectShow.php:148-157`; aturan min 1 ada di `ProjectIntake.php:176`)
+   - **Apa ini:** Intake mewajibkan minimal satu scope item baseline; halaman detail tidak.
+   - **Masalah:** Hapus item terakhir → proyek punya nol baseline; Scope Creep Radar Fase 3 tidak punya pembanding, padahal UI bilang "tambah minimal satu".
+   - **Perbaikan:** Di `deleteScopeItem`, tolak kalau `baselineScopeItems()->count() <= 1` dan tampilkan pesan. Tambah test.
+   - **Kalau dilewati:** Proyek bisa masuk Fase 3 dalam keadaan tidak bisa dianalisis.
+
+7. **Akun demo dan `APP_DEBUG=true` ikut ke setiap environment** (`database/seeders/DatabaseSeeder.php:14-16`, `database/seeders/DemoScenarioSeeder.php:19-29`, `.env.example:2-4`, `README.md:247-258`)
+   - **Apa ini:** `DatabaseSeeder` selalu memanggil `DemoScenarioSeeder`; README menyuruh `migrate:fresh --seed`; `.env.example` memakai `APP_ENV=local`, `APP_DEBUG=true`.
+   - **Masalah:** Kalau demo ditaruh di URL publik dengan langkah README, siapa pun bisa login `demo@sonex.app/password`; error 500 menampilkan stack trace dan detail environment. Di Fase 4 akun itu bisa menyetujui invoice/kirim email.
+   - **Perbaikan:** Jalankan `DemoScenarioSeeder` hanya di `local`/`testing`, atau lewat `--class`; untuk deploy set `APP_ENV=production`, `APP_DEBUG=false`, dan buat akun admin terpisah.
+   - **Kalau dilewati:** Data klien dan aksi eksternal terbuka untuk publik.
+
+8. **Teks PDF tidak dibatasi, teks paste dibatasi 30.000 karakter** (`app/Livewire/Projects/ProjectIntake.php:78-103`, `app/Services/Brief/BriefParserService.php:32-50`)
+   - **Apa ini:** Cabang paste memvalidasi `max:30000`; cabang PDF mengambil seluruh teks dan langsung mengirimnya ke Gemini.
+   - **Masalah:** PDF 10 MB yang penuh teks bisa menghasilkan teks beberapa MB; satu request bisa melewati batas input model, memakan biaya besar, dan menahan worker PHP.
+   - **Perbaikan:** Potong `$parsed->text` ke 30.000 karakter (atau tolak dengan pesan) sebelum audit, sama seperti paste. Simpan teks yang dipotong.
+   - **Kalau dilewati:** Satu upload bisa menggagalkan audit atau menghabiskan kuota.
+
+9. **Jalur retry Gemini tidak punya test** (`app/Services/Agent/GeminiClient.php:66-98`; test yang ada hanya sukses dan HTTP 400)
+   - **Apa ini:** Client mengulang 429/500/503 sampai 3 kali, lalu memberi jeda.
+   - **Masalah:** Tidak ada test yang memastikan 503 lalu 200 benar-benar diulang, atau 429 tiga kali berhenti dengan exception. Regresi di sini hanya muncul saat Gemini sedang sibuk.
+   - **Perbaikan:** Satu test `Http::fakeSequence`: 503 → 200 (2 request), dan 429 ×3 → exception; tambah kasus `ConnectionException` kalau mudah.
+   - **Kalau dilewati:** Audit bisa gagal tepat saat demo ketika API sedang rate-limited.
+
+10. **`phpunit.xml` hanya mengambil password DB dari `.env`** (`phpunit.xml:26-30`)
+    - **Apa ini:** `DB_HOST`, `DB_PORT`, dan `DB_USERNAME=root` masih hardcoded; `DB_PASSWORD` sudah dihapus.
+    - **Masalah:** Rekan tim yang memakai user MySQL bukan root (atau host/port lain) menjalankan `php artisan test` dan tetap konek sebagai root; test gagal atau menyentuh DB yang salah. AGENTS bilang kredensial diambil dari `.env`, jadi file dan dokumentasi tidak sinkron.
+    - **Perbaikan:** Hapus `DB_HOST`, `DB_PORT`, `DB_USERNAME` dari `<php>`; sisakan `DB_CONNECTION=mysql` dan `DB_DATABASE=sonex_test` agar data dev aman, lalu biarkan sisanya dari `.env`/`.env.testing`.
+    - **Kalau dilewati:** Test hanya jalan di laptopmu, bukan di laptop tiga rekan tim.
+
+## Nice to have
+
+11. **Simulasi rate card hardcode multiplier 1.25** (`app/Livewire/Profile/RateCardSettings.php:49`, `config/sonex.php:18-22`)
+    - **Apa ini:** `getSampleAddonEstimateProperty` memakai `4 * 1.25`; config punya `complexity_multipliers.medium = 1.25`.
+    - **Masalah:** Ubah config ke 1.3, preview UI tetap 1.25; kalkulator Fase 3 akan memakai 1.3. Dua angka berbeda untuk aturan yang sama.
+    - **Perbaikan:** `config('sonex.pricing.complexity_multipliers.medium', 1.25)`.
+    - **Kalau dilewati:** Estimasi yang dilihat user tidak cocok dengan invoice.
+
+12. **Pesan error parser PDF mentah ditampilkan ke user** (`app/Services/Brief/BriefParserService.php:37-41`; `BriefParseException.php:9-12` tidak dipakai)
+    - **Apa ini:** Semua exception parser dibungkus jadi pesan yang ditampilkan di `auditError`.
+    - **Masalah:** Pesan parser bisa memuat path internal atau detail teknis; `BriefParseException::unreadablePdf()` sudah ada tetapi tidak pernah dipakai.
+    - **Perbaikan:** `report($exception); throw BriefParseException::unreadablePdf();`.
+    - **Kalau dilewati:** Info internal bocor sedikit dan pesan ke user membingungkan.
+
+13. **File PDF tertinggal saat audit gagal atau draft ditinggalkan** (`app/Services/Brief/BriefParserService.php:21-27`, `app/Livewire/Projects/ProjectIntake.php:88`)
+    - **Apa ini:** File disimpan sebelum parsing dan sebelum panggilan Gemini; tidak ada pembersihan.
+    - **Masalah:** Setiap audit gagal/retry meninggalkan file baru; proyek yang dihapus juga tidak menghapus PDF-nya. Storage tumbuh tanpa pemilik.
+    - **Perbaikan:** Parse dulu dari file temporary upload; simpan ke disk hanya setelah audit sukses dan proyek disimpan. Atau hapus file di cabang gagal.
+    - **Kalau dilewati:** Storage `briefs/` penuh file yatim.
+
+14. **Sekitar 280 baris kode mati** (`resources/views/welcome.blade.php:1-223`, `tests/Unit/ExampleTest.php`, `app/Services/Agent/GeminiClient.php:107-116`, `app/DTOs/*.php`)
+    - **Apa ini:** `welcome.blade.php` tidak punya route; `tests/Unit/ExampleTest.php` hanya `assertTrue(true)`; `generateJson()` dan dua `toArray()` tidak dipanggil.
+    - **Masalah:** Kode mati tetap harus dibaca dan dirawat; halaman welcome adalah sisa scaffold Laravel.
+    - **Perbaikan:** Hapus. Pertahankan method Fase 3/4 yang sudah direncanakan (`approvedActions`, `agentLogs`, `ActionStatus::canBe...`).
+    - **Kalau dilewati:** Tidak ada yang rusak; repo hanya lebih besar dari perlu.
+
+15. **Dokumen repo bertentangan dengan kode** (`README.md:272`, `CLAUDE.md:39-44`)
+    - **Apa ini:** README masih mencentang kosong Fase 2, padahal sudah selesai; `CLAUDE.md` menyuruh agent menjalankan `composer require laravel/boost --dev` dan `boost:install`.
+    - **Masalah:** Juri/rekan tim bisa mengira Fase 2 belum jalan; agent yang mengikuti `CLAUDE.md` menambah dependency dan mengubah repo sebelum mengerjakan tugas, bertentangan dengan AGENTS global.
+    - **Perbaikan:** Centang Fase 2 di README; hapus `CLAUDE.md` atau ganti dengan satu baris yang menunjuk ke `AGENTS.md`.
+    - **Kalau dilewati:** Dokumentasi menyesatkan dan agent bisa memasang paket yang tidak dibutuhkan.
+
+---
+
+**Verdict:** Perbaiki 1–3 dulu; itu menyentuh data kontrak dan privasi. Lalu 4–10 sebelum repo dipakai tim atau demo publik; sisanya bisa bertahap.
+
+**Lean:** -~280 lines, -0 dependencies possible.
+
+**Not checked:** Tidak menjalankan panggilan Gemini asli, `npm run build`, browser E2E, atau load test; `vendor/` dan `composer.lock` tidak diaudit. Tiga item kecil yang disisihkan: test alur auth, keterkaitan `agent_logs` audit ke proyek, dan query pending count ganda di layout/dashboard.
+
+**Catatan alat:** Skill `task-observer` di `~/.config/opencode/skills/task-observer/` hanya punya `SKILL.md`; folder `references/` tidak ada. Protokol observasi/log-nya tidak bisa dijalankan. Install ulang bundle lengkapnya dari repo asal skill.

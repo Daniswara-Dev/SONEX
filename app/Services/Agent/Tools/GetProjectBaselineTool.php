@@ -10,8 +10,10 @@ use InvalidArgumentException;
 class GetProjectBaselineTool implements AgentToolInterface
 {
     public function __construct(
-        private readonly PiiMasker $piiMasker,
-    ) {}
+        private ?PiiMasker $piiMasker = null,
+    ) {
+        $this->piiMasker ??= new PiiMasker;
+    }
 
     public function name(): string
     {
@@ -60,12 +62,13 @@ class GetProjectBaselineTool implements AgentToolInterface
         $clientEmail = (string) $project->client_email;
 
         if ($maskPii) {
-            $tokenMap = is_array($context['pii_token_map'] ?? null) ? $context['pii_token_map'] : [];
-            $maskedBrief = $this->piiMasker->mask($rawBrief, $tokenMap);
-            $rawBrief = $maskedBrief['masked_text'];
+            /** @var PiiMasker $masker */
+            $masker = $context['pii_masker'] instanceof PiiMasker
+                ? $context['pii_masker']
+                : $this->piiMasker;
 
-            $maskedEmail = $this->piiMasker->mask($clientEmail, $maskedBrief['token_map']);
-            $clientEmail = $maskedEmail['masked_text'];
+            $rawBrief = $masker->mask($rawBrief);
+            $clientEmail = $masker->mask($clientEmail);
         }
 
         $hourlyRate = (int) ($project->user?->hourly_rate ?: config('sonex.pricing.default_hourly_rate', 150000));
