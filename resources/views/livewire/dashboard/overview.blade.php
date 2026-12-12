@@ -43,15 +43,18 @@
             <p class="mt-2 text-xs text-emerald-700">Akumulasi add-on scope creep tereksekusi</p>
         </div>
 
-        <div class="rounded-2xl border {{ $pendingApprovalsCount > 0 ? 'border-amber-300 bg-amber-50/50' : 'border-zinc-200/80 bg-white' }} p-5 shadow-2xs">
+        <a
+            href="{{ route('approvals.index') }}"
+            class="block rounded-2xl border {{ $pendingApprovalsCount > 0 ? 'border-amber-300 bg-amber-50/50 hover:bg-amber-50' : 'border-zinc-200/80 bg-white hover:bg-zinc-50' }} p-5 shadow-2xs transition"
+        >
             <p class="text-xs font-medium {{ $pendingApprovalsCount > 0 ? 'text-amber-800' : 'text-zinc-500' }}">Menunggu Persetujuan (HITL)</p>
             <p class="mt-2 text-3xl font-bold tracking-tight {{ $pendingApprovalsCount > 0 ? 'text-amber-950' : 'text-zinc-950' }} tabular-nums">
                 {{ $pendingApprovalsCount }}
             </p>
-            <p class="mt-2 text-xs {{ $pendingApprovalsCount > 0 ? 'text-amber-700' : 'text-zinc-500' }}">
-                {{ $pendingApprovalsCount > 0 ? 'Perlu review sebelum invoice dikirim' : 'Tidak ada antrean tertunda' }}
+            <p class="mt-2 text-xs {{ $pendingApprovalsCount > 0 ? 'text-amber-700 font-medium' : 'text-zinc-500' }}">
+                {{ $pendingApprovalsCount > 0 ? 'Buka Approval Center untuk review →' : 'Tidak ada antrean tertunda' }}
             </p>
-        </div>
+        </a>
     </div>
 
     {{-- Main Two-Column Content --}}
@@ -163,7 +166,7 @@
 
                 @if (! $geminiConfigured)
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-                        Isi <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> pada file <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> sebelum menjalankan fitur Audit Brief (Fase 2) & Scope Creep Radar (Fase 3).
+                        Isi <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> pada file <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> sebelum menjalankan fitur AI (Audit Brief Fase 2, Scope Creep Fase 3, regenerasi draf email Fase 4).
                     </div>
                 @endif
             </div>
@@ -183,8 +186,8 @@
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 3: Scope Creep Radar + Tool Calling</span>
                     </li>
-                    <li class="flex items-center gap-2.5 text-zinc-600">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700">4</span>
+                    <li class="flex items-center gap-2.5 text-emerald-700 font-medium">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 4: Approval Center + DomPDF + Mail</span>
                     </li>
                 </ol>

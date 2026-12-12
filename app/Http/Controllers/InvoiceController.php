@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\EmailTone;
+use App\Models\AgentAction;
+use App\Services\Execution\ActionExecutionService;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class InvoiceController extends Controller
+{
+    public function __construct(
+        private readonly ActionExecutionService $execution,
+    ) {}
+
+    public function preview(Request $request, AgentAction $action): Response
+    {
+        $this->authorizeAction($action);
+
+        $validated = $request->validate([
+            'fee' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'tone' => ['nullable', Rule::enum(EmailTone::class)],
+        ]);
+
+        $overrides = [];
+
+        if (array_key_exists('fee', $validated) && $validated['fee'] !== null) {
+            $overrides['final_addon_fee'] = (int) $validated['fee'];
+        }
+
+        if (array_key_exists('tone', $validated) && $validated['tone'] !== null) {
+            $overrides['selected_tone'] = $validated['tone'];
+        }
+
+        return $this->execution->previewInvoicePdf($action, $overrides);
+    }
+
+    public function download(AgentAction $action): StreamedResponse
+    {
+        $this->authorizeAction($action);
+
+        return $this->execution->downloadInvoice($action);
+    }
+
+    private function authorizeAction(AgentAction $action): void
+    {
+        $action->loadMissing('project');
+
+        abort_unless(
+            (int) $action->project?->user_id === (int) Auth::id(),
+            403,
+            'Anda tidak berhak mengakses invoice aksi ini.'
+        );
+    }
+}

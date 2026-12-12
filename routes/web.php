@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\InvoiceController;
+use App\Livewire\Approvals\ApprovalCenter;
 use App\Livewire\Dashboard\Overview;
 use App\Livewire\Profile\RateCardSettings;
 use App\Livewire\Projects\ProjectIndex;
@@ -36,10 +38,8 @@ Route::middleware('auth')->group(function () {
     // Fase 3: Scope Creep Radar + Real Tool Calling + Live Agent Trace
     Route::get('/projects/{project}/radar', ScopeCreepRadar::class)->name('projects.radar');
 
-    // Placeholder navigasi yang akan diimplementasikan pada Fase 4
-    Route::get('/approvals', fn () => view('phase-placeholder', [
-        'phaseLabel' => 'Dijadwalkan pada Fase 4',
-        'pageTitle' => 'Approval Center (Human-in-the-Loop)',
-        'description' => 'Antrean eksekusi PENDING_APPROVAL, editor gaya bahasa email, preview PDF Invoice DomPDF, dan eksekusi pengiriman email akan diaktifkan pada Fase 4.',
-    ]))->name('approvals.index');
+    // Fase 4: Approval Center (HITL) + DomPDF Invoice + Laravel Mail
+    Route::get('/approvals', ApprovalCenter::class)->name('approvals.index');
+    Route::get('/approvals/{action}/preview-pdf', [InvoiceController::class, 'preview'])->name('approvals.preview-pdf');
+    Route::get('/approvals/{action}/download-pdf', [InvoiceController::class, 'download'])->name('approvals.download-pdf');
 });

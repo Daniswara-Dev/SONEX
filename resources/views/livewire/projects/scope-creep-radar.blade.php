@@ -210,7 +210,7 @@
                                     </p>
                                 </div>
                                 <a
-                                    href="{{ route('approvals.index') }}"
+                                    href="{{ route('approvals.index', array_filter(['open' => $analysisResult['action_id'] ?? null])) }}"
                                     class="inline-flex shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
                                 >
                                     Review & Approve →

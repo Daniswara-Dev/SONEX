@@ -47,7 +47,7 @@ Berikut gambaran seluruh halaman dan fitur utama di aplikasi web SONEX:
   - Agen otomatis memanggil tool `get_project_baseline()` → membandingkan permintaan dengan baseline → mengklasifikasikan **In-Scope** atau **Out-of-Scope (Scope Creep)** → memanggil `calculate_addon_price()` → memanggil `create_approval_task()` lalu **berhenti menunggu persetujuan manusia**.
   - Layar menampilkan **Side-by-Side Comparison** (Kesepakatan Awal vs Permintaan Baru) berdampingan dengan panel **Live Agent Trace** di sisi kanan.
 
-### 5) Approval Center — Human-in-the-Loop Gate (`/approvals` — *Fase 4*)
+### 5) Approval Center — Human-in-the-Loop Gate (`/approvals` — *✓ Fase 4*)
 - Antrean semua rencana eksekusi agen berstatus `PENDING_APPROVAL`.
 - Sebelum menyetujui, user punya kendali penuh:
   - Memilih gaya bahasa balasan klien: **Ramah-Santai**, **Profesional**, atau **Tegas**.
@@ -95,7 +95,7 @@ Chat Klien Masuk
 
 ## 4. Struktur Folder Proyek
 
-Tanda `[✓]` berarti sudah dibuat dan terverifikasi (Fase 1, Fase 2 & Fase 3), sedangkan `[Fase 4]` adalah modul yang akan ditambahkan pada fase akhir.
+Tanda `[✓]` berarti seluruh modul MVP **Fase 1 hingga Fase 4** sudah selesai dibangun dan terintegrasi end-to-end.
 
 ```text
 SONEX/
@@ -105,21 +105,21 @@ SONEX/
 │   ├── Http/
 │   │   └── Controllers/
 │   │       ├── AuthController.php              [✓] Login, Register, Logout
-│   │       └── InvoiceController.php           [Fase 4] Live preview & download PDF Invoice
+│   │       └── InvoiceController.php           [✓] Live preview inline & download PDF Invoice (terotorisasi)
 │   ├── Livewire/                               Komponen UI reaktif (Livewire 4)
-│   │   ├── Dashboard/Overview.php              [✓] KPI, Protected Revenue & ringkasan proyek (+ Detail & Scope Radar)
+│   │   ├── Dashboard/Overview.php              [✓] KPI, Protected Revenue, Approval badge & ringkasan proyek
 │   │   ├── Profile/RateCardSettings.php        [✓] Pengaturan tarif per jam, tone & Auto-Mask PII
 │   │   ├── Projects/
 │   │   │   ├── ProjectIndex.php                [✓] Daftar & filter proyek (pencarian, status, risk level)
 │   │   │   ├── ProjectIntake.php               [✓] Paste brief / upload PDF + Red-Flag Audit AI & simpan baseline
-│   │   │   ├── ProjectShow.php                 [✓] Detail proyek, CRUD baseline, kontrol revisi & Red Flags
-│   │   │   └── ScopeCreepRadar.php             [✓] Input chat klien, Side-by-Side Comparison & riwayat deteksi
-│   │   ├── Agent/LiveAgentTrace.php            [✓] Panel log langkah berpikir agen & tool calls real-time
+│   │   │   ├── ProjectShow.php                 [✓] Detail proyek, CRUD baseline, kontrol revisi, Red Flags & tautan Radar
+│   │   │   └── ScopeCreepRadar.php             [✓] Input chat klien, Side-by-Side Comparison & deep-link Approval Center
+│   │   ├── Agent/LiveAgentTrace.php            [✓] Panel log langkah berpikir agen & eksekusi pasca-approval real-time
 │   │   └── Approvals/
-│   │       ├── ApprovalCenter.php              [Fase 4] Antrean PENDING_APPROVAL & riwayat
-│   │       └── ApprovalDetailModal.php         [Fase 4] Tone switcher, edit nominal, preview PDF & Approve
+│   │       ├── ApprovalCenter.php              [✓] Antrean PENDING_APPROVAL, tab riwayat & deep-link ?open={id}
+│   │       └── ApprovalDetailModal.php         [✓] Tone switcher, regenerasi AI, edit nominal, preview PDF & Approve/Reject
 │   ├── Mail/
-│   │   └── ClientNegotiationMail.php           [Fase 4] Mailable balasan + lampiran PDF invoice
+│   │   └── ClientNegotiationMail.php           [✓] Mailable balasan negosiasi + lampiran PDF invoice DomPDF
 │   ├── Models/                                 [✓] User, Project, ScopeItem, AgentAction, AgentLog
 │   └── Services/
 │       ├── Brief/
@@ -139,28 +139,34 @@ SONEX/
 │       │       ├── GetProjectBaselineTool.php  [✓] Baca baseline proyek & rate card dari MySQL
 │       │       ├── CalculateAddonPriceTool.php [✓] Kalkulator tarif add-on deterministik PHP
 │       │       ├── CreateApprovalTaskTool.php  [✓] Kunci aksi PENDING_APPROVAL (3 tone + invoice) & STOP_FOR_APPROVAL
-│       │       ├── GenerateInvoicePdfTool.php  [Fase 4] Generate PDF Invoice (privileged, pasca-Approve)
-│       │       └── SendClientEmailTool.php     [Fase 4] Kirim email + PDF ke klien (privileged, pasca-Approve)
+│       │       ├── GenerateInvoicePdfTool.php  [✓] Generate PDF Invoice via DomPDF (privileged, pasca-Approve)
+│       │       └── SendClientEmailTool.php     [✓] Kirim email + PDF ke klien via Laravel Mail (privileged, pasca-Approve)
 │       └── Execution/
-│           └── ActionExecutionService.php      [Fase 4] State machine HITL, DomPDF, Mail & mutasi proyek
+│           ├── ActionExecutionService.php      [✓] State machine HITL, lockForUpdate, DomPDF, Mail & mutasi proyek
+│           ├── ApprovalPayload.php             [✓] Normalizer payload terpadu antara Fase 3 & Fase 4
+│           ├── EmailDraftRegenerator.php       [✓] Regenerasi draf email via Gemini + PiiMasker
+│           ├── ExecutionTrace.php              [✓] Pencatat jejak eksekusi pasca-approval ke agent_logs
+│           └── Exceptions/ApprovalExecutionException.php [✓] Error handling transisi & eksekusi HITL
 ├── config/
 │   └── sonex.php                               [✓] Konfigurasi Gemini API, tarif default & storage
 ├── database/
 │   ├── migrations/                             [✓] Seluruh skema 5 tabel utama MySQL
-│   └── seeders/DemoScenarioSeeder.php          [✓] Akun demo + proyek skenario PRD ("Landing Page UMKM")
+│   └── seeders/
+│       ├── DemoScenarioSeeder.php              [✓] Akun demo + proyek skenario PRD ("Landing Page UMKM")
+│       └── ApprovalDemoSeeder.php              [✓] Skenario antrean PENDING_APPROVAL untuk uji cepat Approval Center
 ├── resources/
 │   ├── css/app.css                             [✓] Tailwind CSS v4 + tipografi Plus Jakarta Sans & JetBrains Mono
 │   └── views/
 │       ├── layouts/                            [✓] Shell utama (sidebar, status Gemini, disclaimer legal/finansial)
 │       ├── auth/                               [✓] Halaman login & register
-│       ├── livewire/                           [✓ Fase 1-3 / Fase 4] Template Blade komponen Livewire
-│       ├── emails/client-negotiation.blade.php [Fase 4] Template HTML email ke klien
-│       └── pdf/addon-invoice.blade.php         [Fase 4] Template resmi PDF Invoice / Addendum (DomPDF)
-├── routes/web.php                              [✓] Routing auth, dashboard, projects, radar, approvals & settings
+│       ├── livewire/                           [✓] Template Blade seluruh komponen Fase 1–4
+│       ├── emails/client-negotiation.blade.php [✓] Template HTML email negosiasi ke klien
+│       └── pdf/addon-invoice.blade.php         [✓] Template resmi PDF Invoice / Addendum (DomPDF)
+├── routes/web.php                              [✓] Routing lengkap auth, dashboard, projects, radar, approvals & PDF
 ├── storage/app/private/
 │   ├── briefs/                                 [✓] Penyimpanan file PDF brief yang diunggah
 │   └── invoices/                               [✓] Output file PDF invoice hasil generate DomPDF
-└── tests/                                      [✓ Fase 1-3 passed] Unit & Feature tests (MySQL sonex_test)
+└── tests/                                      [✓] Unit, Feature & E2E integration tests (MySQL sonex_test)
 ```
 
 ---
@@ -197,7 +203,7 @@ Agar pembagian kerja jelas dan minim konflik file:
 
 ## 7. Tech Stack
 
-- **Backend:** Laravel 13 (PHP 8.5+)
+- **Backend:** Laravel 13 (PHP 8.3+, diuji pada PHP 8.5)
 - **Frontend:** Blade + Livewire 4 + Alpine.js + Tailwind CSS v4 (Vite)
 - **Database:** MySQL / MariaDB
 - **AI Engine:** Google Gemini 2.5 Flash API (*Native Function Calling* via Laravel `Http` Client)
@@ -208,7 +214,7 @@ Agar pembagian kerja jelas dan minim konflik file:
 ## 8. Cara Setup & Menjalankan Lokal
 
 ### Prasyarat
-- PHP 8.2+ (dengan ekstensi `pdo_mysql`, `gd`, `dom`, `mbstring`, `xml`, `zip`, `curl`, `fileinfo`)
+- PHP 8.3+ (diuji pada PHP 8.5; dengan ekstensi `pdo_mysql`, `gd`, `dom`, `mbstring`, `xml`, `zip`, `curl`, `fileinfo`)
 - Composer, Node.js & npm
 - MySQL / MariaDB aktif
 
@@ -283,7 +289,7 @@ php artisan test
 - [x] **Fase 1 — Setup & Database:** Instalasi Laravel + Livewire + Tailwind + DomPDF + PDFParser, konfigurasi MySQL & `config/sonex.php`, 6 Enums, 5 tabel inti + Model, Seeder skenario demo PRD, Auth, Layout utama, Dashboard KPI, dan halaman Rate Card & Privasi.
 - [x] **Fase 2 — CRUD Proyek & Smart Brief Audit:** `BriefParserService` (`smalot/pdfparser`), `AuditBriefRisksTool`, `AgentService::auditBrief()`, serta UI `ProjectIndex`, `ProjectIntake` (Paste & Upload PDF + Audit Red-Flag AI), dan `ProjectShow` (CRUD proyek, baseline deliverables & kontrol revisi).
 - [x] **Fase 3 — Scope Creep Radar + Real Tool Calling + Live Agent Trace:** Integrasi `GeminiClient` asli, `PiiMasker`, `AgentTraceLogger`, `ToolRegistry` (guardrail anti privileged-tool), 3 safe tools (`get_project_baseline` → `calculate_addon_price` → `create_approval_task`), multi-turn loop dengan **HITL Hard Stop**, halaman `/projects/{project}/radar` (*Side-by-Side Comparison* + pratinjau 3 tone), dan panel **Live Agent Trace**.
-- [ ] **Fase 4 — Approval Center + DomPDF + Laravel Mail:** Review HITL (ubah tone/nominal, live preview PDF), eksekusi nyata generate PDF Invoice & kirim email ke klien, mutasi otomatis nilai proyek, serta uji *end-to-end* skenario presentasi.
+- [x] **Fase 4 — Approval Center + DomPDF + Laravel Mail:** Review HITL (ubah tone/nominal, regenerasi AI, live preview PDF), eksekusi nyata generate PDF Invoice (`DomPDF`) & kirim email ke klien (`Laravel Mail`), mutasi otomatis nilai proyek & `scope_items`, serta integrasi penuh dengan Scope Creep Radar & Live Agent Trace.
 
 ---
 

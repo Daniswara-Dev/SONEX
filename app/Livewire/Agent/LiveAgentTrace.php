@@ -84,8 +84,9 @@ class LiveAgentTrace extends Component
         }
 
         $totalDurationMs = (int) $logs->sum(fn (AgentLog $log) => (int) ($log->duration_ms ?? 0));
-        $hasHitlPause = $logs->contains(fn (AgentLog $log) => $log->status === 'waiting_hitl');
-        $hasFailure = $logs->contains(fn (AgentLog $log) => $log->status === 'failed');
+        $lastLog = $logs->last();
+        $hasHitlPause = $lastLog !== null && $lastLog->status === 'waiting_hitl';
+        $hasFailure = $lastLog !== null && $lastLog->status === 'failed';
 
         return view('livewire.agent.live-agent-trace', [
             'logs' => $logs,

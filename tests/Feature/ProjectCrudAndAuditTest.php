@@ -251,6 +251,38 @@ class ProjectCrudAndAuditTest extends TestCase
         $this->assertSame('2027-01-31', $project->deadline->toDateString());
     }
 
+    public function test_failed_second_audit_resets_previous_audit_state_and_blocks_saving_stale_data(): void
+    {
+        $user = User::factory()->create();
+
+        Http::fake([
+            '*generativelanguage.googleapis.com*' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'parts' => [['text' => json_encode($this->auditPayload(), JSON_UNESCAPED_UNICODE)]],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200)
+                ->push(['error' => ['message' => 'Invalid request']], 400),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('briefText', 'Kesepakatan awal proyek pertama senilai Rp2.000.000 dengan revisi 2x dan deadline 14 hari.')
+            ->call('auditWithAi')
+            ->assertSet('audited', true)
+            ->set('briefText', 'Kesepakatan proyek kedua yang sama sekali berbeda dan gagal diaudit oleh Gemini API.')
+            ->call('auditWithAi')
+            ->assertSet('audited', false)
+            ->assertSet('title', '')
+            ->call('saveProject')
+            ->assertHasErrors(['audit']);
+
+        $this->assertSame(0, Project::query()->count());
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */

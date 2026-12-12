@@ -73,6 +73,7 @@ class ProjectIntake extends Component
     public function auditWithAi(): void
     {
         $this->auditError = null;
+        $this->resetAuditPreview();
         $this->resetValidation();
 
         if ($this->mode === 'pdf') {
@@ -245,5 +246,23 @@ class ProjectIntake extends Component
         $this->briefFilePath = $result->briefFilePath;
         $this->scopeItems = array_values($result->scopeItems);
         $this->redFlags = array_values($result->redFlags);
+    }
+
+    private function resetAuditPreview(): void
+    {
+        $this->audited = false;
+        $this->runId = null;
+        $this->briefFilePath = null;
+        $this->title = '';
+        $this->clientName = '';
+        $this->clientEmail = '';
+        $this->baseBudget = 0;
+        $this->maxRevisions = 2;
+        $this->deadline = null;
+        $this->riskScore = 0;
+        $this->riskLevel = 'safe';
+        $this->auditSummary = '';
+        $this->scopeItems = [];
+        $this->redFlags = [];
     }
 }

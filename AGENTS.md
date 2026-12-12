@@ -4,7 +4,7 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 
 > ## ⚠️ Catatan Audit (`fix.md`)
 >
-> File [`fix.md`](fix.md) memuat hasil audit repo (15 temuan berurut prioritas dari pengerjaan Fase 2). Prioritaskan penyelesaian temuan **Must fix #1–3** dan **Should fix #4–10** sebelum demo publik (temuan **#3** sanitasi PII di error log `AgentService` sudah mulai diterapkan saat integrasi Fase 2 + Fase 3). Nomor temuan di `fix.md` adalah referensi tetap — jangan dinomori ulang.
+> File [`fix.md`](fix.md) memuat hasil audit repo (15 temuan berurut prioritas dari pengerjaan Fase 2). Temuan **Must fix #1–3 sudah diselesaikan & dilengkapi test regresi** saat integrasi Fase 1–4. Prioritaskan **Should fix #4–10** sebelum demo publik. Nomor temuan di `fix.md` adalah referensi tetap — jangan dinomori ulang.
 
 ---
 
@@ -48,7 +48,7 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 
 ---
 
-## 3. Status Saat Ini — Fase 1, Fase 2 & Fase 3 (SELESAI ✅)
+## 3. Status Saat Ini — Fase 1, 2, 3 & 4 (SELESAI & TERINTEGRASI ✅)
 
 ### Fase 1 (SELESAI ✅)
 - **Konfigurasi:** `config/sonex.php`, `.env`, `.env.example`, `phpunit.xml` (MySQL `sonex` & `sonex_test`), direktori `storage/app/private/briefs` dan `storage/app/private/invoices`.
@@ -77,28 +77,26 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
   - `App\Livewire\Agent\LiveAgentTrace` (timeline kronologis `agent_logs` + payload JSON expandable + switcher sesi trace).
 - **Tests:** `CalculateAddonPriceToolTest` dan `ScopeCreepHitlGuardrailTest`.
 
+### Fase 4: Approval Center + DomPDF + Laravel Mail (SELESAI & TERINTEGRASI ✅)
+- **Eksekusi Pasca-Approval (`app/Services/Execution/`, `app/Services/Agent/Tools/`, `app/Mail/`, `app/Http/Controllers/`):**
+  - `GenerateInvoicePdfTool` (`resources/views/pdf/addon-invoice.blade.php`) & `SendClientEmailTool` (`ClientNegotiationMail` + `resources/views/emails/client-negotiation.blade.php`) — tetap privileged dan tidak pernah didaftarkan ke `ToolRegistry`.
+  - `ApprovalPayload` — menormalisasi payload `tool_payload` & `comparison_data` langsung dari `CreateApprovalTaskTool` (Fase 3) maupun seeder demo.
+  - `EmailDraftRegenerator` — regenerasi draf email via Gemini (`x-goog-api-key`) dengan masking `PiiMasker`.
+  - `ActionExecutionService` + `ExecutionTrace` — transisi terkunci `PENDING_APPROVAL` → `APPROVED` → `EXECUTED` / `REJECTED` / `FAILED` (`DB::transaction` + `lockForUpdate`), retry idempotent, mutasi `scope_items` & `projects.approved_addon_total`, serta pencatatan langkah eksekusi ke `agent_logs`.
+  - `InvoiceController` (`GET /approvals/{action}/preview-pdf` & `/download-pdf`).
+- **UI Livewire:**
+  - `App\Livewire\Approvals\ApprovalCenter` (`GET /approvals`, mendukung deep-link `?open={actionId}` langsung dari Scope Creep Radar) & `App\Livewire\Approvals\ApprovalDetailModal` (tone switcher, regenerasi AI, edit subjek/isi/nominal, live PDF preview, Approve/Retry/Reject).
+- **Tests:** `ActionExecutionFlowTest` (termasuk tes integrasi E2E Fase 3 → Fase 4 → `LiveAgentTrace`).
+
 ---
 
-## 4. Langkah Selanjutnya — Fase 4 (NEXT)
+## 4. Langkah Selanjutnya — Polish & Uji Demo Live
 
-### Fase 4: Approval Center + DomPDF + Laravel Mail + E2E Verification (Modul 3 & 4)
-1. **Eksekusi Pasca-Approval (`app/Services/`, `app/Mail/`, `app/Http/Controllers/`):**
-   - `resources/views/pdf/addon-invoice.blade.php` — template PDF Invoice / Addendum resmi SONEX (layout bersih, nomor invoice, identitas freelancer & klien, tabel rincian add-on, total Rupiah, catatan termin).
-   - `app/Services/Agent/Tools/GenerateInvoicePdfTool.php` — render & simpan PDF via `barryvdh/laravel-dompdf` ke `storage/app/private/invoices/{invoice_number}.pdf`.
-   - `app/Mail/ClientNegotiationMail.php` + `resources/views/emails/client-negotiation.blade.php` — email negosiasi profesional ke `client_email` dengan lampiran PDF invoice.
-   - `app/Services/Agent/Tools/SendClientEmailTool.php` — pengiriman nyata via `Mail::to(...)->send(...)`.
-   - `app/Services/Execution/ActionExecutionService.php`:
-     - `previewInvoicePdf(AgentAction $action, array $overrides = [])` — stream PDF preview sebelum eksekusi.
-     - `approveAndExecute(AgentAction $action, User $approver, array $userEdits)` — `DB::transaction` + `lockForUpdate`, transisi `PENDING_APPROVAL` → `APPROVED` → eksekusi PDF & Mail → insert `scope_items` (`is_addon = true`, `status = approved_addon`) → tambah `projects.approved_addon_total` → status `EXECUTED` (atau `FAILED` + `execution_error` jika SMTP/PDF gagal, mendukung retry idempotent).
-     - `reject(AgentAction $action, User $user, ?string $reason)` — transisi ke `REJECTED` tanpa eksekusi eksternal.
-   - `app/Http/Controllers/InvoiceController.php` — endpoint terotorisasi untuk preview inline PDF (`GET /approvals/{action}/preview-pdf`) dan download PDF tersimpan (`GET /approvals/{action}/download-pdf`).
-2. **UI Livewire:**
-   - `App\Livewire\Approvals\ApprovalCenter` (`GET /approvals`) — antrean `PENDING_APPROVAL` dan tab riwayat (`EXECUTED`, `REJECTED`, `FAILED`).
-   - `App\Livewire\Approvals\ApprovalDetailModal` — switch gaya bahasa (`Ramah-Santai`, `Profesional`, `Tegas`) + opsi regenerasi via Gemini, edit manual subjek/isi email & nominal add-on, live iframe/modal preview PDF, tombol **Approve & Execute**, **Retry** (jika `FAILED`), dan **Reject**.
-3. **Verifikasi Fase 4 & Demo Presentasi:**
-   - Feature test `ActionExecutionFlowTest` (verifikasi state machine `PENDING_APPROVAL` → `APPROVED` → `EXECUTED`, `REJECTED`, proteksi double-execute, pembuatan file PDF di storage, `Mail::fake()` attachment check, dan update `approved_addon_total` + `scope_items`).
-   - Selesaikan temuan prioritas di [`fix.md`](fix.md) sebelum demo final.
-   - Uji end-to-end skenario presentasi PRD lengkap sampai email + PDF invoice benar-benar masuk ke inbox tujuan.
+1. **Uji E2E Live (Manual dengan Kredensial Asli di `.env`):**
+   - Isi `GEMINI_API_KEY` dan konfigurasi SMTP (`MAIL_MAILER=smtp`, Gmail App Password / Mailtrap / Resend) pada `.env` lokal.
+   - Uji alur demo lengkap PRD: Smart Brief Audit → Scope Creep Radar → Review & ubah nominal di Approval Center → **Approve & Execute** → verifikasi email + PDF Invoice benar-benar masuk ke inbox tujuan.
+2. **Hardening Pra-Demo ([`fix.md`](fix.md)):**
+   - Must fix **#1–3** sudah selesai; lanjutkan **Should fix #4–10** (rate limit login/AI, konsistensi skor risiko, dll.) sebelum presentasi publik.
 
 ---
 

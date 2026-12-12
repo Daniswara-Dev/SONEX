@@ -10,19 +10,22 @@ Asumsi beban: satu server kecil untuk demo kompetisi dan beberapa freelancer, bu
 
 ## Must fix
 
-1. **Hasil audit lama bisa tersimpan dengan brief baru** (`app/Livewire/Projects/ProjectIntake.php:75-128`, `:159-165`, `:195`, `:245`)
+1. **[SELESAI ✅] Hasil audit lama bisa tersimpan dengan brief baru** (`app/Livewire/Projects/ProjectIntake.php:75-128`, `:159-165`, `:195`, `:245`)
+   - **Status:** Diperbaiki dengan `resetAuditPreview()` di awal `auditWithAi()` + test regresi di `ProjectCrudAndAuditTest`.
    - **Apa ini:** `auditWithAi()` mengisi `audited`, `briefFilePath`, dan semua field preview; `saveProject()` hanya memeriksa `audited`.
    - **Masalah:** `audited` tidak pernah direset dan `briefFilePath` tidak dibersihkan saat pindah dari PDF ke paste. Audit PDF A, pindah ke paste, audit teks B yang sukses → proyek menyimpan `raw_brief` B tetapi `brief_file_path` A. Kalau audit kedua gagal, `audited` tetap `true`, jadi data audit lama tetap bisa disimpan dengan brief baru. Sudah direproduksi dengan test sementara: proyek berisi judul audit pertama dan teks brief kedua.
    - **Perbaikan:** Di awal `auditWithAi()`, set `$this->audited = false`, `$this->briefFilePath = null`, dan kosongkan field preview; di cabang paste pastikan path null; di cabang PDF set path setelah parse. Tambah test: audit sukses → ganti brief → audit gagal → simpan harus ditolak.
    - **Kalau dilewati:** Baseline proyek bisa berisi kontrak yang salah; risiko dan scope dari brief lama menempel ke brief baru.
 
-2. **Tanggal "hari ini" memakai UTC, bukan WIB** (`config/app.php:68`, `app/Services/Agent/AgentService.php:114`)
+2. **[SELESAI ✅] Tanggal "hari ini" memakai UTC, bukan WIB** (`config/app.php:68`, `app/Services/Agent/AgentService.php:114`)
+   - **Status:** Diperbaiki ke `env('APP_TIMEZONE', 'Asia/Jakarta')` di `config/app.php`, `.env`, dan `.env.example`.
    - **Apa ini:** Aplikasi memakai `'timezone' => 'UTC'`; prompt AI memakai `now()->toDateString()` untuk menghitung deadline dari durasi.
    - **Masalah:** OS mesin ini `Asia/Jakarta` (`timedatectl`), tetapi Laravel tetap UTC. Antara 00:00–06:59 WIB, "hari ini" di prompt adalah kemarin; brief "14 hari sejak DP" menghasilkan deadline satu hari lebih awal.
    - **Perbaikan:** `'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta')` dan tambahkan `APP_TIMEZONE=Asia/Jakarta` ke `.env.example`. Tambah test dengan waktu dibekukan di 00:30 WIB.
    - **Kalau dilewati:** Deadline kontrak bisa meleset satu hari setiap pagi.
 
-3. **PII bisa masuk ke `agent_logs` saat masking dimatikan** (`app/Services/Agent/AgentService.php:56-63`, `app/Services/Agent/Exceptions/GeminiApiException.php:36-38`)
+3. **[SELESAI ✅] PII bisa masuk ke `agent_logs` saat masking dimatikan** (`app/Services/Agent/AgentService.php:56-63`, `app/Services/Agent/Exceptions/GeminiApiException.php:36-38`)
+   - **Status:** `auditBrief()` hanya mencatat kelas exception & status code tanpa pesan mentah; `analyzeScopeCreep()` menyamarkan pesan error via `PiiMasker` sebelum dicatat ke `agent_logs`.
    - **Apa ini:** Saat Gemini gagal, `AgentService` menulis `$exception->getMessage()` ke `agent_logs.detail`.
    - **Masalah:** `invalidJson()` menyertakan 300 karakter respons mentah. Kalau user mematikan Auto-Masking dan respons Gemini yang rusak memuat email/telepon klien, data itu tersimpan di log. Sudah direproduksi dengan test sementara: email klien muncul di `agent_logs.detail`.
    - **Perbaikan:** Jangan log isi pesan; log kelas exception dan status saja. Kalau perlu cuplikan, masking dulu dengan `PiiMasker`. Tambah test untuk `maskPii=false`.
