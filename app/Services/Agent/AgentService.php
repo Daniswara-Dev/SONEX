@@ -417,7 +417,7 @@ Aturan:
 4. max_revisions = batas revisi yang tertulis. Jika "revisi sampai cocok" atau tanpa batas, isi 99.
 5. scope_items = daftar deliverable awal yang eksplisit, ringkas, maksimal 20 item.
 6. red_flags = risiko nyata pada kesepakatan. Fokus pada: revisi tanpa batas, tanpa DP/pembayaran penuh di akhir, termin tidak jelas, lisensi iklan permanen, kepemilikan aset ambigu, scope tidak terukur, harga di bawah beban kerja, klausul refund sepihak, deadline tidak realistis, dan permintaan di luar keahlian.
-7. risk_score 0-100 dihitung dari red flags: high=30, medium=15, low=5, akumulatif lalu dibatasi 100.
+7. risk_score 0-100 dihitung dari red flags: high=35, medium=15, low=5, akumulatif lalu dibatasi 100. Satu red flag high saja berarti minimal 35 (Waspada).
 8. severity hanya "low", "medium", atau "high". code singkat kapital dengan garis bawah, contoh UNLIMITED_REVISIONS.
 9. audit_summary 1-3 kalimat, bahasa Indonesia, menjelaskan inti risiko dan langkah negosiasi paling penting.
 

@@ -123,6 +123,9 @@
                 </div>
 
                 <div class="space-y-3 border-b border-zinc-100 bg-zinc-50/60 p-4">
+                    @error('scopeDelete')
+                        <p class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{{ $message }}</p>
+                    @enderror
                     <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <div class="sm:col-span-2">
                             <input type="text" wire:model="scopeForm.title" placeholder="Judul scope item, contoh: Desain halaman About" class="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-950 focus:border-zinc-950 focus:outline-none">

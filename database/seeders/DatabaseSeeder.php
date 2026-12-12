@@ -11,6 +11,11 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
+        // Akun demo hanya untuk lokal/testing; jangan pernah ke deploy publik.
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
         $this->call([
             DemoScenarioSeeder::class,
             ApprovalDemoSeeder::class,

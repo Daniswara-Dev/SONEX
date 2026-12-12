@@ -12,7 +12,7 @@ class AuditBriefRisksTool
     private const SEVERITY_WEIGHTS = [
         'low' => 5,
         'medium' => 15,
-        'high' => 30,
+        'high' => 35,
     ];
 
     /**
@@ -136,11 +136,11 @@ class AuditBriefRisksTool
      */
     private function resolveRiskScore(mixed $provided, array $redFlags): int
     {
-        if (is_numeric($provided)) {
-            return max(0, min(100, (int) round((float) $provided)));
-        }
+        $score = is_numeric($provided)
+            ? max(0, min(100, (int) round((float) $provided)))
+            : 0;
 
-        return $this->deriveScore($redFlags);
+        return max($score, $this->deriveScore($redFlags));
     }
 
     private function cleanString(mixed $value, int $maxLength): string

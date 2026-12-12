@@ -14,6 +14,7 @@ use App\Services\Brief\Exceptions\BriefParseException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -105,6 +106,16 @@ class ProjectIntake extends Component
 
             $text = $this->briefText;
         }
+
+        $throttleKey = 'audit-brief:'.Auth::id();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $this->auditError = 'Terlalu banyak audit AI dalam satu menit. Tunggu sebentar lalu coba lagi.';
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey);
 
         try {
             $result = (new AgentService)->auditBrief(

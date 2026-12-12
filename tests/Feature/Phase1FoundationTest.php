@@ -21,6 +21,25 @@ class Phase1FoundationTest extends TestCase
         $this->get('/register')->assertOk()->assertSee('Buat akun freelancer');
     }
 
+    public function test_login_is_rate_limited(): void
+    {
+        for ($i = 0; $i < 6; $i++) {
+            $this->post('/login', ['email' => 'demo@sonex.app', 'password' => 'salah']);
+        }
+
+        $this->post('/login', ['email' => 'demo@sonex.app', 'password' => 'salah'])
+            ->assertTooManyRequests();
+    }
+
+    public function test_database_seeder_skips_demo_data_outside_local(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->seed();
+
+        $this->assertSame(0, User::query()->count());
+    }
+
     public function test_demo_seeder_populates_projects_and_dashboard_renders(): void
     {
         $this->seed(DemoScenarioSeeder::class);

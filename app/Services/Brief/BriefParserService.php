@@ -12,6 +12,8 @@ use Throwable;
 
 class BriefParserService
 {
+    private const MAX_TEXT_LENGTH = 30000;
+
     public function parse(UploadedFile $file): BriefParseResult
     {
         $disk = (string) config('sonex.storage.briefs_disk', 'local');
@@ -47,7 +49,7 @@ class BriefParserService
             throw BriefParseException::emptyText();
         }
 
-        return $normalized;
+        return mb_substr($normalized, 0, self::MAX_TEXT_LENGTH);
     }
 
     private function normalize(string $text): string

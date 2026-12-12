@@ -142,11 +142,18 @@ class ProjectShow extends Component
         }
 
         $this->scopeForm = ['id' => null, 'title' => '', 'description' => ''];
+        $this->resetValidation('scopeDelete');
         session()->flash('status', $message);
     }
 
     public function deleteScopeItem(int $id): void
     {
+        if ($this->project->baselineScopeItems()->count() <= 1) {
+            $this->addError('scopeDelete', 'Minimal satu scope item baseline harus dipertahankan agar Scope Creep Radar punya pembanding.');
+
+            return;
+        }
+
         $this->findBaselineItem($id)->delete();
 
         if ((int) ($this->scopeForm['id'] ?? 0) === $id) {

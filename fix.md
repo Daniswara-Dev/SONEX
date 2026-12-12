@@ -33,43 +33,50 @@ Asumsi beban: satu server kecil untuk demo kompetisi dan beberapa freelancer, bu
 
 ## Should fix
 
-4. **Tidak ada rate limit di login dan audit AI** (`routes/web.php:19`, `app/Http/Controllers/AuthController.php:20-36`, `app/Livewire/Projects/ProjectIntake.php:73`)
+4. **[SELESAI ✅] Tidak ada rate limit di login dan audit AI** (`routes/web.php:19`, `app/Http/Controllers/AuthController.php:20-36`, `app/Livewire/Projects/ProjectIntake.php:73`)
+   - **Status:** `throttle:6,1` di route `POST /login`; `RateLimiter` 10 audit/menit per user di `auditWithAi()`; test regresi di `Phase1FoundationTest` & `ProjectCrudAndAuditTest`.
    - **Apa ini:** `POST /login` dan aksi `auditWithAi` bisa dipanggil tanpa batas.
    - **Masalah:** Password bisa dicoba tanpa henti; user yang login bisa memanggil audit berulang untuk menghabiskan kuota/tagihan Gemini (1–2 panggilan per audit).
    - **Perbaikan:** `->middleware('throttle:6,1')` pada route login; `RateLimiter` per user (misalnya 10 audit/menit) di dalam `auditWithAi`.
    - **Kalau dilewati:** Akun bisa di-brute force dan biaya API membengkak saat demo publik.
 
-5. **Skor risiko bisa bertentangan dengan red flag** (`app/Services/Agent/Tools/AuditBriefRisksTool.php:12-16`, `:137-144`, `app/Enums/RiskLevel.php:11-18`)
+5. **[SELESAI ✅] Skor risiko bisa bertentangan dengan red flag** (`app/Services/Agent/Tools/AuditBriefRisksTool.php:12-16`, `:137-144`, `app/Enums/RiskLevel.php:11-18`)
+   - **Status:** Skor akhir `max($provided, deriveScore)`; bobot `high` dinaikkan ke 35 sehingga satu flag high minimal WARNING; prompt Gemini & test disamakan.
    - **Apa ini:** `risk_score` dari AI dipakai apa adanya; skor turunan dari red flag hanya dipakai kalau AI tidak memberi angka. Bobot `high=30`, batas warning `35`.
    - **Masalah:** AI bisa mengembalikan `risk_score: 10` bersama red flag `high` → badge "Aman". Bahkan tanpa AI, satu red flag high hanya bernilai 30, jadi tetap "Aman". Contoh: brief dengan "revisi tanpa batas" saja tampil hijau.
    - **Perbaikan:** Pakai `max($provided, $this->deriveScore($redFlags))`, dan pastikan minimal satu high flag → minimal `WARNING` (turunkan batas warning ke 30 atau naikkan skor high). Samakan teks UI dan prompt.
    - **Kalau dilewati:** Pengguna bisa mengabaikan klausul berbahaya karena badge hijau.
 
-6. **Baseline terakhir bisa dihapus dari halaman detail** (`app/Livewire/Projects/ProjectShow.php:148-157`; aturan min 1 ada di `ProjectIntake.php:176`)
+6. **[SELESAI ✅] Baseline terakhir bisa dihapus dari halaman detail** (`app/Livewire/Projects/ProjectShow.php:148-157`; aturan min 1 ada di `ProjectIntake.php:176`)
+   - **Status:** `deleteScopeItem()` menolak jika baseline tersisa 1, pesan tampil via error `scopeDelete`; test regresi ditambahkan.
    - **Apa ini:** Intake mewajibkan minimal satu scope item baseline; halaman detail tidak.
    - **Masalah:** Hapus item terakhir → proyek punya nol baseline; Scope Creep Radar Fase 3 tidak punya pembanding, padahal UI bilang "tambah minimal satu".
    - **Perbaikan:** Di `deleteScopeItem`, tolak kalau `baselineScopeItems()->count() <= 1` dan tampilkan pesan. Tambah test.
    - **Kalau dilewati:** Proyek bisa masuk Fase 3 dalam keadaan tidak bisa dianalisis.
 
-7. **Akun demo dan `APP_DEBUG=true` ikut ke setiap environment** (`database/seeders/DatabaseSeeder.php:14-16`, `database/seeders/DemoScenarioSeeder.php:19-29`, `.env.example:2-4`, `README.md:247-258`)
+7. **[SELESAI ✅] Akun demo dan `APP_DEBUG=true` ikut ke setiap environment** (`database/seeders/DatabaseSeeder.php:14-16`, `database/seeders/DemoScenarioSeeder.php:19-29`, `.env.example:2-4`, `README.md:247-258`)
+   - **Status:** `DatabaseSeeder` hanya jalan di `local`/`testing`; catatan deploy ditambahkan di `.env.example` & README; test memastikan seeder dilewati di `production`.
    - **Apa ini:** `DatabaseSeeder` selalu memanggil `DemoScenarioSeeder`; README menyuruh `migrate:fresh --seed`; `.env.example` memakai `APP_ENV=local`, `APP_DEBUG=true`.
    - **Masalah:** Kalau demo ditaruh di URL publik dengan langkah README, siapa pun bisa login `demo@sonex.app/password`; error 500 menampilkan stack trace dan detail environment. Di Fase 4 akun itu bisa menyetujui invoice/kirim email.
    - **Perbaikan:** Jalankan `DemoScenarioSeeder` hanya di `local`/`testing`, atau lewat `--class`; untuk deploy set `APP_ENV=production`, `APP_DEBUG=false`, dan buat akun admin terpisah.
    - **Kalau dilewati:** Data klien dan aksi eksternal terbuka untuk publik.
 
-8. **Teks PDF tidak dibatasi, teks paste dibatasi 30.000 karakter** (`app/Livewire/Projects/ProjectIntake.php:78-103`, `app/Services/Brief/BriefParserService.php:32-50`)
+8. **[SELESAI ✅] Teks PDF tidak dibatasi, teks paste dibatasi 30.000 karakter** (`app/Livewire/Projects/ProjectIntake.php:78-103`, `app/Services/Brief/BriefParserService.php:32-50`)
+   - **Status:** `BriefParserService::extractText()` memotong teks ke 30.000 karakter; test dengan PDF panjang memastikan `raw_brief` tersimpan tepat 30.000 karakter.
    - **Apa ini:** Cabang paste memvalidasi `max:30000`; cabang PDF mengambil seluruh teks dan langsung mengirimnya ke Gemini.
    - **Masalah:** PDF 10 MB yang penuh teks bisa menghasilkan teks beberapa MB; satu request bisa melewati batas input model, memakan biaya besar, dan menahan worker PHP.
    - **Perbaikan:** Potong `$parsed->text` ke 30.000 karakter (atau tolak dengan pesan) sebelum audit, sama seperti paste. Simpan teks yang dipotong.
    - **Kalau dilewati:** Satu upload bisa menggagalkan audit atau menghabiskan kuota.
 
-9. **Jalur retry Gemini tidak punya test** (`app/Services/Agent/GeminiClient.php:66-98`; test yang ada hanya sukses dan HTTP 400)
+9. **[SELESAI ✅] Jalur retry Gemini tidak punya test** (`app/Services/Agent/GeminiClient.php:66-98`; test yang ada hanya sukses dan HTTP 400)
+   - **Status:** `GeminiClientRetryTest` menguji 503 → 200 (2 request) dan 429 ×3 → `GeminiApiException`.
    - **Apa ini:** Client mengulang 429/500/503 sampai 3 kali, lalu memberi jeda.
    - **Masalah:** Tidak ada test yang memastikan 503 lalu 200 benar-benar diulang, atau 429 tiga kali berhenti dengan exception. Regresi di sini hanya muncul saat Gemini sedang sibuk.
    - **Perbaikan:** Satu test `Http::fakeSequence`: 503 → 200 (2 request), dan 429 ×3 → exception; tambah kasus `ConnectionException` kalau mudah.
    - **Kalau dilewati:** Audit bisa gagal tepat saat demo ketika API sedang rate-limited.
 
-10. **`phpunit.xml` hanya mengambil password DB dari `.env`** (`phpunit.xml:26-30`)
+10. **[SELESAI ✅] `phpunit.xml` hanya mengambil password DB dari `.env`** (`phpunit.xml:26-30`)
+    - **Status:** `DB_HOST`, `DB_PORT`, `DB_USERNAME` dihapus dari `<php>`; tersisa `DB_CONNECTION=mysql` + `DB_DATABASE=sonex_test`, sisanya dari `.env`/`.env.testing`.
     - **Apa ini:** `DB_HOST`, `DB_PORT`, dan `DB_USERNAME=root` masih hardcoded; `DB_PASSWORD` sudah dihapus.
     - **Masalah:** Rekan tim yang memakai user MySQL bukan root (atau host/port lain) menjalankan `php artisan test` dan tetap konek sebagai root; test gagal atau menyentuh DB yang salah. AGENTS bilang kredensial diambil dari `.env`, jadi file dan dokumentasi tidak sinkron.
     - **Perbaikan:** Hapus `DB_HOST`, `DB_PORT`, `DB_USERNAME` dari `<php>`; sisakan `DB_CONNECTION=mysql` dan `DB_DATABASE=sonex_test` agar data dev aman, lalu biarkan sisanya dari `.env`/`.env.testing`.

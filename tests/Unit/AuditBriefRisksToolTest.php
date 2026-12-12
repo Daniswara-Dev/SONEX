@@ -64,9 +64,25 @@ class AuditBriefRisksToolTest extends TestCase
             'risk_score' => null,
         ]);
 
-        // high 30 + medium 15 + low 5 + fallback medium 15
-        $this->assertSame(65, $normalized['risk_score']);
+        // high 35 + medium 15 + low 5 + fallback medium 15
+        $this->assertSame(70, $normalized['risk_score']);
         $this->assertSame(RiskLevel::HIGH_RISK, $normalized['risk_level']);
+    }
+
+    public function test_it_never_lets_ai_score_undercut_a_high_red_flag(): void
+    {
+        $tool = new AuditBriefRisksTool;
+
+        $normalized = $tool->normalize([
+            'title' => 'Kontrak Reels',
+            'red_flags' => [
+                ['title' => 'Revisi tanpa batas', 'severity' => 'high'],
+            ],
+            'risk_score' => 10,
+        ]);
+
+        $this->assertSame(35, $normalized['risk_score']);
+        $this->assertSame(RiskLevel::WARNING, $normalized['risk_level']);
     }
 
     public function test_it_returns_safe_level_for_clean_brief(): void

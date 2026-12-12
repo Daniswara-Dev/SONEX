@@ -15,6 +15,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -111,6 +112,31 @@ class ProjectCrudAndAuditTest extends TestCase
         $this->assertStringContainsString('DP 50 persen', $project->raw_brief);
     }
 
+    public function test_pdf_text_is_capped_before_audit_and_saved(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create(['auto_mask_pii' => false]);
+        $this->fakeGemini($this->auditPayload());
+
+        $longText = str_repeat('Kesepakatan proyek desain dengan revisi terbatas dan deadline jelas. ', 800);
+        $pdf = Pdf::loadHTML('<p>'.$longText.'</p>')->output();
+
+        Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('mode', 'pdf')
+            ->set('briefPdf', UploadedFile::fake()->createWithContent('brief-panjang.pdf', $pdf))
+            ->call('auditWithAi')
+            ->assertHasNoErrors()
+            ->assertSet('audited', true)
+            ->call('saveProject')
+            ->assertHasNoErrors();
+
+        $project = Project::query()->firstOrFail();
+
+        $this->assertSame(30000, mb_strlen($project->raw_brief));
+    }
+
     public function test_audit_failure_is_reported_and_never_saves_a_project(): void
     {
         $user = User::factory()->create();
@@ -138,6 +164,24 @@ class ProjectCrudAndAuditTest extends TestCase
             ->test(ProjectIntake::class)
             ->call('auditWithAi')
             ->assertHasErrors(['briefText' => 'required']);
+    }
+
+    public function test_ai_audit_is_rate_limited_per_user(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 10; $i++) {
+            RateLimiter::hit('audit-brief:'.$user->id);
+        }
+
+        $component = Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('briefText', 'Kesepakatan proyek desain logo dengan nilai lima ratus ribu rupiah dan dua kali revisi.')
+            ->call('auditWithAi')
+            ->assertSet('audited', false);
+
+        $this->assertNotNull($component->get('auditError'));
+        Http::assertNothingSent();
     }
 
     public function test_guest_and_non_owner_cannot_access_project_detail(): void
@@ -215,9 +259,20 @@ class ProjectCrudAndAuditTest extends TestCase
 
         $this->assertSame('Desain Halaman Tentang Kami', $item->fresh()->title);
 
-        $component->call('deleteScopeItem', $item->id);
+        $component
+            ->set('scopeForm.title', 'Optimasi Kecepatan Halaman')
+            ->call('saveScopeItem')
+            ->assertHasNoErrors();
 
-        $this->assertSame(0, ScopeItem::query()->where('project_id', $project->id)->count());
+        $second = ScopeItem::query()->where('project_id', $project->id)->whereKeyNot($item->id)->firstOrFail();
+
+        $component->call('deleteScopeItem', $second->id);
+
+        $this->assertSame(1, ScopeItem::query()->where('project_id', $project->id)->count());
+
+        $component->call('deleteScopeItem', $item->id)->assertHasErrors(['scopeDelete']);
+
+        $this->assertSame(1, ScopeItem::query()->where('project_id', $project->id)->count());
     }
 
     public function test_user_can_update_project_data_from_detail_page(): void

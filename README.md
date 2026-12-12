@@ -276,6 +276,8 @@ Buka `http://127.0.0.1:8000` dan login dengan akun demo lokal:
 - **Email:** `demo@sonex.app`
 - **Password:** `password`
 
+> Akun demo hanya di-seed saat `APP_ENV=local` atau `testing`. Untuk deploy publik, jalankan `php artisan migrate` (tanpa `--seed`), set `APP_ENV=production` dan `APP_DEBUG=false`, lalu buat akun admin sendiri.
+
 ### Menjalankan Pengujian
 
 ```bash
