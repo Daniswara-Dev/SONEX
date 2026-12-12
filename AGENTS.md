@@ -6,6 +6,16 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 >
 > File [`fix.md`](fix.md) memuat hasil audit repo (15 temuan berurut prioritas). Seluruh temuan **#1–#15 sudah diselesaikan** dan dilengkapi test regresi. Dua temuan baru dari uji live (**#16–#17**) masih terbuka. Langkah berikutnya adalah uji E2E live dengan kredensial asli (lihat §4).
 
+> ## 🔐 Security Alert — Pentest (12 Des 2026)
+>
+> White-box pentest Strix (opengrep, gitleaks, trivy + review manual) **tidak menemukan kerentanan kritis** pada IDOR, AI tool-use, dan PDF generation. Laporan lengkap: `storage/app/private/security/strix-pentest-2026-12-12.md` (gitignored, jangan di-commit). Jangan regresi guardrail berikut:
+>
+> - Semua akses `Project`/`AgentAction` wajib memverifikasi `user_id`; `ApprovalDetailModal::$actionId` tetap `#[Locked]`.
+> - `generate_invoice_pdf` & `send_client_email` dilarang masuk `ToolRegistry`; hanya boleh lewat `ActionExecutionService` setelah `PENDING_APPROVAL` → `APPROVED` di dalam `DB::transaction()` + `lockForUpdate()`.
+> - Nominal add-on selalu dihitung `CalculateAddonPriceTool`, bukan dari argumen LLM; email tujuan selalu dari `projects.client_email`.
+> - DomPDF tetap `isRemoteEnabled => false`; view PDF/email tetap escaped (tanpa `{!! !!}` mentah).
+> - Retest wajib setelah mengubah tool loop, `ActionExecutionService`, atau `InvoiceController`.
+
 ---
 
 ## 1. Konteks Proyek
