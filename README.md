@@ -1,2 +1,285 @@
-# SONEX
-Competition Tech League
+# SONEX — Agentic AI Virtual Back-Office untuk Freelancer & Kreator
+
+> **Tech League 2026 – GDGoC IPB University (Cabang Software Development)**  
+> **Tema:** *Agentic Era: Human-AI Collaboration in the Digital Economy*
+
+---
+
+## 1. Apa yang Kita Bangun?
+
+**SONEX** adalah aplikasi web berbasis **Agentic AI** yang berfungsi sebagai **asisten manajer bisnis otomatis (*virtual back-office*)** untuk *freelancer*, penyedia jasa digital (web/app dev, desainer, editor), dan *nano-creator* Gen Z.
+
+**Kenapa SONEX bukan sekadar chatbot AI biasa?**
+Chatbot biasa hanya menjawab pertanyaan. **SONEX bekerja sebagai agen yang mengambil tindakan nyata** dengan 4 pilar utama:
+
+1. **Task Decomposition (Memecah Tugas):** Dari 1 teks chat mentah klien, agen otomatis membandingkan dengan kesepakatan awal di database → mendeteksi *scope creep* → menghitung biaya tambahan berdasarkan *rate card* → menyusun draf email negosiasi & rincian invoice.
+2. **Real Tool Calling (Gemini 2.5 Flash Function Calling):** Agen benar-benar memanggil fungsi backend Laravel (query database proyek, kalkulator tarif deterministik, generator PDF invoice, dan pengirim email).
+3. **Human-in-the-Loop (HITL):** Agen **tidak boleh** mengirim email atau menerbitkan invoice sembarangan. Semua rencana eksekusi dikunci dulu di **Approval Center** dengan status `PENDING_APPROVAL` hingga pengguna meninjau, mengedit bila perlu, lalu menekan **Approve & Execute**.
+4. **Live Agent Trace:** Setiap langkah berpikir dan pemanggilan tool agen dicatat secara transparan di panel sisi kanan layar.
+
+---
+
+## 2. Isi Web SONEX Nanti Bakal Seperti Apa?
+
+Berikut gambaran seluruh halaman dan fitur utama di aplikasi web SONEX:
+
+### 1) Login, Register & Rate Card Settings (`/login`, `/settings/rate-card`)
+- Freelancer mendaftar/masuk dan mengatur **profesi**, **tarif per jam (`hourly_rate`)**, **gaya bahasa negosiasi default**, dan toggle privasi **Auto-Masking PII** (menyamarkan nomor HP/WA, email, dan nomor rekening sebelum teks dikirim ke Gemini API).
+- Nilai *hourly rate* inilah yang otomatis dipakai agen saat menghitung biaya tambahan (*add-on fee*).
+
+### 2) Dashboard Bisnis (`/dashboard`)
+- Menampilkan 4 metrik utama:
+  - **Proyek Aktif**
+  - **Total Nilai Proyek** (kontrak awal + seluruh add-on yang disetujui)
+  - **Pendapatan Terlindungi (*Protected Revenue*)** — total uang tambahan yang berhasil diselamatkan dari *scope creep*
+  - **Antrean Menunggu Persetujuan (HITL)** — jumlah rencana aksi agen yang perlu direview
+- Daftar seluruh proyek lengkap dengan **Badge Skor Risiko** (*Aman* / *Waspada* / *Berisiko Tinggi*), jumlah revisi terpakai, deadline, dan status kesiapan `GEMINI_API_KEY`.
+
+### 3) Smart Project Intake & Red-Flag Auditor (`/projects/intake` — *Fase 2*)
+- **Cara pakai:** User cukup *copy-paste* chat kesepakatan awal (WhatsApp/DM/Email) **atau** unggah file **PDF brief/kontrak**.
+- **Kerja AI:** Gemini API mengekstrak data proyek secara otomatis (nama proyek, nama & email klien, daftar *deliverable* awal, batas revisi, deadline, budget) sekaligus mendeteksi **Red Flags** (mis. *"revisi sampai cocok"*, tanpa DP, harga terlalu rendah, atau hak pakai iklan permanen).
+- **Output:** Preview hasil audit + Skor Risiko + rekomendasi klausul perbaikan → user bisa edit dulu lalu simpan sebagai **Baseline Proyek**.
+
+### 4) Detail Proyek & Scope Creep Radar (`/projects/{id}` — *Fase 2 & 3*)
+- Menampilkan rincian kesepakatan awal (*Baseline Deliverables*), status revisi (`used/max`), dan add-on yang sudah disetujui.
+- **Fitur Unggulan — Scope Creep Radar:**
+  - User *paste* chat permintaan baru dari klien di tengah proyek (mis. *"Mas, sekalian bikinin dashboard admin sama ubah semua ilustrasi ya, deadline tetap besok"*).
+  - Agen otomatis memanggil tool `get_project_baseline()` → membandingkan permintaan dengan baseline → mengklasifikasikan **In-Scope** atau **Out-of-Scope (Scope Creep)** → memanggil `calculate_addon_price()` → memanggil `create_approval_task()` lalu **berhenti menunggu persetujuan manusia**.
+  - Layar menampilkan **Side-by-Side Comparison** (Kesepakatan Awal vs Permintaan Baru) berdampingan dengan panel **Live Agent Trace** di sisi kanan.
+
+### 5) Approval Center — Human-in-the-Loop Gate (`/approvals` — *Fase 4*)
+- Antrean semua rencana eksekusi agen berstatus `PENDING_APPROVAL`.
+- Sebelum menyetujui, user punya kendali penuh:
+  - Memilih gaya bahasa balasan klien: **Ramah-Santai**, **Profesional**, atau **Tegas**.
+  - Mengedit isi email dan mengubah nominal biaya tambahan secara manual (mis. dari Rp750.000 menjadi Rp600.000).
+  - Melihat **Live Preview PDF Invoice / Addendum Tambahan**.
+  - Menekan **Approve & Execute** atau **Reject**.
+- **Pasca-Approve (Eksekusi Nyata):**
+  1. Sistem men-generate file **PDF Invoice resmi** via `DomPDF` dan menyimpannya ke storage.
+  2. Sistem mengirim **email negosiasi + lampiran PDF Invoice** langsung ke email klien via `Laravel Mail`.
+  3. Sistem menambahkan item add-on ke proyek dan menaikkan total nilai proyek serta metrik *Protected Revenue* di Dashboard.
+
+---
+
+## 3. Alur Agentic & Human-in-the-Loop (HITL)
+
+```text
+Chat Klien Masuk
+   │
+   ▼
+[AgentService + Gemini 2.5 Flash Function Calling]
+   ├─► 1. get_project_baseline(project_id)       [Safe: Baca DB]
+   ├─► 2. calculate_addon_price(hours, rate...)  [Safe: Kalkulasi PHP Deterministik]
+   └─► 3. create_approval_task(drafts, invoice)  [HITL Checkpoint → STOP LOOP]
+          │
+          ▼
+   Status: PENDING_APPROVAL (Terkunci di Approval Center)
+          │
+          ├── User klik Reject ──► Status: REJECTED (Selesai, tidak ada aksi eksternal)
+          │
+          └── User edit & klik Approve & Execute
+                 │
+                 ▼
+          Status: APPROVED (Transaksi DB + Lock Anti Klik Ganda)
+                 ├─► 4. generate_invoice_pdf()   [Privileged: DomPDF → Storage]
+                 ├─► 5. send_client_email()      [Privileged: Laravel Mail + PDF]
+                 └─► 6. Update scope_items & total nilai proyek
+                 │
+                 ▼
+          Status: EXECUTED
+```
+
+> **Keamanan Arsitektur:** Tool berdampak eksternal (`generate_invoice_pdf` & `send_client_email`) **tidak pernah diekspos ke Gemini saat fase analisis**, sehingga *prompt injection* dari chat klien tidak mungkin mengirim email atau invoice tanpa persetujuan manual dari manusia.
+
+---
+
+## 4. Struktur Folder Proyek
+
+Tanda `[✓]` berarti sudah dibuat pada Fase 1, sedangkan `[Fase X]` adalah modul yang akan ditambahkan pada fase berikutnya.
+
+```text
+SONEX/
+├── app/
+│   ├── Enums/                                  [✓] Status & konstanta domain (ActionStatus, EmailTone, RiskLevel, dll.)
+│   ├── Http/
+│   │   └── Controllers/
+│   │       ├── AuthController.php              [✓] Login, Register, Logout
+│   │       └── InvoiceController.php           [Fase 4] Live preview & download PDF Invoice
+│   ├── Livewire/                               Komponen UI reaktif (Livewire 4)
+│   │   ├── Dashboard/Overview.php              [✓] KPI, Protected Revenue & ringkasan proyek
+│   │   ├── Profile/RateCardSettings.php        [✓] Pengaturan tarif per jam, tone & Auto-Mask PII
+│   │   ├── Projects/
+│   │   │   ├── ProjectIndex.php                [Fase 2] Daftar & filter proyek
+│   │   │   ├── ProjectIntake.php               [Fase 2] Paste brief / upload PDF + Red-Flag Audit AI
+│   │   │   ├── ProjectShow.php                 [Fase 2] Detail proyek, CRUD baseline & revisi
+│   │   │   └── ScopeCreepRadar.php             [Fase 3] Input chat klien & Side-by-Side Comparison
+│   │   ├── Agent/LiveAgentTrace.php            [Fase 3] Panel log langkah berpikir agen real-time
+│   │   └── Approvals/
+│   │       ├── ApprovalCenter.php              [Fase 4] Antrean PENDING_APPROVAL & riwayat
+│   │       └── ApprovalDetailModal.php         [Fase 4] Tone switcher, edit nominal, preview PDF & Approve
+│   ├── Mail/
+│   │   └── ClientNegotiationMail.php           [Fase 4] Mailable balasan + lampiran PDF invoice
+│   ├── Models/                                 [✓] User, Project, ScopeItem, AgentAction, AgentLog
+│   └── Services/
+│       ├── Brief/BriefParserService.php        [Fase 2] Ekstraksi teks dari PDF brief (smalot/pdfparser)
+│       ├── Agent/                              Inti Agentic AI (Gemini 2.5 Flash — tanpa mock)
+│       │   ├── GeminiClient.php                [Fase 2] HTTP client asli ke Gemini REST API
+│       │   ├── PiiMasker.php                   [Fase 2] Auto-masking & unmasking data sensitif
+│       │   ├── AgentTraceLogger.php            [Fase 2] Pencatat langkah ke tabel agent_logs
+│       │   ├── AgentService.php                [Fase 2-3] Orchestrator Audit Brief & Scope Creep Loop
+│       │   ├── ToolRegistry.php                [Fase 3] Registrasi & eksekusi Function Calling
+│       │   └── Tools/                          [Fase 2-4] 6 Tool nyata (baseline, audit, price, approval, pdf, email)
+│       └── Execution/
+│           └── ActionExecutionService.php      [Fase 4] State machine HITL, DomPDF, Mail & mutasi proyek
+├── config/
+│   └── sonex.php                               [✓] Konfigurasi Gemini API, tarif default & storage
+├── database/
+│   ├── migrations/                             [✓] Seluruh skema 5 tabel utama MySQL
+│   └── seeders/DemoScenarioSeeder.php          [✓] Akun demo + proyek skenario PRD ("Landing Page UMKM")
+├── resources/
+│   ├── css/app.css                             [✓] Tailwind CSS v4 + tipografi Plus Jakarta Sans & JetBrains Mono
+│   └── views/
+│       ├── layouts/                            [✓] Shell utama (sidebar, status Gemini, disclaimer legal/finansial)
+│       ├── auth/                               [✓] Halaman login & register
+│       ├── livewire/                           [✓ / Fase 2-4] Template Blade komponen Livewire
+│       ├── emails/client-negotiation.blade.php [Fase 4] Template HTML email ke klien
+│       └── pdf/addon-invoice.blade.php         [Fase 4] Template resmi PDF Invoice / Addendum (DomPDF)
+├── routes/web.php                              [✓] Routing halaman auth, dashboard, projects, approvals & settings
+├── storage/app/private/
+│   ├── briefs/                                 [✓] Penyimpanan file PDF brief yang diunggah
+│   └── invoices/                               [✓] Output file PDF invoice hasil generate DomPDF
+└── tests/                                      [✓ / Fase 2-4] Unit & Feature tests (MySQL sonex_test)
+```
+
+---
+
+## 5. Ringkasan 5 Tabel Database Utama
+
+| Tabel | Peran Utama |
+| :--- | :--- |
+| `users` | Data freelancer: nama, email, `profession`, `hourly_rate` (IDR), `default_tone`, `auto_mask_pii`. |
+| `projects` | Data proyek & hasil audit brief: klien, budget awal, total add-on disetujui, batas revisi, deadline, `risk_score`, `risk_level`, `red_flags` (JSON). |
+| `scope_items` | Daftar deliverable kesepakatan awal (`is_addon = false`) serta item add-on tambahan (`is_addon = true`) yang otomatis masuk setelah di-approve. |
+| `agent_actions` | **Kunci HITL:** menyimpan trigger chat klien, hasil deteksi AI, payload 3 tone email & rincian invoice, nominal final editan user, path PDF, dan status (`PENDING_APPROVAL` → `APPROVED` → `EXECUTED` / `REJECTED` / `FAILED`). |
+| `agent_logs` | Jejak langkah agen (*Live Agent Trace*) per `run_id`: urutan langkah, tool yang dipanggil, durasi (ms), dan detail JSON. |
+
+---
+
+## 6. Pembagian Peran Tim (4 Orang)
+
+Agar pembagian kerja jelas dan minim konflik file:
+
+1. **Backend & Database Lead**
+   - Fokus: Migrasi, Model, CRUD proyek/scope items, `InvoiceController`, `ActionExecutionService`, `DomPDF` (`GenerateInvoicePdfTool`), dan `Laravel Mail` (`ClientNegotiationMail`).
+   - Area folder: `database/`, `app/Models/`, `app/Enums/`, `app/Http/Controllers/`, `app/Mail/`, `app/Services/Execution/`.
+2. **AI & Agentic Engineer**
+   - Fokus: Desain *System Prompt*, integrasi Gemini 2.5 Flash Function Calling, `PiiMasker`, `BriefParserService`, `ToolRegistry`, dan akurasi deteksi *scope creep*.
+   - Area folder: `config/sonex.php`, `app/Services/Agent/`, `app/Services/Brief/`.
+3. **Frontend & UI/UX Engineer**
+   - Fokus: Komponen Livewire + Blade + Tailwind CSS untuk Dashboard, Smart Project Intake, Scope Creep Radar (*Side-by-Side Comparison*), Approval Center, dan panel *Live Agent Trace*.
+   - Area folder: `app/Livewire/`, `resources/views/`, `resources/css/`.
+4. **QA, Integrasi & Pitch Lead**
+   - Fokus: Template PDF invoice & email (`resources/views/pdf/`, `resources/views/emails/`), penyiapan skenario demo realistis, pengujian end-to-end (`tests/`), serta proposal & *pitch deck*.
+
+---
+
+## 7. Tech Stack
+
+- **Backend:** Laravel 13 (PHP 8.5+)
+- **Frontend:** Blade + Livewire 4 + Alpine.js + Tailwind CSS v4 (Vite)
+- **Database:** MySQL / MariaDB
+- **AI Engine:** Google Gemini 2.5 Flash API (*Native Function Calling* via Laravel `Http` Client)
+- **Dokumen & Email:** `barryvdh/laravel-dompdf`, `smalot/pdfparser`, `Laravel Mail` (SMTP Gmail / Mailtrap / Resend)
+
+---
+
+## 8. Cara Setup & Menjalankan Lokal
+
+### Prasyarat
+- PHP 8.2+ (dengan ekstensi `pdo_mysql`, `gd`, `dom`, `mbstring`, `xml`, `zip`, `curl`, `fileinfo`)
+- Composer, Node.js & npm
+- MySQL / MariaDB aktif
+
+### Langkah Instalasi
+
+```bash
+# 1. Clone repo dan masuk ke folder proyek
+git clone <url-repo> SONEX
+cd SONEX
+
+# 2. Install dependency PHP & Frontend
+composer install
+npm install
+
+# 3. Salin file environment & buat APP_KEY
+cp .env.example .env
+php artisan key:generate
+```
+
+### Konfigurasi `.env`
+Buat database MySQL bernama `sonex` (dan `sonex_test` untuk PHPUnit), lalu sesuaikan `.env`:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=sonex
+DB_USERNAME=root
+DB_PASSWORD=
+
+# Wajib diisi kunci asli dari Google AI Studio (https://aistudio.google.com/apikey)
+GEMINI_API_KEY=your_real_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+
+# Untuk pengiriman email nyata di Fase 4 (SMTP Gmail / Mailtrap / Resend)
+MAIL_MAILER=smtp
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=2525
+MAIL_USERNAME=
+MAIL_PASSWORD=
+MAIL_FROM_ADDRESS="billing@sonex.local"
+MAIL_FROM_NAME="SONEX"
+```
+
+### Migrasi, Seed & Jalankan Server
+
+```bash
+# 4. Jalankan migrasi & data demo skenario PRD
+php artisan migrate:fresh --seed
+
+# 5. Build aset frontend (atau gunakan `npm run dev` saat development)
+npm run build
+
+# 6. Jalankan server Laravel
+php artisan serve
+```
+
+Buka `http://127.0.0.1:8000` dan login dengan akun demo lokal:
+- **Email:** `demo@sonex.app`
+- **Password:** `password`
+
+### Menjalankan Pengujian
+
+```bash
+php artisan test
+```
+
+---
+
+## 9. Roadmap & Progres Pengerjaan
+
+- [x] **Fase 1 — Setup & Database:** Instalasi Laravel + Livewire + Tailwind + DomPDF + PDFParser, konfigurasi MySQL & `config/sonex.php`, 6 Enums, 5 tabel inti + Model, Seeder skenario demo PRD, Auth, Layout utama, Dashboard KPI, dan halaman Rate Card & Privasi.
+- [ ] **Fase 2 — CRUD Proyek & Smart Brief Audit:** Integrasi `GeminiClient` asli, `PiiMasker`, `BriefParserService` (upload PDF), audit Red-Flag & skor risiko otomatis, serta CRUD proyek & baseline deliverables.
+- [ ] **Fase 3 — Scope Creep Radar + Real Tool Calling:** Implementasi penuh loop Function Calling (`get_project_baseline` → `calculate_addon_price` → `create_approval_task`), tampilan *Side-by-Side Comparison*, dan panel *Live Agent Trace*.
+- [ ] **Fase 4 — Approval Center + DomPDF + Laravel Mail:** Review HITL (ubah tone/nominal, live preview PDF), eksekusi nyata generate PDF Invoice & kirim email ke klien, mutasi otomatis nilai proyek, serta uji *end-to-end* skenario presentasi.
+
+---
+
+## 10. Skenario Demo Presentasi ("Aha! Moment")
+
+1. Login sebagai freelancer (`demo@sonex.app`) lalu buka proyek aktif **"Landing Page UMKM — Kopi Nusantara"** (Rp2.000.000, maks 2x revisi, **tanpa dashboard admin**).
+2. Di **Scope Creep Radar**, paste chat klien:  
+   *"Mas, sekalian bikinin dashboard admin buat kelola produk sama ubah semua ilustrasi ya, deadline tetep besok."*
+3. Klik **Analisis** → panel **Live Agent Trace** menampilkan agen membaca baseline DB, mendeteksi **Out-of-Scope (+Rp750.000)**, lalu berhenti otomatis di status **Menunggu Persetujuan**.
+4. Buka **Approval Center** → ubah nominal menjadi **Rp600.000**, pilih gaya bahasa **Profesional**, cek preview PDF Invoice, lalu klik **Approve & Execute**.
+5. Buka inbox email klien untuk membuktikan **email negosiasi + lampiran PDF Invoice resmi benar-benar terkirim**, dan total nilai proyek di Dashboard otomatis naik menjadi **Rp2.600.000**.

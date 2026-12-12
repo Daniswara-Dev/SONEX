@@ -1,0 +1,72 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\EmailTone;
+use App\Livewire\Profile\RateCardSettings;
+use App\Models\User;
+use Database\Seeders\DemoScenarioSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class Phase1FoundationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_is_redirected_to_login_and_can_view_auth_pages(): void
+    {
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/login')->assertOk()->assertSee('SONEX');
+        $this->get('/register')->assertOk()->assertSee('Buat akun freelancer');
+    }
+
+    public function test_demo_seeder_populates_projects_and_dashboard_renders(): void
+    {
+        $this->seed(DemoScenarioSeeder::class);
+
+        $user = User::query()->where('email', 'demo@sonex.app')->firstOrFail();
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Landing Page UMKM — Kopi Nusantara')
+            ->assertSee('Rp2.000.000')
+            ->assertSee('Disclaimer:');
+
+        $this->actingAs($user)
+            ->get(route('projects.index'))
+            ->assertOk();
+
+        $this->actingAs($user)
+            ->get(route('approvals.index'))
+            ->assertOk();
+    }
+
+    public function test_user_can_update_rate_card_and_privacy_settings(): void
+    {
+        $user = User::factory()->create([
+            'hourly_rate' => 150000,
+            'default_tone' => EmailTone::PROFESSIONAL,
+            'auto_mask_pii' => true,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(RateCardSettings::class)
+            ->set('name', 'Alya Creative')
+            ->set('profession', 'Brand Designer')
+            ->set('hourly_rate', 200000)
+            ->set('default_tone', EmailTone::FIRM->value)
+            ->set('auto_mask_pii', false)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $user->refresh();
+
+        $this->assertSame('Alya Creative', $user->name);
+        $this->assertSame('Brand Designer', $user->profession);
+        $this->assertSame(200000, $user->hourly_rate);
+        $this->assertSame(EmailTone::FIRM, $user->default_tone);
+        $this->assertFalse($user->auto_mask_pii);
+    }
+}

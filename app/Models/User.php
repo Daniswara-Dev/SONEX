@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EmailTone;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'profession',
+    'hourly_rate',
+    'default_tone',
+    'auto_mask_pii',
+])]
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'hourly_rate' => 'integer',
+            'default_tone' => EmailTone::class,
+            'auto_mask_pii' => 'boolean',
+        ];
+    }
+
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
+    }
+
+    public function agentActions(): HasManyThrough
+    {
+        return $this->hasManyThrough(AgentAction::class, Project::class);
+    }
+
+    public function approvedActions(): HasMany
+    {
+        return $this->hasMany(AgentAction::class, 'approved_by');
+    }
+
+    public function formattedHourlyRate(): string
+    {
+        return 'Rp'.number_format((int) $this->hourly_rate, 0, ',', '.');
+    }
+}
