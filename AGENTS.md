@@ -44,9 +44,12 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 
 ---
 
-## 3. Status Saat Ini — Fase 1 (SELESAI ✅)
+## 3. Status Saat Ini — Fase 1 & 2 (SELESAI ✅)
 
-Hal-hal berikut sudah dibangun dan terverifikasi lulus (`php artisan test` 5/5 passed, `npm run build` sukses):
+`php artisan test` **20/20 passed**, `npm run build` sukses.
+
+### Fase 1 — Fondasi
+Hal-hal berikut sudah dibangun dan terverifikasi lulus:
 - **Konfigurasi:** `config/sonex.php`, `.env`, `.env.example`, `phpunit.xml` (MySQL `sonex` & `sonex_test`), direktori `storage/app/private/briefs` dan `storage/app/private/invoices`.
 - **Enums (`app/Enums/`):** `ActionStatus`, `ActionType`, `EmailTone`, `ProjectStatus`, `RiskLevel`, `ScopeItemStatus`.
 - **Migrasi (`database/migrations/`):**
@@ -59,13 +62,21 @@ Hal-hal berikut sudah dibangun dan terverifikasi lulus (`php artisan test` 5/5 p
 - **Seeder (`database/seeders/DemoScenarioSeeder.php`):** Akun demo `demo@sonex.app` / `password` + proyek utama skenario PRD (*Landing Page UMKM — Kopi Nusantara*, Rp2.000.000, maks 2x revisi, tanpa dashboard admin) + 1 proyek contoh berisiko tinggi (*Kampanye 4 Video Reels — GlowSkin ID*).
 - **Auth & Base UI:** `AuthController`, `layouts/app.blade.php`, `layouts/guest.blade.php`, Livewire `Dashboard\Overview`, Livewire `Profile\RateCardSettings`, dan route placeholder sementara untuk `/projects`, `/projects/intake`, `/approvals` di `routes/web.php`.
 
+### Fase 2 — CRUD Proyek & Smart Brief Audit (Modul 1)
+- **Layer AI (`app/Services/Agent/`):** `GeminiClient` (HTTP asli + retry 429/500/503, JSON mode), `PiiMasker` (email/HP/NIK/rekening + unmask), `AgentTraceLogger` (log per `run_id`), `AgentService::auditBrief()`, `Tools/AuditBriefRisksTool` (normalisasi + skor risiko), dan `Exceptions/GeminiApiException`.
+- **Brief (`app/Services/Brief/`):** `BriefParserService` (simpan PDF ke disk `local` + ekstraksi `smalot/pdfparser`), `BriefParseException`.
+- **DTO (`app/DTOs/`):** `BriefAuditResult`, `BriefParseResult`.
+- **UI Livewire (`app/Livewire/Projects/`):** `ProjectIndex`, `ProjectIntake` (paste/PDF, toggle PII, preview editable, simpan baseline transaksional), `ProjectShow` (edit proyek, CRUD scope item baseline, counter revisi, red flags, daftar add-on).
+- **Routing:** `/projects`, `/projects/intake`, `/projects/{project}` sudah aktif; link detail ditambahkan di Dashboard.
+- **Test:** `tests/Unit/PiiMaskerTest`, `tests/Unit/AuditBriefRisksToolTest`, `tests/Feature/ProjectCrudAndAuditTest` (alur audit dengan `Http::fake()`, upload PDF asli, guardrail kepemilikan, filter index, CRUD scope item). `phpunit.xml` memakai kredensial MySQL dari `.env` (tetap database `sonex_test`), bukan password kosong.
+
 ---
 
 ## 4. Langkah-Langkah Selanjutnya (Roadmap Eksekusi)
 
 Kerjakan secara bertahap satu fase per siklus. Selesaikan dan verifikasi tiap fase sebelum lanjut ke fase berikutnya.
 
-### Fase 2: CRUD Proyek & Smart Brief Audit (Modul 1) — **NEXT**
+### Fase 2: CRUD Proyek & Smart Brief Audit (Modul 1) — **SELESAI ✅**
 1. **Fondasi Layer AI & Brief (`app/Services/`):**
    - `app/Services/Agent/Exceptions/GeminiApiException.php` — exception terstruktur (API key kosong, timeout, HTTP error).
    - `app/Services/Agent/GeminiClient.php` — HTTP client asli ke `v1beta/models/{model}:generateContent` yang mendukung `systemInstruction`, `contents`, `tools.functionDeclarations`, dan `responseMimeType: application/json` + retry terbatas (429/503).
@@ -83,7 +94,7 @@ Kerjakan secara bertahap satu fase per siklus. Selesaikan dan verifikasi tiap fa
    - Unit test `PiiMaskerTest` dan Feature test `ProjectCrudAndAuditTest` (menguji CRUD proyek, upload/parse brief, dan alur audit dengan `Http::fake()`).
    - Uji manual dengan `GEMINI_API_KEY` asli di `.env`.
 
-### Fase 3: Scope Creep Radar + Real Tool Calling + Live Agent Trace (Modul 2)
+### Fase 3: Scope Creep Radar + Real Tool Calling + Live Agent Trace (Modul 2) — **NEXT**
 1. **Tool Calling Engine (`app/Services/Agent/`):**
    - `app/Services/Agent/Contracts/AgentToolInterface.php` (`name()`, `declaration()`, `execute(array $arguments, array $context)`).
    - `app/Services/Agent/ToolRegistry.php` — registrasi safe tools, export `functionDeclarations`, dan eksekusi tool dengan pencatatan durasi.
@@ -132,3 +143,4 @@ npm run build
 # Selalu jalankan seluruh test suite sebelum selesai
 php artisan test
 ```
+    
