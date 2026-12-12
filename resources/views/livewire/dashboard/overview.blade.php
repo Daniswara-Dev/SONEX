@@ -105,6 +105,9 @@
                                     <p class="text-[11px] text-zinc-400">Belum ada add-on</p>
                                 @endif
                             </div>
+                            <a href="{{ route('projects.show', $project) }}" class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 transition hover:bg-zinc-50 hover:text-zinc-950">
+                                Detail →
+                            </a>
                         </div>
                     </div>
                 @empty
@@ -157,8 +160,8 @@
                         <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 1: Setup, Skema DB & Profil Rate Card</span>
                     </li>
-                    <li class="flex items-center gap-2.5 text-zinc-600">
-                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-700">2</span>
+                    <li class="flex items-center gap-2.5 text-emerald-700 font-medium">
+                        <span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-[11px]">✓</span>
                         <span>Fase 2: CRUD Proyek & Smart Brief Audit AI</span>
                     </li>
                     <li class="flex items-center gap-2.5 text-zinc-600">
