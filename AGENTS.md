@@ -2,6 +2,16 @@
 
 File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota tim yang mengerjakan repository **SONEX**.
 
+> ## ⚠️ JOB PERTAMA — WAJIB SEBELUM FITUR BARU
+>
+> **Baca dan kerjakan [`fix.md`](fix.md) lebih dulu.** File itu berisi hasil audit repo 12 Desember 2026 (15 temuan berurut prioritas). Jangan mulai Fase 3 atau fitur apa pun sebelum temuan **Must fix 1–3** selesai dan `php artisan test` lulus:
+>
+> 1. **#1** `ProjectIntake`: reset `audited`/`briefFilePath`/preview di awal `auditWithAi()` agar hasil audit lama tidak tersimpan dengan brief baru.
+> 2. **#2** `config/app.php`: timezone `Asia/Jakarta` (bukan `UTC`) agar deadline "hari ini" tidak meleset satu hari.
+> 3. **#3** `AgentService`: jangan tulis pesan exception mentah ke `agent_logs` (bisa memuat PII klien).
+>
+> Setelah itu lanjutkan **Should fix #4–10** sebelum demo publik. Saat sebuah temuan selesai: centang/beri catatan di `fix.md` dan sertakan test regresinya. Nomor temuan di `fix.md` adalah referensi tetap — jangan dinomori ulang.
+
 ---
 
 ## 1. Konteks Proyek
