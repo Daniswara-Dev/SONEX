@@ -257,6 +257,7 @@ PROMPT,
                 foreach ($functionCalls as $call) {
                     $toolName = $call['name'];
                     $toolArgs = $call['args'];
+                    $callId = $call['id'] ?? null;
 
                     if (! $registry->has($toolName)) {
                         $blockedReason = in_array($toolName, ToolRegistry::PRIVILEGED_TOOLS, true)
@@ -272,13 +273,18 @@ PROMPT,
                             detail: ['reason' => $blockedReason],
                         );
 
-                        $functionResponseParts[] = [
-                            'functionResponse' => [
-                                'name' => $toolName,
-                                'response' => [
-                                    'error' => $blockedReason,
-                                ],
+                        $errorResponse = [
+                            'name' => $toolName,
+                            'response' => [
+                                'error' => $blockedReason,
                             ],
+                        ];
+                        if (is_string($callId) && $callId !== '') {
+                            $errorResponse['id'] = $callId;
+                        }
+
+                        $functionResponseParts[] = [
+                            'functionResponse' => $errorResponse,
                         ];
 
                         continue;
@@ -347,13 +353,18 @@ PROMPT,
                         durationMs: $execution['duration_ms'],
                     );
 
-                    $functionResponseParts[] = [
-                        'functionResponse' => [
-                            'name' => $toolName,
-                            'response' => [
-                                'result' => $toolResult,
-                            ],
+                    $functionResponse = [
+                        'name' => $toolName,
+                        'response' => [
+                            'result' => $toolResult,
                         ],
+                    ];
+                    if (is_string($callId) && $callId !== '') {
+                        $functionResponse['id'] = $callId;
+                    }
+
+                    $functionResponseParts[] = [
+                        'functionResponse' => $functionResponse,
                     ];
                 }
 

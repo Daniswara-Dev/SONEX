@@ -19,6 +19,7 @@ class GeminiClient
         private ?string $model = null,
         private ?string $baseUrl = null,
         private ?int $timeout = null,
+        private ?string $fallbackModel = null,
     ) {}
 
     public function ensureConfigured(): void
@@ -56,6 +57,7 @@ class GeminiClient
         $apiKey = $this->resolvedApiKey();
         $baseUrl = rtrim($this->resolvedBaseUrl(), '/');
         $model = $this->resolvedModel();
+        $fallbackModel = $this->resolvedFallbackModel();
         $timeout = $this->resolvedTimeout();
         $endpoint = "{$baseUrl}/models/{$model}:generateContent";
 
@@ -85,7 +87,20 @@ class GeminiClient
             ];
         }
 
-        $response = $this->sendWithRetry($endpoint, $apiKey, $payload, $timeout);
+        try {
+            $response = $this->sendWithRetry($endpoint, $apiKey, $payload, $timeout);
+        } catch (GeminiApiException $exception) {
+            $canFallback = $fallbackModel !== null
+                && $fallbackModel !== $model
+                && ($exception->statusCode === null || in_array($exception->statusCode, [429, 500, 503], true));
+
+            if (! $canFallback) {
+                throw $exception;
+            }
+
+            $fallbackEndpoint = "{$baseUrl}/models/{$fallbackModel}:generateContent";
+            $response = $this->sendWithRetry($fallbackEndpoint, $apiKey, $payload, $timeout);
+        }
         $body = $response->json();
 
         if (! is_array($body)) {
@@ -116,9 +131,13 @@ class GeminiClient
             if (isset($part['functionCall']) && is_array($part['functionCall'])) {
                 $callName = (string) ($part['functionCall']['name'] ?? '');
                 $callArgs = $part['functionCall']['args'] ?? [];
+                $callId = isset($part['functionCall']['id']) && is_string($part['functionCall']['id'])
+                    ? $part['functionCall']['id']
+                    : null;
 
                 if ($callName !== '') {
                     $functionCalls[] = [
+                        'id' => $callId,
                         'name' => $callName,
                         'args' => is_array($callArgs) ? $callArgs : [],
                     ];
@@ -286,7 +305,14 @@ class GeminiClient
 
     private function resolvedModel(): string
     {
-        return (string) ($this->model ?? config('sonex.gemini.model', 'gemini-2.5-flash'));
+        return (string) ($this->model ?? config('sonex.gemini.model', 'gemini-3.5-flash-lite'));
+    }
+
+    private function resolvedFallbackModel(): ?string
+    {
+        $fallback = trim((string) ($this->fallbackModel ?? config('sonex.gemini.fallback_model', '')));
+
+        return $fallback !== '' ? $fallback : null;
     }
 
     private function resolvedBaseUrl(): string
