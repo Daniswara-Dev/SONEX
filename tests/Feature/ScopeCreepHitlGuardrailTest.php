@@ -17,6 +17,7 @@ use Database\Seeders\DemoScenarioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -407,5 +408,29 @@ class ScopeCreepHitlGuardrailTest extends TestCase
             ->assertSee('calculate_addon_price()')
             ->assertSee('create_approval_task()')
             ->assertSee('HITL Stop');
+    }
+
+    public function test_scope_creep_radar_is_rate_limited_per_user(): void
+    {
+        config(['sonex.gemini.api_key' => 'test-gemini-key']);
+
+        [$owner, $project] = $this->seedDemoProject();
+        Http::fake();
+
+        $key = 'scope-creep:'.$owner->id;
+        RateLimiter::clear($key);
+
+        for ($i = 0; $i < 10; $i++) {
+            RateLimiter::hit($key);
+        }
+
+        Livewire::actingAs($owner)
+            ->test(ScopeCreepRadar::class, ['project' => $project])
+            ->call('fillSampleMessage', 'out_of_scope')
+            ->call('analyze')
+            ->assertSee('Terlalu banyak analisis Scope Creep');
+
+        Http::assertNothingSent();
+        RateLimiter::clear($key);
     }
 }

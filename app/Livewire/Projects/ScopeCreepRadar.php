@@ -11,6 +11,7 @@ use App\Services\Agent\AgentService;
 use App\Services\Agent\Exceptions\GeminiApiException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Throwable;
@@ -77,6 +78,16 @@ class ScopeCreepRadar extends Component
             'clientMessage.required' => 'Tempelkan chat atau pesan permintaan baru dari klien terlebih dahulu.',
             'clientMessage.min' => 'Pesan klien minimal 10 karakter agar agen dapat membandingkan dengan baseline proyek.',
         ]);
+
+        $throttleKey = 'scope-creep:'.Auth::id();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $this->errorMessage = 'Terlalu banyak analisis Scope Creep dalam satu menit. Tunggu sebentar lalu coba lagi.';
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey);
 
         try {
             $result = $agentService->analyzeScopeCreep(

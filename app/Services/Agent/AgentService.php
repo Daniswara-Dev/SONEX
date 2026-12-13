@@ -82,7 +82,18 @@ class AgentService
 
         $elapsed = $this->elapsedMs($startedAt);
 
+        $rawModelEmail = is_string($payload['client_email'] ?? null)
+            ? trim($payload['client_email'])
+            : '';
+
         $payload = $masker->unmaskArray($payload);
+        $payload['client_email'] = $this->reconcileMaskedClientEmail(
+            is_string($payload['client_email'] ?? null) ? trim($payload['client_email']) : '',
+            $rawModelEmail,
+            $masker,
+            $shouldMask,
+        );
+
         $normalized = $this->riskTool->normalize($payload);
 
         $trace->log('gemini_completed', [
@@ -411,15 +422,16 @@ PROMPT,
 Kamu adalah analis kontrak freelance untuk SONEX. Tugasmu mengaudit brief/kontrak awal dari teks chat kesepakatan atau PDF, lalu mengembalikan data terstruktur. Balas HANYA dengan JSON valid tanpa markdown.
 
 Aturan:
-1. Ekstrak hanya informasi yang benar-benar ada di teks. Jangan mengarang nama, email, nominal, atau tanggal.
+1. Ekstrak hanya informasi yang benar-benar ada di teks. Jangan mengarang nama, email, nominal, atau tanggal. Jika teks mengandung token samaran seperti [EMAIL_1], [PHONE_1], [NIK_1], atau [ACCOUNT_1], salin token tersebut apa adanya pada field terkait (contoh: "client_email": "[EMAIL_1]"). DILARANG menebak atau mengarang alamat email/domain baru.
 2. Semua nominal uang dalam Rupiah penuh (integer, tanpa titik/koma). Contoh: Rp2.000.000 menjadi 2000000.
 3. Deadline harus format YYYY-MM-DD. Jika hanya disebut durasi (misal "14 hari sejak DP"), hitung dari tanggal hari ini. Jika tidak jelas, isi null.
 4. max_revisions = batas revisi yang tertulis. Jika "revisi sampai cocok" atau tanpa batas, isi 99.
-5. scope_items = daftar deliverable awal yang eksplisit, ringkas, maksimal 20 item.
-6. red_flags = risiko nyata pada kesepakatan. Fokus pada: revisi tanpa batas, tanpa DP/pembayaran penuh di akhir, termin tidak jelas, lisensi iklan permanen, kepemilikan aset ambigu, scope tidak terukur, harga di bawah beban kerja, klausul refund sepihak, deadline tidak realistis, dan permintaan di luar keahlian.
-7. risk_score 0-100 dihitung dari red flags: high=35, medium=15, low=5, akumulatif lalu dibatasi 100. Satu red flag high saja berarti minimal 35 (Waspada).
-8. severity hanya "low", "medium", atau "high". code singkat kapital dengan garis bawah, contoh UNLIMITED_REVISIONS.
-9. audit_summary 1-3 kalimat, bahasa Indonesia, menjelaskan inti risiko dan langkah negosiasi paling penting.
+5. scope_items = daftar deliverable awal yang eksplisit dan sudah disepakati pada kontrak saat ini, ringkas, maksimal 20 item. JANGAN masukkan pekerjaan tambahan/lanjutan yang masih tentatif ("nanti sekalian...", "menyusul...", "bulan depan...") dan belum memiliki harga jelas ke dalam scope_items.
+6. red_flags = risiko nyata pada kesepakatan. Fokus pada: revisi tanpa batas, tanpa DP/pembayaran penuh di akhir, termin tidak jelas, lisensi iklan permanen, kepemilikan aset ambigu, scope tidak terukur, harga di bawah beban kerja, klausul refund sepihak, deadline tidak realistis, permintaan di luar keahlian, serta permintaan pekerjaan lanjutan / "nanti sekalian" yang harganya belum disepakati.
+7. Permintaan lanjutan/pekerjaan "nanti" tanpa harga jelas (misal "nanti sekalian dashboard admin + payment gateway + 10 artikel blog" atau "bulan depan tambah 20 konten TikTok") WAJIB dijadikan red flag dengan code UNPRICED_FUTURE_SCOPE dan severity minimal "medium" (atau "high" jika cakupannya besar/terbuka), disertai rekomendasi untuk memisahkan ke kontrak/addendum terpisah.
+8. risk_score 0-100 dihitung dari red flags: high=35, medium=15, low=5, akumulatif lalu dibatasi 100. Satu red flag high saja berarti minimal 35 (Waspada).
+9. severity hanya "low", "medium", atau "high". code singkat kapital dengan garis bawah, contoh UNLIMITED_REVISIONS, UNPRICED_FUTURE_SCOPE.
+10. audit_summary 1-3 kalimat, bahasa Indonesia, menjelaskan inti risiko dan langkah negosiasi paling penting.
 
 Skema JSON:
 {
@@ -584,6 +596,42 @@ INSTRUCTION;
             ],
             default => $result,
         };
+    }
+
+    /**
+     * Cegah halusinasi email klien saat Auto-Masking PII aktif (temuan #16):
+     * bila model mengarang alamat baru alih-alih mengembalikan token [EMAIL_1],
+     * pulihkan dari tokenMap jika brief hanya punya 1 email, atau kosongkan bila ambigu.
+     */
+    private function reconcileMaskedClientEmail(
+        string $unmaskedEmail,
+        string $rawModelEmail,
+        PiiMasker $masker,
+        bool $shouldMask,
+    ): string {
+        if (! $shouldMask) {
+            return $unmaskedEmail;
+        }
+
+        $maskedEmails = $masker->tokensByType('EMAIL');
+
+        if ($maskedEmails === []) {
+            return $unmaskedEmail;
+        }
+
+        $returnedValidToken = (bool) preg_match('/\[EMAIL_\d+\]/', $rawModelEmail);
+
+        if ($returnedValidToken && filter_var($unmaskedEmail, FILTER_VALIDATE_EMAIL)) {
+            return $unmaskedEmail;
+        }
+
+        foreach ($maskedEmails as $originalEmail) {
+            if (strcasecmp($originalEmail, $unmaskedEmail) === 0) {
+                return $originalEmail;
+            }
+        }
+
+        return count($maskedEmails) === 1 ? $maskedEmails[0] : '';
     }
 
     private function elapsedMs(int $startedAt): int

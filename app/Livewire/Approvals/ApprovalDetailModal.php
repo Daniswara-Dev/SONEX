@@ -12,6 +12,7 @@ use App\Services\Execution\Exceptions\ApprovalExecutionException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -184,6 +185,16 @@ class ApprovalDetailModal extends Component
             'tone' => ['required', Rule::enum(EmailTone::class)],
             'regenerationInstruction' => ['nullable', 'string', 'max:500'],
         ]);
+
+        $throttleKey = 'email-regenerate:'.Auth::id();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $this->addError('regeneration', 'Terlalu banyak regenerasi draf AI dalam satu menit. Tunggu sebentar lalu coba lagi.');
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey);
 
         try {
             $draft = $regenerator->regenerate(

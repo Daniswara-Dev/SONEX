@@ -8,6 +8,7 @@ use App\Models\AgentAction;
 use App\Models\Project;
 use App\Models\ScopeItem;
 use App\Models\User;
+use App\Services\Agent\PiiMasker;
 use App\Services\Agent\Tools\GenerateInvoicePdfTool;
 use App\Services\Agent\Tools\SendClientEmailTool;
 use App\Services\Execution\Exceptions\ApprovalExecutionException;
@@ -285,8 +286,11 @@ class ActionExecutionService
                 'execution_error' => $message !== '' ? $message : 'Eksekusi gagal tanpa pesan error.',
             ])->save();
 
+            $safeTraceError = (new PiiMasker)->mask($message);
+
             $this->trace->log($current, 'execution_failed', 'failed', null, [
-                'error' => $message,
+                'exception' => $exception::class,
+                'error' => $safeTraceError,
             ]);
         } catch (Throwable $traceException) {
             report($traceException);

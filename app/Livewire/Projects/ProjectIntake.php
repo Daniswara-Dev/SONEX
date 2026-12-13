@@ -6,6 +6,7 @@ use App\DTOs\BriefAuditResult;
 use App\Enums\ProjectStatus;
 use App\Enums\RiskLevel;
 use App\Enums\ScopeItemStatus;
+use App\Models\AgentLog;
 use App\Models\Project;
 use App\Services\Agent\AgentService;
 use App\Services\Agent\Exceptions\GeminiApiException;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -37,12 +39,15 @@ class ProjectIntake extends Component
 
     public bool $maskPii = true;
 
+    #[Locked]
     public bool $audited = false;
 
     public ?string $auditError = null;
 
+    #[Locked]
     public ?string $runId = null;
 
+    #[Locked]
     public ?string $briefFilePath = null;
 
     public string $title = '';
@@ -228,6 +233,13 @@ class ProjectIntake extends Component
                     'addon_fee' => 0,
                     'status' => ScopeItemStatus::BASELINE,
                 ]);
+            }
+
+            if (filled($this->runId)) {
+                AgentLog::query()
+                    ->where('run_id', $this->runId)
+                    ->whereNull('project_id')
+                    ->update(['project_id' => $project->id]);
             }
 
             return $project;

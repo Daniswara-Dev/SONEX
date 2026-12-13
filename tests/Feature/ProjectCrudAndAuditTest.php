@@ -381,6 +381,97 @@ class ProjectCrudAndAuditTest extends TestCase
         $this->assertSame(0, Project::query()->count());
     }
 
+    public function test_audit_restores_original_masked_email_when_gemini_hallucinates_domain(): void
+    {
+        $user = User::factory()->create(['auto_mask_pii' => true]);
+
+        $payload = $this->auditPayload();
+        // Simulasi temuan #16: Gemini mengarang domain .com padahal brief asli memakai .id
+        $payload['client_email'] = 'rani@larasatiwedding.com';
+
+        $this->fakeGemini($payload);
+
+        $result = (new \App\Services\Agent\AgentService)->auditBrief(
+            $user,
+            'Brief Landing Page Larasati Wedding. Email klien: rani@larasatiwedding.id. Budget Rp3.000.000, maksimal 2x revisi.',
+            null,
+            true,
+        );
+
+        Http::assertSent(function ($request): bool {
+            $body = json_encode($request->data(), JSON_UNESCAPED_UNICODE) ?: '';
+
+            return ! str_contains($body, 'rani@larasatiwedding.id')
+                && str_contains($body, '[EMAIL_1]');
+        });
+
+        $this->assertSame('rani@larasatiwedding.id', $result->clientEmail);
+    }
+
+    public function test_audit_clears_hallucinated_email_when_multiple_masked_emails_exist(): void
+    {
+        $user = User::factory()->create(['auto_mask_pii' => true]);
+
+        $payload = $this->auditPayload();
+        $payload['client_email'] = 'karangan@wrongdomain.com';
+
+        $this->fakeGemini($payload);
+
+        $result = (new \App\Services\Agent\AgentService)->auditBrief(
+            $user,
+            'Brief Larasati Wedding. PIC: rani@larasatiwedding.id, Finance: finance@larasatiwedding.id. Budget Rp3.000.000.',
+            null,
+            true,
+        );
+
+        $this->assertSame('', $result->clientEmail);
+    }
+
+    public function test_audit_prompt_instructs_unpriced_future_scope_red_flag_and_links_logs_on_save(): void
+    {
+        $user = User::factory()->create(['auto_mask_pii' => true]);
+
+        $payload = $this->auditPayload();
+        $payload['client_email'] = '[EMAIL_1]';
+        $payload['risk_score'] = 0;
+        $payload['red_flags'] = [[
+            'code' => 'UNPRICED_FUTURE_SCOPE',
+            'severity' => 'medium',
+            'title' => 'Permintaan lanjutan "nanti" tanpa harga',
+            'explanation' => 'Klien menyebut tambahan dashboard admin dan 10 artikel blog menyusul tanpa harga tertulis.',
+            'recommendation' => 'Pisahkan pekerjaan lanjutan ke addendum/kontrak baru dengan tarif jelas.',
+        ]];
+
+        $this->fakeGemini($payload);
+
+        $component = Livewire::actingAs($user)
+            ->test(ProjectIntake::class)
+            ->set('briefText', 'Kesepakatan Landing Page Rp2.000.000, kontak budi.kopi@example.com. Nanti sekalian tambah dashboard admin dan 10 artikel blog ya.')
+            ->call('auditWithAi')
+            ->assertSet('audited', true)
+            ->assertSet('clientEmail', 'budi.kopi@example.com');
+
+        Http::assertSent(function ($request): bool {
+            $system = (string) data_get($request->data(), 'systemInstruction.parts.0.text', '');
+
+            return str_contains($system, 'UNPRICED_FUTURE_SCOPE')
+                && str_contains($system, '[EMAIL_1]');
+        });
+
+        $this->assertGreaterThanOrEqual(15, (int) $component->get('riskScore'));
+
+        $runId = (string) $component->get('runId');
+
+        $component->call('saveProject')->assertHasNoErrors();
+
+        $project = Project::query()->where('user_id', $user->id)->firstOrFail();
+
+        $this->assertGreaterThanOrEqual(
+            4,
+            AgentLog::query()->where('run_id', $runId)->where('project_id', $project->id)->count()
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */

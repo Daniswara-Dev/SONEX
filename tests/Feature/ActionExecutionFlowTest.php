@@ -24,6 +24,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Support\CreatesApprovalScenario;
@@ -546,6 +547,27 @@ class ActionExecutionFlowTest extends TestCase
             ->assertSee('generate_invoice_pdf()')
             ->assertSee('send_client_email()')
             ->assertDontSee('Guardrail HITL Aktif');
+    }
+
+    public function test_email_regeneration_is_rate_limited_per_user(): void
+    {
+        [$user, , $action] = $this->createApprovalScenario();
+        Http::fake();
+
+        $key = 'email-regenerate:'.$user->id;
+        RateLimiter::clear($key);
+
+        for ($i = 0; $i < 10; $i++) {
+            RateLimiter::hit($key);
+        }
+
+        Livewire::actingAs($user)
+            ->test(ApprovalDetailModal::class, ['actionId' => $action->id])
+            ->call('regenerate')
+            ->assertHasErrors(['regeneration']);
+
+        Http::assertNothingSent();
+        RateLimiter::clear($key);
     }
 
     private function executionEdits(int $finalFee = 750000): array

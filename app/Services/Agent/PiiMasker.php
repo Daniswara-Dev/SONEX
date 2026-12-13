@@ -141,6 +141,25 @@ class PiiMasker
     }
 
     /**
+     * Ambil daftar nilai asli berdasarkan tipe token (mis. 'EMAIL', 'PHONE') sesuai urutan kemunculan.
+     *
+     * @return list<string>
+     */
+    public function tokensByType(string $type): array
+    {
+        $prefix = '['.strtoupper($type).'_';
+        $values = [];
+
+        foreach ($this->tokens as $token => $original) {
+            if (str_starts_with($token, $prefix)) {
+                $values[] = $original;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * Ringkasan jumlah token per jenis, aman ditulis ke trace tanpa membocorkan PII.
      *
      * @return array<string, int>
