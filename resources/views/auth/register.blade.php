@@ -1,111 +1,157 @@
-@component('layouts.guest', ['title' => 'Daftar Akun'])
-    <div>
-        <h2 class="text-xl font-bold tracking-tight text-zinc-950">Buat akun freelancer</h2>
-        <p class="mt-1 text-sm text-zinc-500">Atur tarif dasar Anda untuk membantu agen menghitung biaya add-on secara akurat.</p>
-    </div>
+@component('layouts.guest', ['title' => 'Daftar Akun', 'authPage' => 'register'])
+    <h1 class="auth-heading" tabindex="-1">Buat akun freelancer</h1>
+    <p class="auth-description">
+        Atur tarif dasar Anda untuk membantu agen menghitung biaya add-on secara akurat.
+    </p>
 
-    <form method="POST" action="{{ route('register.store') }}" class="mt-6 space-y-4">
+    <form method="POST" action="{{ route('register.store') }}">
         @csrf
 
-        <div>
-            <label for="name" class="block text-sm font-medium text-zinc-700">Nama Lengkap</label>
+        <div class="form-group">
+            <label class="form-label" for="name">Nama Lengkap</label>
             <input
+                class="form-input @error('name') is-invalid @enderror"
                 id="name"
                 name="name"
                 type="text"
                 value="{{ old('name') }}"
-                required
-                class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 shadow-2xs focus:border-zinc-950 focus:outline-none"
                 placeholder="Raka Pratama"
+                autocomplete="name"
+                enterkeyhint="next"
+                required
+                autofocus
+                @error('name') aria-invalid="true" aria-describedby="name-error" @enderror
             >
             @error('name')
-                <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p>
+                <p id="name-error" class="form-error">{{ $message }}</p>
             @enderror
         </div>
 
-        <div>
-            <label for="email" class="block text-sm font-medium text-zinc-700">Email</label>
+        <div class="form-group">
+            <label class="form-label" for="email">Email</label>
             <input
+                class="form-input @error('email') is-invalid @enderror"
                 id="email"
                 name="email"
                 type="email"
                 value="{{ old('email') }}"
-                required
-                class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 shadow-2xs focus:border-zinc-950 focus:outline-none"
                 placeholder="nama@domain.com"
+                autocomplete="username"
+                spellcheck="false"
+                enterkeyhint="next"
+                required
+                @error('email') aria-invalid="true" aria-describedby="email-error" @enderror
             >
             @error('email')
-                <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p>
+                <p id="email-error" class="form-error">{{ $message }}</p>
             @enderror
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-                <label for="profession" class="block text-sm font-medium text-zinc-700">Profesi / Bidang</label>
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label" for="profession">Profesi / Bidang</label>
                 <input
+                    class="form-input @error('profession') is-invalid @enderror"
                     id="profession"
                     name="profession"
                     type="text"
                     value="{{ old('profession') }}"
-                    class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 shadow-2xs focus:border-zinc-950 focus:outline-none"
                     placeholder="UI/UX Designer"
+                    autocomplete="organization-title"
+                    enterkeyhint="next"
+                    @error('profession') aria-invalid="true" aria-describedby="profession-error" @enderror
                 >
+                @error('profession')
+                    <p id="profession-error" class="form-error">{{ $message }}</p>
+                @enderror
             </div>
-            <div>
-                <label for="hourly_rate" class="block text-sm font-medium text-zinc-700">Rate / Jam (Rp)</label>
+
+            <div class="form-group">
+                <label class="form-label" for="hourly_rate">Rate / Jam (Rp)</label>
                 <input
+                    class="form-input is-numeric @error('hourly_rate') is-invalid @enderror"
                     id="hourly_rate"
                     name="hourly_rate"
                     type="number"
+                    inputmode="numeric"
                     min="10000"
+                    max="50000000"
                     step="10000"
                     value="{{ old('hourly_rate', 150000) }}"
+                    enterkeyhint="next"
                     required
-                    class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 tabular-nums shadow-2xs focus:border-zinc-950 focus:outline-none"
+                    @error('hourly_rate') aria-invalid="true" aria-describedby="hourly-rate-error" @enderror
                 >
                 @error('hourly_rate')
-                    <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p>
+                    <p id="hourly-rate-error" class="form-error">{{ $message }}</p>
                 @enderror
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-                <label for="password" class="block text-sm font-medium text-zinc-700">Kata Sandi</label>
-                <input
-                    id="password"
-                    name="password"
-                    type="password"
-                    required
-                    class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 shadow-2xs focus:border-zinc-950 focus:outline-none"
-                >
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label" for="password">Kata Sandi</label>
+                <div class="input-wrap">
+                    <input
+                        class="form-input has-toggle @error('password') is-invalid @enderror"
+                        id="password"
+                        name="password"
+                        type="password"
+                        placeholder="Minimal 8 karakter"
+                        autocomplete="new-password"
+                        minlength="8"
+                        enterkeyhint="next"
+                        required
+                        @error('password') aria-invalid="true" aria-describedby="password-error" @enderror
+                    >
+                    <button
+                        class="password-toggle"
+                        type="button"
+                        data-toggle="password"
+                        aria-label="Tampilkan kata sandi"
+                        aria-pressed="false"
+                    >
+                        <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                    </button>
+                </div>
                 @error('password')
-                    <p class="mt-1.5 text-xs text-rose-600">{{ $message }}</p>
+                    <p id="password-error" class="form-error">{{ $message }}</p>
                 @enderror
             </div>
-            <div>
-                <label for="password_confirmation" class="block text-sm font-medium text-zinc-700">Konfirmasi Sandi</label>
-                <input
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    type="password"
-                    required
-                    class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 shadow-2xs focus:border-zinc-950 focus:outline-none"
-                >
+
+            <div class="form-group">
+                <label class="form-label" for="password_confirmation">Konfirmasi Sandi</label>
+                <div class="input-wrap">
+                    <input
+                        class="form-input has-toggle"
+                        id="password_confirmation"
+                        name="password_confirmation"
+                        type="password"
+                        placeholder="Ulangi kata sandi"
+                        autocomplete="new-password"
+                        minlength="8"
+                        enterkeyhint="done"
+                        required
+                    >
+                    <button
+                        class="password-toggle"
+                        type="button"
+                        data-toggle="password_confirmation"
+                        aria-label="Tampilkan konfirmasi kata sandi"
+                        aria-pressed="false"
+                    >
+                        <span class="material-symbols-rounded" aria-hidden="true">visibility</span>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <button
-            type="submit"
-            class="w-full rounded-xl bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-zinc-800"
-        >
-            Daftar & Masuk
-        </button>
+        <button class="primary-button" type="submit">Daftar &amp; Masuk</button>
     </form>
 
-    <p class="mt-6 text-center text-sm text-zinc-600">
+    <p class="switch-text">
         Sudah punya akun?
-        <a href="{{ route('login') }}" class="font-semibold text-zinc-950 underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-950">
+        <a href="{{ route('login') }}" class="switch-button" data-auth-switch="login">
             Masuk di sini
         </a>
     </p>
