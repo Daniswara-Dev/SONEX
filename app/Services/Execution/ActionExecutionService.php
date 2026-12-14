@@ -5,6 +5,7 @@ namespace App\Services\Execution;
 use App\Enums\ActionStatus;
 use App\Enums\ScopeItemStatus;
 use App\Models\AgentAction;
+use App\Models\ChatMessage;
 use App\Models\Project;
 use App\Models\ScopeItem;
 use App\Models\User;
@@ -146,7 +147,7 @@ class ActionExecutionService
                 );
             }
 
-            return DB::transaction(function () use ($action, $pdfPath, $payload, $startedAt): AgentAction {
+            return DB::transaction(function () use ($action, $approver, $pdfPath, $payload, $startedAt): AgentAction {
                 /** @var AgentAction $locked */
                 $locked = AgentAction::query()
                     ->whereKey($action->getKey())
@@ -195,6 +196,25 @@ class ActionExecutionService
                     'executed_at' => now(),
                     'execution_error' => null,
                 ])->save();
+
+                $invoiceCardPosted = ChatMessage::query()
+                    ->where('project_id', $locked->project_id)
+                    ->where('agent_action_id', $locked->getKey())
+                    ->where('sender_role', ChatMessage::SENDER_SYSTEM_INVOICE)
+                    ->exists();
+
+                if (! $invoiceCardPosted) {
+                    ChatMessage::query()->create([
+                        'project_id' => $locked->project_id,
+                        'sender_role' => ChatMessage::SENDER_SYSTEM_INVOICE,
+                        'sender_name' => $approver->name,
+                        'ciphertext' => 'SYSTEM_INVOICE',
+                        'iv' => 'SYSTEM_INVOICE',
+                        'agent_action_id' => $locked->getKey(),
+                        'read_by_freelancer_at' => now(),
+                        'created_at' => now(),
+                    ]);
+                }
 
                 $this->trace->log($locked, 'execution_completed', 'completed', null, [
                     'invoice_pdf_path' => $pdfPath,

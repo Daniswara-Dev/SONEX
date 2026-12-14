@@ -3,6 +3,12 @@
     $pendingApprovalsCount = $user
         ? $user->agentActions()->where('agent_actions.status', \App\Enums\ActionStatus::PENDING_APPROVAL->value)->count()
         : 0;
+    $unreadChatCount = $user
+        ? $user->chatMessages()
+            ->where('chat_messages.sender_role', \App\Models\ChatMessage::SENDER_CLIENT)
+            ->whereNull('chat_messages.read_by_freelancer_at')
+            ->count()
+        : 0;
     $geminiConfigured = filled(config('sonex.gemini.api_key'));
 @endphp
 <!DOCTYPE html>
@@ -79,6 +85,33 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
                     </svg>
                     <span>Proyek & Brief</span>
+                </a>
+
+                <a
+                    href="{{ route('chat.index') }}"
+                    class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('chat.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                >
+                    <span class="flex items-center gap-3">
+                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-9 6l3.5-2H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2v2z" />
+                        </svg>
+                        <span>Chat Klien</span>
+                    </span>
+                    @if ($unreadChatCount > 0)
+                        <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                            {{ $unreadChatCount }}
+                        </span>
+                    @endif
+                </a>
+
+                <a
+                    href="{{ route('assistant.index') }}"
+                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('assistant.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                >
+                    <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.25 18L17.8 19.75 16.05 20.2l1.75.45.45 1.75.45-1.75 1.75-.45-1.75-.45L18.25 18z" />
+                    </svg>
+                    <span>Asisten AI</span>
                 </a>
 
                 <a

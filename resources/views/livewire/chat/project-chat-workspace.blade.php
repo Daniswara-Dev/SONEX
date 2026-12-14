@@ -1,0 +1,570 @@
+<div class="mx-auto max-w-[1600px] space-y-4">
+    @if ($statusBanner)
+        <div class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900">
+            <span>{{ $statusBanner }}</span>
+            <button type="button" wire:click="$set('statusBanner', null)" class="text-emerald-700 hover:text-emerald-950">✕</button>
+        </div>
+    @endif
+
+    @if ($errorMessage)
+        <div class="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-900">
+            <span>{{ $errorMessage }}</span>
+            <button type="button" wire:click="$set('errorMessage', null)" class="text-rose-700 hover:text-rose-950">✕</button>
+        </div>
+    @endif
+
+    @if ($projects->isEmpty() && trim($projectSearch) === '')
+        <div class="rounded-2xl border border-zinc-200/80 bg-white p-10 text-center shadow-2xs">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-white">
+                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-9 6l3.5-2H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2v2z" />
+                </svg>
+            </div>
+            <h2 class="mt-4 text-lg font-bold text-zinc-950">Belum Ada Ruang Chat Proyek</h2>
+            <p class="mx-auto mt-1 max-w-md text-sm text-zinc-500">
+                Buat proyek pertama lewat Smart Brief Audit untuk mengaktifkan ruang chat End-to-End Encrypted (E2EE) beserta Portal Hub Klien.
+            </p>
+            <a
+                href="{{ route('projects.intake') }}"
+                class="mt-5 inline-flex items-center gap-2 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800"
+            >
+                <span>+ Audit Brief Baru</span>
+            </a>
+        </div>
+    @else
+        <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+            {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK --}}
+            <section class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-3 xl:h-[740px]">
+                <div class="border-b border-zinc-100 p-3.5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-bold tracking-wider text-zinc-900 uppercase">Ruang Chat Proyek</h2>
+                        <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                            E2EE AES-256
+                        </span>
+                    </div>
+                    <div class="mt-2.5">
+                        <input
+                            type="search"
+                            wire:model.live.debounce.250ms="projectSearch"
+                            placeholder="Cari proyek atau klien..."
+                            class="block w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-950 focus:bg-white focus:outline-none"
+                        >
+                    </div>
+                </div>
+
+                <div class="flex-1 divide-y divide-zinc-100 overflow-y-auto">
+                    @forelse ($projects as $item)
+                        @php
+                            $isSelected = $activeProject && $activeProject->id === $item->id;
+                        @endphp
+                        <button
+                            type="button"
+                            wire:key="chat-project-{{ $item->id }}"
+                            wire:click="selectProject({{ $item->id }})"
+                            class="flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left transition {{ $isSelected ? 'bg-zinc-950 text-white' : 'hover:bg-zinc-50 text-zinc-900' }}"
+                        >
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5">
+                                    <p class="truncate text-xs font-semibold {{ $isSelected ? 'text-white' : 'text-zinc-950' }}">
+                                        {{ $item->title }}
+                                    </p>
+                                </div>
+                                <p class="mt-0.5 truncate text-[11px] {{ $isSelected ? 'text-zinc-300' : 'text-zinc-500' }}">
+                                    {{ $item->client_name }}
+                                </p>
+                                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    <span class="inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-medium {{ $isSelected ? 'bg-white/15 text-zinc-200' : 'bg-zinc-100 text-zinc-600' }}">
+                                        {{ $item->status->label() }}
+                                    </span>
+                                    @if ($item->pending_actions_count > 0)
+                                        <span class="inline-flex rounded-md bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                            {{ $item->pending_actions_count }} HITL
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+
+                            @if ($item->unread_client_messages_count > 0)
+                                <span class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                                    {{ $item->unread_client_messages_count }}
+                                </span>
+                            @endif
+                        </button>
+                    @empty
+                        <p class="px-4 py-8 text-center text-xs text-zinc-500">Proyek tidak ditemukan.</p>
+                    @endforelse
+                </div>
+            </section>
+
+            @if ($activeProject)
+                {{-- COLUMN 2: RUANG CHAT END-TO-END ENCRYPTED --}}
+                <section
+                    wire:key="e2ee-room-freelancer-{{ $activeProject->id }}"
+                    wire:poll.2500ms="pollRoom"
+                    x-data="sonexE2eeRoom(@js($e2eeState))"
+                    x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
+                    class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-5 xl:h-[740px]"
+                >
+                    {{-- Header Ruang Chat + Kontrol Link & Perangkat --}}
+                    <div x-data="{ showSecurity: false }" class="border-b border-zinc-200/80 bg-white px-4 py-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <a href="{{ route('projects.show', $activeProject) }}" class="truncate text-sm font-bold text-zinc-950 hover:underline">
+                                        {{ $activeProject->title }}
+                                    </a>
+                                    <span
+                                        class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                        :class="e2eeReady ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20'"
+                                    >
+                                        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                        </svg>
+                                        <span x-text="e2eeReady ? 'E2EE Aktif' : 'Menyiapkan Kunci'"></span>
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 truncate text-[11px] text-zinc-500">
+                                    {{ $activeProject->client_name }} ({{ $activeProject->client_email }}) · {{ $activeDevices->count() }} perangkat terverifikasi
+                                </p>
+                            </div>
+
+                            <div class="flex items-center gap-1.5">
+                                @if ($portalUrl)
+                                    <button
+                                        type="button"
+                                        @click="copyPortalUrl(@js($portalUrl))"
+                                        class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-white"
+                                    >
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                        </svg>
+                                        <span x-text="copiedLink ? 'Tersalin!' : 'Link Klien'"></span>
+                                    </button>
+                                @endif
+
+                                <button
+                                    type="button"
+                                    @click="showSecurity = !showSecurity"
+                                    class="inline-flex items-center gap-1 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950"
+                                    title="Kelola akses perangkat klien"
+                                >
+                                    <span>Keamanan</span>
+                                    <span class="rounded bg-zinc-100 px-1 font-mono text-[10px] text-zinc-700">{{ $activeDevices->count() }}</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        {{-- Panel Keamanan Portal & Perangkat Klien --}}
+                        <div x-show="showSecurity" x-transition class="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs" style="display: none;">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p class="font-semibold text-zinc-900">Proteksi 1x OTP Gmail + Pengikatan Perangkat</p>
+                                    <p class="text-[11px] text-zinc-500">Hanya pemilik inbox <span class="font-mono text-zinc-700">{{ $activeProject->client_email }}</span> yang bisa mendaftarkan perangkat baru.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    wire:click="resetPortalLink"
+                                    wire:confirm="Reset link portal dan cabut seluruh perangkat klien yang sedang terhubung?"
+                                    class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
+                                >
+                                    Reset Link & Cabut Semua
+                                </button>
+                            </div>
+
+                            @if ($portalUrl)
+                                <div class="mt-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-zinc-600 break-all">
+                                    {{ $portalUrl }}
+                                </div>
+                            @endif
+
+                            <div class="mt-2.5 space-y-1.5">
+                                @forelse ($activeDevices as $dev)
+                                    <div class="flex items-center justify-between rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5">
+                                        <div class="min-w-0">
+                                            <p class="truncate text-[11px] font-semibold text-zinc-800">{{ $dev->device_label }}</p>
+                                            <p class="truncate text-[10px] text-zinc-500">
+                                                Aktif {{ $dev->last_active_at?->diffForHumans() ?? 'baru saja' }}
+                                                · {{ filled($dev->encrypted_room_key) ? 'Kunci E2EE tersinkron' : 'Menunggu kunci E2EE' }}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            wire:click="revokeClientDevice({{ $dev->id }})"
+                                            class="shrink-0 rounded-md border border-rose-200 px-2 py-0.5 text-[10px] font-semibold text-rose-600 hover:bg-rose-50"
+                                        >
+                                            Putuskan
+                                        </button>
+                                    </div>
+                                @empty
+                                    <p class="text-[11px] text-zinc-500">Belum ada perangkat klien yang memverifikasi OTP Gmail.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Info Zero-Knowledge & Hemat Token --}}
+                    <div class="flex items-center justify-between border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-[11px] text-zinc-600">
+                        <span class="flex items-center gap-1.5">
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                            Chat 2-arah manual memakai <strong>0 token AI</strong>. Klik <strong>Cek Scope AI</strong> pada chat klien hanya saat diperlukan.
+                        </span>
+                    </div>
+
+                    <template x-if="e2eeError">
+                        <div class="mx-4 mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                    </template>
+
+                    {{-- Multi-bubble AI Analysis Action Bar --}}
+                    <div
+                        x-show="selectedMessageIds.length > 0"
+                        x-transition
+                        class="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs"
+                        style="display: none;"
+                    >
+                        <span class="font-semibold text-amber-950">
+                            <span x-text="selectedMessageIds.length"></span> pesan klien dipilih
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="selectedMessageIds = []"
+                                class="text-[11px] font-medium text-amber-800 hover:underline"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                @click="checkScopeOnDemand()"
+                                :disabled="analyzingAi"
+                                class="inline-flex items-center gap-1.5 rounded-lg bg-zinc-950 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                            >
+                                <span x-text="analyzingAi ? 'Menganalisis...' : '⚡ Analisis Gabungan Scope AI'"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Stream Pesan Chat --}}
+                    <div class="flex-1 space-y-3 overflow-y-auto bg-zinc-50/40 p-4">
+                        @forelse ($chatMessages as $msg)
+                            @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction)
+                                {{-- Kartu Resmi Addendum Invoice di Timeline Chat --}}
+                                <div wire:key="chat-msg-{{ $msg->id }}" class="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 shadow-2xs">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
+                                            Addendum Resmi & Invoice
+                                        </span>
+                                        <span class="font-mono text-[11px] font-semibold text-emerald-900">
+                                            {{ $msg->agentAction->invoice_number }}
+                                        </span>
+                                    </div>
+                                    <p class="mt-2 text-xs font-semibold text-zinc-950">
+                                        Nilai Tambahan Disetujui: {{ \App\Models\Project::formatRupiah((int) $msg->agentAction->final_addon_fee) }}
+                                    </p>
+                                    <p class="mt-0.5 text-[11px] text-zinc-600">
+                                        Invoice PDF telah diterbitkan dan dikirim ke email resmi klien setelah persetujuan HITL.
+                                    </p>
+                                    <div class="mt-2.5 flex items-center justify-between">
+                                        <span class="text-[10px] text-zinc-500">{{ $msg->created_at?->format('d M H:i') }}</span>
+                                        <a
+                                            href="{{ route('approvals.download-pdf', $msg->agentAction) }}"
+                                            class="inline-flex items-center gap-1 rounded-lg bg-zinc-950 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800"
+                                        >
+                                            <span>Unduh PDF</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_CLIENT)
+                                {{-- Bubble Pesan Klien (Kiri) + Tombol On-Demand Cek Scope AI --}}
+                                <div wire:key="chat-msg-{{ $msg->id }}" class="flex justify-start">
+                                    <div class="max-w-[85%] rounded-2xl rounded-tl-sm border border-zinc-200 bg-white px-3.5 py-2.5 shadow-2xs">
+                                        <div class="mb-1 flex items-center justify-between gap-3">
+                                            <label class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-zinc-700">
+                                                <input
+                                                    type="checkbox"
+                                                    :checked="selectedMessageIds.includes({{ $msg->id }})"
+                                                    @change="toggleSelectMessage({{ $msg->id }})"
+                                                    class="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950"
+                                                >
+                                                <span>{{ $msg->sender_name }}</span>
+                                            </label>
+                                            <span class="text-[10px] text-zinc-400">{{ $msg->created_at?->format('H:i') }}</span>
+                                        </div>
+
+                                        <p class="whitespace-pre-line text-xs leading-relaxed text-zinc-900" x-text="displayMessage({{ $msg->id }})"></p>
+
+                                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
+                                            <div class="flex items-center gap-1.5">
+                                                @if ($msg->flaggedAction)
+                                                    <button
+                                                        type="button"
+                                                        wire:click="openApprovalModal({{ $msg->flaggedAction->id }})"
+                                                        class="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 hover:bg-amber-200"
+                                                    >
+                                                        <span>Scope Creep · {{ \App\Models\Project::formatRupiah((int) $msg->flaggedAction->final_addon_fee) }}</span>
+                                                        <span>({{ $msg->flaggedAction->status->label() }})</span>
+                                                    </button>
+                                                @else
+                                                    <span class="text-[10px] text-zinc-400">🔒 E2EE</span>
+                                                @endif
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                @click="checkScopeOnDemand({{ $msg->id }})"
+                                                :disabled="analyzingAi"
+                                                class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-950 hover:text-white disabled:opacity-50"
+                                            >
+                                                <span x-text="analyzingAi ? 'Menganalisis...' : '⚡ Cek Scope AI'"></span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            @else
+                                {{-- Bubble Pesan Freelancer (Kanan) --}}
+                                <div wire:key="chat-msg-{{ $msg->id }}" class="flex justify-end">
+                                    <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
+                                        <p class="whitespace-pre-line text-xs leading-relaxed" x-text="displayMessage({{ $msg->id }})"></p>
+                                        <div class="mt-1.5 flex items-center justify-end gap-2 text-[10px] text-zinc-400">
+                                            <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
+                                            <span>· {{ $msg->read_by_client_at ? 'Dibaca klien' : 'Terkirim' }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                        @empty
+                            <div class="my-8 rounded-2xl border border-dashed border-zinc-200 bg-white p-6 text-center">
+                                <p class="text-xs font-semibold text-zinc-900">Ruang Chat E2EE Siap Digunakan</p>
+                                <p class="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-zinc-500">
+                                    Klik tombol <strong>Link Klien</strong> di atas dan bagikan ke {{ $activeProject->client_name }}. Klien cukup verifikasi 1x lewat kode OTP ke Gmail mereka, lalu langsung bisa chat terenkripsi & memantau progres proyek.
+                                </p>
+                            </div>
+                        @endforelse
+                    </div>
+
+                    {{-- Composer Chat Manual Terenkripsi --}}
+                    <div class="border-t border-zinc-200/80 bg-white p-3">
+                        <div class="mb-2 flex flex-wrap gap-1.5">
+                            <button
+                                type="button"
+                                @click="fillQuickTemplate('Halo Kak, progres deliverable saat ini berjalan sesuai jadwal. Saya kabari segera setelah tahap ini selesai ya!')"
+                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-medium text-zinc-600 hover:border-zinc-950 hover:text-zinc-950"
+                            >
+                                + Update Progres
+                            </button>
+                            <button
+                                type="button"
+                                @click="fillQuickTemplate('Siap Kak, permintaan ini saya cek dulu terhadap scope awal proyek kita ya.')"
+                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 text-[10px] font-medium text-zinc-600 hover:border-zinc-950 hover:text-zinc-950"
+                            >
+                                + Konfirmasi Cek Scope
+                            </button>
+                        </div>
+
+                        <div class="flex items-end gap-2">
+                            <textarea
+                                x-ref="chatInput"
+                                x-model="draft"
+                                @keydown.enter.prevent="if (!$event.shiftKey) sendEncrypted()"
+                                rows="2"
+                                placeholder="Balas chat klien secara manual (dienkripsi AES-256-GCM di browser Anda)..."
+                                class="block w-full resize-none rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                            ></textarea>
+                            <button
+                                type="button"
+                                @click="sendEncrypted()"
+                                :disabled="sending || !draft.trim()"
+                                class="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                            >
+                                <span x-text="sending ? '...' : 'Kirim'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                {{-- COLUMN 3: PANEL PRIVAT SONEX AI COPILOT & SCOPE RADAR --}}
+                <section class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-4 xl:h-[740px]">
+                    {{-- Tab Navigation --}}
+                    <div class="grid grid-cols-3 border-b border-zinc-200/80 bg-zinc-50/70 p-1.5 gap-1">
+                        <button
+                            type="button"
+                            wire:click="setRightTab('copilot')"
+                            class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'copilot' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
+                        >
+                            Tanya AI
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="setRightTab('radar')"
+                            class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'radar' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
+                        >
+                            Scope Radar
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="setRightTab('baseline')"
+                            class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'baseline' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
+                        >
+                            Progres & Trace
+                        </button>
+                    </div>
+
+                    @if ($rightTab === 'copilot')
+                        <div class="flex-1 overflow-hidden">
+                            <livewire:agent.copilot-assistant
+                                :project-id="$activeProject->id"
+                                :embedded="true"
+                                :key="'embedded-copilot-'.$activeProject->id"
+                            />
+                        </div>
+                    @elseif ($rightTab === 'radar')
+                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                            <div class="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs">
+                                <span class="font-medium text-zinc-700">Auto-Masking PII sebelum analisis</span>
+                                <input type="checkbox" wire:model="maskPii" class="h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950">
+                            </div>
+
+                            @if ($scopeAnalysis)
+                                @php
+                                    $isOut = (bool) ($scopeAnalysis['is_out_of_scope'] ?? false);
+                                @endphp
+                                <div class="rounded-2xl border p-4 {{ $isOut ? 'border-amber-200 bg-amber-50/70' : 'border-emerald-200 bg-emerald-50/70' }}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $isOut ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white' }}">
+                                            {{ $isOut ? 'SCOPE CREEP TERDETEKSI' : 'MASIH DALAM SCOPE' }}
+                                        </span>
+                                        @if (! empty($scopeAnalysis['invoice_number']))
+                                            <span class="font-mono text-[11px] font-semibold text-zinc-700">
+                                                {{ $scopeAnalysis['invoice_number'] }}
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    @if (! empty($scopeAnalysis['trigger_message']))
+                                        <blockquote class="mt-2.5 rounded-xl border border-black/5 bg-white/80 px-3 py-2 text-[11px] italic text-zinc-600">
+                                            "{{ $scopeAnalysis['trigger_message'] }}"
+                                        </blockquote>
+                                    @endif
+
+                                    <p class="mt-3 text-xs leading-relaxed text-zinc-800">
+                                        {{ $scopeAnalysis['ai_reasoning'] ?? 'Analisis selesai.' }}
+                                    </p>
+
+                                    @if ($isOut && ! empty($scopeAnalysis['action_id']))
+                                        <div class="mt-3 rounded-xl border border-amber-200/80 bg-white p-3">
+                                            <div class="flex items-center justify-between text-xs">
+                                                <span class="text-zinc-500">Estimasi Biaya Add-On</span>
+                                                <span class="text-sm font-bold text-zinc-950 tabular-nums">
+                                                    {{ \App\Models\Project::formatRupiah((int) ($scopeAnalysis['final_addon_fee'] ?? 0)) }}
+                                                </span>
+                                            </div>
+                                            <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                                <span class="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-zinc-700">
+                                                    Status: {{ strtoupper((string) ($scopeAnalysis['status'] ?? 'PENDING_APPROVAL')) }}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    wire:click="openApprovalModal({{ (int) $scopeAnalysis['action_id'] }})"
+                                                    class="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
+                                                >
+                                                    <span>Review & Setujui (HITL) →</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    @elseif (! empty($scopeAnalysis['suggested_reply']))
+                                        <div class="mt-3 rounded-xl border border-emerald-200 bg-white p-3">
+                                            <p class="text-[11px] font-semibold text-zinc-900">Saran Balasan Sopan:</p>
+                                            <p class="mt-1 text-xs leading-relaxed text-zinc-700">{{ $scopeAnalysis['suggested_reply'] }}</p>
+                                            <button
+                                                type="button"
+                                                x-on:click="window.dispatchEvent(new CustomEvent('sonex-fill-chat-draft', { detail: { text: @js($scopeAnalysis['suggested_reply']) } }))"
+                                                class="mt-2 text-[11px] font-semibold text-emerald-800 underline"
+                                            >
+                                                Masukkan ke kolom chat →
+                                            </button>
+                                        </div>
+                                    @endif
+                                </div>
+                            @else
+                                <div class="rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/50 p-6 text-center">
+                                    <p class="text-xs font-semibold text-zinc-900">Belum Ada Analisis Scope Creep</p>
+                                    <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                                        Klik tombol <strong>⚡ Cek Scope AI</strong> pada salah satu chat klien (atau centang beberapa bubble sekaligus) untuk membandingkan permintaan klien terhadap baseline kontrak.
+                                    </p>
+                                </div>
+                            @endif
+
+                            <div class="pt-1">
+                                <a
+                                    href="{{ route('projects.radar', $activeProject) }}"
+                                    class="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-950"
+                                >
+                                    <span>Buka halaman penuh Scope Creep Radar →</span>
+                                </a>
+                            </div>
+                        </div>
+                    @else
+                        {{-- TAB 3: CHECKLIST DELIVERABLE (SINKRON KE PORTAL KLIEN) + LIVE AGENT TRACE --}}
+                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                            <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <h3 class="text-xs font-bold text-zinc-950">Progres Deliverable Proyek</h3>
+                                        <p class="text-[11px] text-zinc-500">Centang item selesai — otomatis memperbarui progress bar di Portal Klien.</p>
+                                    </div>
+                                    <span class="rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold text-zinc-800 ring-1 ring-zinc-200 tabular-nums">
+                                        Revisi {{ $activeProject->used_revisions }}/{{ $activeProject->max_revisions }}
+                                    </span>
+                                </div>
+
+                                <div class="mt-3 space-y-1.5">
+                                    @foreach ($activeProject->scopeItems as $scopeItem)
+                                        @php
+                                            $done = $scopeItem->status === \App\Enums\ScopeItemStatus::COMPLETED;
+                                        @endphp
+                                        <button
+                                            type="button"
+                                            wire:key="chat-scope-item-{{ $scopeItem->id }}"
+                                            wire:click="toggleScopeItemStatus({{ $scopeItem->id }})"
+                                            class="flex w-full items-start gap-2.5 rounded-xl border bg-white px-3 py-2 text-left transition {{ $done ? 'border-emerald-200 bg-emerald-50/40' : 'border-zinc-200 hover:border-zinc-400' }}"
+                                        >
+                                            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border {{ $done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-zinc-300 bg-white' }}">
+                                                @if ($done)
+                                                    <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                @endif
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block text-xs font-medium {{ $done ? 'line-through text-zinc-500' : 'text-zinc-900' }}">
+                                                    {{ $scopeItem->title }}
+                                                </span>
+                                                @if ($scopeItem->is_addon)
+                                                    <span class="text-[10px] font-semibold text-emerald-700">
+                                                        Add-On · {{ \App\Models\Project::formatRupiah((int) $scopeItem->addon_fee) }}
+                                                    </span>
+                                                @endif
+                                            </span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
+
+                            <livewire:agent.live-agent-trace
+                                :project-id="$activeProject->id"
+                                :run-id="$activeRunId"
+                                :key="'chat-live-trace-'.$activeProject->id"
+                            />
+                        </div>
+                    @endif
+                </section>
+            @endif
+        </div>
+    @endif
+
+    @if ($reviewingActionId !== null)
+        <livewire:approvals.approval-detail-modal
+            :action-id="$reviewingActionId"
+            :key="'chat-approval-detail-'.$reviewingActionId"
+        />
+    @endif
+</div>

@@ -14,6 +14,15 @@ class Project extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::creating(function (Project $project): void {
+            if (blank($project->chat_room_token)) {
+                $project->chat_room_token = bin2hex(random_bytes(24));
+            }
+        });
+    }
+
     protected $fillable = [
         'user_id',
         'title',
@@ -31,6 +40,12 @@ class Project extends Model
         'red_flags',
         'audit_summary',
         'status',
+        'chat_room_token',
+        'chat_enabled',
+        'freelancer_chat_public_key',
+        'freelancer_encrypted_room_key',
+        'freelancer_key_wrap_iv',
+        'freelancer_key_wrapped_by_public_key',
     ];
 
     protected function casts(): array
@@ -45,6 +60,7 @@ class Project extends Model
             'risk_level' => RiskLevel::class,
             'red_flags' => 'array',
             'status' => ProjectStatus::class,
+            'chat_enabled' => 'boolean',
         ];
     }
 
@@ -83,6 +99,60 @@ class Project extends Model
     public function agentLogs(): HasMany
     {
         return $this->hasMany(AgentLog::class)->orderBy('created_at')->orderBy('step_order');
+    }
+
+    public function chatMessages(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class)->orderBy('id');
+    }
+
+    public function clientDevices(): HasMany
+    {
+        return $this->hasMany(ProjectClientDevice::class)->latest('verified_at');
+    }
+
+    public function activeClientDevices(): HasMany
+    {
+        return $this->hasMany(ProjectClientDevice::class)
+            ->whereNull('revoked_at')
+            ->latest('verified_at');
+    }
+
+    public function clientOtps(): HasMany
+    {
+        return $this->hasMany(ProjectClientOtp::class)->latest();
+    }
+
+    public function copilotMessages(): HasMany
+    {
+        return $this->hasMany(CopilotMessage::class)->orderBy('id');
+    }
+
+    public function ensureChatRoomToken(): string
+    {
+        if (filled($this->chat_room_token)) {
+            return (string) $this->chat_room_token;
+        }
+
+        return $this->rotateChatRoomToken(revokeDevices: false);
+    }
+
+    public function rotateChatRoomToken(bool $revokeDevices = true): string
+    {
+        do {
+            $token = bin2hex(random_bytes(24));
+        } while (self::query()->where('chat_room_token', $token)->exists());
+
+        $this->forceFill([
+            'chat_room_token' => $token,
+            'chat_enabled' => true,
+        ])->save();
+
+        if ($revokeDevices) {
+            $this->activeClientDevices()->update(['revoked_at' => now()]);
+        }
+
+        return $token;
     }
 
     public function getTotalBudgetAttribute(): int

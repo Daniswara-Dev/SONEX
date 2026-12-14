@@ -53,6 +53,16 @@ class User extends Authenticatable
         return $this->hasMany(AgentAction::class, 'approved_by');
     }
 
+    public function chatMessages(): HasManyThrough
+    {
+        return $this->hasManyThrough(ChatMessage::class, Project::class);
+    }
+
+    public function copilotMessages(): HasMany
+    {
+        return $this->hasMany(CopilotMessage::class);
+    }
+
     public function formattedHourlyRate(): string
     {
         return 'Rp'.number_format((int) $this->hourly_rate, 0, ',', '.');

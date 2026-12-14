@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\InvoiceController;
+use App\Livewire\Agent\CopilotAssistant;
 use App\Livewire\Approvals\ApprovalCenter;
+use App\Livewire\Chat\ClientChatPortal;
+use App\Livewire\Chat\ProjectChatWorkspace;
 use App\Livewire\Dashboard\Overview;
 use App\Livewire\Profile\RateCardSettings;
 use App\Livewire\Projects\ProjectIndex;
@@ -16,6 +19,11 @@ Route::get('/', function () {
         ? redirect()->route('dashboard')
         : redirect()->route('login');
 });
+
+// Portal Klien E2EE (dilindungi 1x OTP Gmail + Trusted Device Cookie)
+Route::get('/c/{token}', ClientChatPortal::class)->name('client.portal');
+Route::get('/c/{token}/invoices/{action}/download', [InvoiceController::class, 'downloadForClient'])
+    ->name('client.invoices.download');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -42,4 +50,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/approvals', ApprovalCenter::class)->name('approvals.index');
     Route::get('/approvals/{action}/preview-pdf', [InvoiceController::class, 'preview'])->name('approvals.preview-pdf');
     Route::get('/approvals/{action}/download-pdf', [InvoiceController::class, 'download'])->name('approvals.download-pdf');
+
+    // Chat Klien E2EE & Asisten AI SONEX Interaktif
+    Route::get('/chat', ProjectChatWorkspace::class)->name('chat.index');
+    Route::get('/assistant', CopilotAssistant::class)->name('assistant.index');
 });

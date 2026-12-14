@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Livewire\Agent\CopilotAssistant;
+use App\Models\CopilotMessage;
+use App\Models\Project;
+use App\Models\User;
+use App\Services\Agent\CopilotService;
+use App\Services\Agent\ToolRegistry;
+use Database\Seeders\DemoScenarioSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class CopilotAssistantTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_copilot_registry_exposes_only_safe_read_and_calculator_tools(): void
+    {
+        $service = app(CopilotService::class);
+        $globalRegistry = $service->buildRegistry(null);
+        $projectRegistry = $service->buildRegistry(new Project);
+
+        $this->assertSame(
+            ['get_workspace_summary', 'calculate_addon_price'],
+            $globalRegistry->names()
+        );
+
+        $this->assertSame(
+            ['get_workspace_summary', 'calculate_addon_price', 'get_project_baseline'],
+            $projectRegistry->names()
+        );
+
+        foreach (ToolRegistry::PRIVILEGED_TOOLS as $privileged) {
+            $this->assertFalse($globalRegistry->has($privileged));
+            $this->assertFalse($projectRegistry->has($privileged));
+        }
+
+        $this->assertFalse($globalRegistry->has('create_approval_task'));
+        $this->assertFalse($projectRegistry->has('create_approval_task'));
+    }
+
+    public function test_interactive_copilot_calls_real_database_tools_masks_pii_and_persists_conversation(): void
+    {
+        config(['sonex.gemini.api_key' => 'test-gemini-key']);
+
+        $this->seed(DemoScenarioSeeder::class);
+        $user = User::query()->where('email', 'demo@sonex.app')->firstOrFail();
+        $project = Project::query()
+            ->where('user_id', $user->id)
+            ->where('title', 'Landing Page UMKM — Kopi Nusantara')
+            ->firstOrFail();
+
+        $capturedFirstRequestBody = null;
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [[
+                                'functionCall' => [
+                                    'id' => 'copilot_call_1',
+                                    'name' => 'get_workspace_summary',
+                                    'args' => [],
+                                ],
+                            ]],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [[
+                                'functionCall' => [
+                                    'id' => 'copilot_call_2',
+                                    'name' => 'calculate_addon_price',
+                                    'args' => [
+                                        'additional_hours' => 4,
+                                        'complexity_level' => 'medium',
+                                    ],
+                                ],
+                            ]],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [[
+                                'text' => 'Berdasarkan tarif Anda, simulasi 4 jam kompleksitas medium adalah Rp720.000. Anda bisa menghubungi nomor [PHONE_1] setelah draf disiapkan.',
+                            ]],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200),
+        ]);
+
+        // Halaman penuh /assistant dapat diakses freelancer
+        $this->actingAs($user)
+            ->get(route('assistant.index'))
+            ->assertOk()
+            ->assertSee('Asisten AI SONEX');
+
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class, ['projectId' => $project->id, 'embedded' => true])
+            ->set('prompt', 'Klien dengan WA 0812-3344-5566 minta fitur tambahan 4 jam medium, berapa estimasi harganya?')
+            ->set('maskPii', true)
+            ->call('send')
+            ->assertSet('errorMessage', null)
+            ->assertSet('prompt', '')
+            ->assertSee('Rp720.000')
+            ->assertSee('0812-3344-5566');
+
+        Http::assertSent(function (Request $request) use (&$capturedFirstRequestBody): bool {
+            if ($capturedFirstRequestBody === null) {
+                $capturedFirstRequestBody = $request->body();
+            }
+
+            return true;
+        });
+
+        // Nomor WA mentah harus sudah disamarkan menjadi [PHONE_1] sebelum keluar ke Gemini API
+        $this->assertNotNull($capturedFirstRequestBody);
+        $this->assertStringNotContainsString('0812-3344-5566', $capturedFirstRequestBody);
+        $this->assertStringContainsString('[PHONE_1]', $capturedFirstRequestBody);
+
+        $messages = CopilotMessage::query()
+            ->where('user_id', $user->id)
+            ->where('project_id', $project->id)
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(2, $messages);
+        $this->assertSame('user', $messages[0]->role);
+        $this->assertSame('assistant', $messages[1]->role);
+        $this->assertSame(['get_workspace_summary', 'calculate_addon_price'], $messages[1]->tool_calls);
+    }
+
+    public function test_copilot_isolates_projects_between_users(): void
+    {
+        $this->seed(DemoScenarioSeeder::class);
+        $owner = User::query()->where('email', 'demo@sonex.app')->firstOrFail();
+        $ownerProject = $owner->projects()->firstOrFail();
+
+        CopilotMessage::query()->create([
+            'user_id' => $owner->id,
+            'project_id' => $ownerProject->id,
+            'role' => 'assistant',
+            'content' => 'Strategi rahasia hanya untuk pemilik proyek.',
+            'created_at' => now(),
+        ]);
+
+        $otherUser = User::factory()->create();
+
+        Livewire::actingAs($otherUser)
+            ->test(CopilotAssistant::class)
+            ->set('selectedProjectFilter', (string) $ownerProject->id)
+            ->assertSet('projectId', null)
+            ->assertDontSee('Strategi rahasia hanya untuk pemilik proyek.');
+    }
+}

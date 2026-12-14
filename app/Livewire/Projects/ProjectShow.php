@@ -45,6 +45,7 @@ class ProjectShow extends Component
     {
         abort_unless($project->user_id === Auth::id(), 403);
 
+        $project->ensureChatRoomToken();
         $this->project = $project;
         $this->syncFields();
     }
@@ -161,6 +162,19 @@ class ProjectShow extends Component
         }
 
         session()->flash('status', 'Scope item baseline dihapus.');
+    }
+
+    public function toggleScopeItemStatus(int $id): void
+    {
+        /** @var ScopeItem $item */
+        $item = $this->project->scopeItems()->findOrFail($id);
+
+        $next = $item->status === ScopeItemStatus::COMPLETED
+            ? ($item->is_addon ? ScopeItemStatus::APPROVED_ADDON : ScopeItemStatus::BASELINE)
+            : ScopeItemStatus::COMPLETED;
+
+        $item->update(['status' => $next]);
+        $this->project->refresh();
     }
 
     public function render(): View

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActionStatus;
 use App\Enums\EmailTone;
 use App\Models\AgentAction;
+use App\Models\Project;
+use App\Services\Chat\ClientPortalAuthService;
 use App\Services\Execution\ActionExecutionService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -42,6 +45,32 @@ class InvoiceController extends Controller
     public function download(AgentAction $action): StreamedResponse
     {
         $this->authorizeAction($action);
+
+        return $this->execution->downloadInvoice($action);
+    }
+
+    public function downloadForClient(
+        string $token,
+        AgentAction $action,
+        ClientPortalAuthService $portalAuth
+    ): StreamedResponse {
+        $project = Project::query()
+            ->where('chat_room_token', $token)
+            ->where('chat_enabled', true)
+            ->firstOrFail();
+
+        abort_if(
+            (int) $action->project_id !== (int) $project->id
+                || $action->status !== ActionStatus::EXECUTED
+                || blank($action->invoice_pdf_path),
+            404
+        );
+
+        abort_if(
+            $portalAuth->resolveVerifiedDevice($project) === null,
+            403,
+            'Verifikasi perangkat klien diperlukan untuk mengunduh invoice resmi.'
+        );
 
         return $this->execution->downloadInvoice($action);
     }
