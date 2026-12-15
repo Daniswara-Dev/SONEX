@@ -7,11 +7,7 @@
         </p>
     </div>
 
-    @if (session('status'))
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            {{ session('status') }}
-        </div>
-    @endif
+    <x-toast />
 
     <form wire:submit="save" class="space-y-6 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-2xs">
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">

@@ -8,11 +8,7 @@
         </p>
     </div>
 
-    @if (session('status'))
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            {{ session('status') }}
-        </div>
-    @endif
+    <x-toast />
 
     @if ($auditError)
         <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
@@ -32,14 +28,14 @@
             <button
                 type="button"
                 wire:click="$set('mode', 'paste')"
-                class="rounded-xl px-4 py-2 text-sm font-semibold transition {{ $mode === 'paste' ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                class="rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 {{ $mode === 'paste' ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
             >
                 1. Paste Chat Kesepakatan
             </button>
             <button
                 type="button"
                 wire:click="$set('mode', 'pdf')"
-                class="rounded-xl px-4 py-2 text-sm font-semibold transition {{ $mode === 'pdf' ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                class="rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 {{ $mode === 'pdf' ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
             >
                 2. Unggah PDF Brief
             </button>
@@ -61,19 +57,39 @@
             @else
                 <div>
                     <label for="brief-pdf" class="block text-sm font-medium text-zinc-700">File PDF brief / kontrak</label>
-                    <input
-                        id="brief-pdf"
-                        type="file"
-                        wire:model="briefPdf"
-                        accept="application/pdf,.pdf"
-                        class="mt-1.5 block w-full cursor-pointer rounded-xl border border-dashed border-zinc-300 bg-zinc-50 px-3.5 py-3 text-sm text-zinc-600 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-950 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:border-zinc-400"
-                    >
-                    <div class="mt-1.5 flex items-center gap-2 text-xs text-zinc-500">
-                        <span wire:loading wire:target="briefPdf" class="font-medium text-zinc-700">Mengunggah file...</span>
+                    <div class="mt-1.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/80 p-4 transition hover:border-zinc-400">
+                        <div class="flex flex-col items-center justify-center gap-2 py-2 text-center sm:flex-row sm:justify-start sm:text-left">
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-500">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <input
+                                    id="brief-pdf"
+                                    type="file"
+                                    wire:model="briefPdf"
+                                    accept="application/pdf,.pdf"
+                                    class="block w-full cursor-pointer text-sm text-zinc-600 file:mr-3 file:rounded-lg file:border-0 file:bg-zinc-950 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                                >
+                                <p class="mt-1.5 text-xs text-zinc-500">Maksimal 10 MB. PDF hasil scan tanpa layer teks tidak dapat dibaca.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                        <span wire:loading wire:target="briefPdf" class="inline-flex items-center gap-1.5 font-medium text-zinc-700">
+                            <svg class="h-3.5 w-3.5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" d="M21 12a9 9 0 11-6.219-8.56" />
+                            </svg>
+                            Mengunggah file...
+                        </span>
                         @if ($briefPdf)
-                            <span class="font-medium text-emerald-700">File siap diaudit: {{ $briefPdf->getClientOriginalName() }}</span>
-                        @else
-                            <span>Maksimal 10 MB. PDF hasil scan yang tidak punya layer teks tidak bisa dibaca.</span>
+                            <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                Siap diaudit: {{ $briefPdf->getClientOriginalName() }}
+                            </span>
                         @endif
                     </div>
                     @error('briefPdf') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror

@@ -70,10 +70,20 @@
         </div>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs">
+    <div
+        class="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs transition-opacity duration-150"
+        wire:loading.class="opacity-50"
+        wire:target="search,status,riskLevel,resetFilters"
+    >
         <div class="flex items-center justify-between border-b border-zinc-200/80 px-5 py-4">
             <h3 class="text-sm font-semibold text-zinc-950">Daftar Proyek</h3>
-            <span class="text-xs text-zinc-500">{{ $projects->count() }} proyek</span>
+            <span class="flex items-center gap-2 text-xs text-zinc-500">
+                <svg wire:loading wire:target="search,status,riskLevel,resetFilters" class="h-3.5 w-3.5 animate-spin text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" d="M21 12a9 9 0 11-6.219-8.56" />
+                </svg>
+                <span wire:loading.remove wire:target="search,status,riskLevel,resetFilters">{{ $projects->count() }} proyek</span>
+                <span wire:loading wire:target="search,status,riskLevel,resetFilters">Memuat…</span>
+            </span>
         </div>
 
         <div class="divide-y divide-zinc-100">
