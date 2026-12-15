@@ -2,7 +2,18 @@
 
 File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota tim yang mengerjakan repository **SONEX**.
 
-> ## ⚠️ Catatan Audit (`fix.md`)
+> ## 🔎 Audit Keamanan (15 Des 2026) — WAJIB BACA `temuan.md`
+>
+> Audit repo penuh dengan fokus keamanan ada di [`temuan.md`](temuan.md): 17 temuan berurut prioritas (`SEC-01`–`SEC-17`), **belum ada yang diperbaiki**. Baca file itu sebelum mengubah kode.
+>
+> Prioritas saat ini:
+> 1. **SEC-01** `.env` tidak punya `APP_KEY` sehingga aplikasi dan test suite tidak bisa boot. Jalankan `php artisan key:generate` di mesin lokal masing-masing (jangan commit `.env`). Ini bukan bug kode.
+> 2. **SEC-02** kunci E2EE hilang permanen saat `localStorage` dibersihkan/di-reset → ruang chat mati total. Perbaiki `resources/js/e2ee.js` (`syncCryptoAndDecrypt`) + `ProjectChatWorkspace`.
+> 3. **SEC-03** klaim "Zero-Knowledge" tidak ditegakkan karena server menentukan `freelancer_chat_public_key`. Tambahkan pinning/fingerprint atau koreksi klaimnya.
+>
+> Aturan kerja: kerjakan berurutan Must fix → Should fix → Nice to have, satu temuan penuh (perbaikan + test regresi) sebelum pindah; jangan regresi guardrail di blok Security Alert di bawah; setelah selesai ubah `Status` temuan menjadi `SELESAI` di `temuan.md` dan isi tabel Log perbaikan.
+
+> ## ⚠️ Catatan Audit Lama (`fix.md`)
 >
 > File [`fix.md`](fix.md) memuat hasil audit repo & uji live (17 temuan berurut prioritas). Seluruh temuan **#1–#17 sudah diselesaikan** dan dilengkapi test regresi. Langkah berikutnya adalah uji E2E live dengan kredensial asli (lihat §4).
 
@@ -100,8 +111,10 @@ File ini adalah sumber konteks utama bagi seluruh AI coding agent dan anggota ti
 
 ---
 
-## 4. Langkah Selanjutnya — Polish & Uji Demo Live
+## 4. Langkah Selanjutnya — Perbaiki Audit Keamanan, lalu Uji Demo Live
 
+0. **Selesaikan temuan keamanan ([`temuan.md`](temuan.md)) — prioritas utama:**
+   - `SEC-01` (APP_KEY), `SEC-02` (kunci E2EE hilang), `SEC-03` (klaim zero-knowledge), lalu Should fix `SEC-04`–`SEC-13`. Update status di `temuan.md` setiap temuan selesai.
 1. **Uji E2E Live (Manual dengan Kredensial Asli di `.env`):**
    - Isi `GEMINI_API_KEY` dan konfigurasi SMTP (`MAIL_MAILER=smtp`, Gmail App Password / Mailtrap / Resend) pada `.env` lokal.
    - Uji alur demo lengkap PRD: Smart Brief Audit → Scope Creep Radar → Review & ubah nominal di Approval Center → **Approve & Execute** → verifikasi email + PDF Invoice benar-benar masuk ke inbox tujuan.
