@@ -6,6 +6,8 @@
  *  - AES-256-GCM (96-bit random IV) for authenticated message encryption
  */
 
+import { renderSafeMarkdown } from './markdown';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -347,10 +349,19 @@ window.sonexE2eeRoom = function (initialState) {
                 : 'Menunggu sinkronisasi kunci E2EE antar perangkat...';
         },
 
+        renderMessageHtml(msgId) {
+            return renderSafeMarkdown(this.displayMessage(msgId));
+        },
+
         fillQuickTemplate(text) {
             this.draft = text;
             this.$nextTick(() => {
-                this.$refs.chatInput?.focus();
+                if (this.$refs.chatInput) {
+                    if (window.sonexAutoResize) {
+                        window.sonexAutoResize(this.$refs.chatInput);
+                    }
+                    this.$refs.chatInput.focus();
+                }
             });
         },
 
@@ -378,6 +389,12 @@ window.sonexE2eeRoom = function (initialState) {
                     this.decryptedMap = { ...this.decryptedMap, [savedId]: text };
                 }
                 this.draft = '';
+                this.$nextTick(() => {
+                    if (this.$refs.chatInput && window.sonexAutoResize) {
+                        window.sonexAutoResize(this.$refs.chatInput);
+                    }
+                });
+                this.$dispatch('sonex-force-scroll');
             } catch (err) {
                 this.e2eeError = err?.message || 'Gagal mengenkripsi dan mengirim pesan.';
             } finally {

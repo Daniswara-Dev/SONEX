@@ -142,8 +142,17 @@
                     <div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
                 </template>
 
-                {{-- Stream Pesan Terenkripsi --}}
-                <div class="flex-1 space-y-3 overflow-y-auto bg-zinc-50/50 p-4">
+                {{-- Stream Pesan Terenkripsi dengan Smart Scroll --}}
+                <div
+                    x-data="sonexChatScroll()"
+                    x-on:sonex-force-scroll.window="jumpToLatest()"
+                    class="relative min-h-0 flex-1 bg-zinc-50/50"
+                >
+                    <div
+                        x-ref="scrollBox"
+                        @scroll.passive="onScroll()"
+                        class="h-full space-y-3 overflow-y-auto p-4"
+                    >
                     @forelse ($chatMessages as $msg)
                         @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction && $msg->agentAction->status === \App\Enums\ActionStatus::EXECUTED)
                             <div wire:key="client-msg-{{ $msg->id }}" class="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 shadow-2xs">
@@ -179,14 +188,14 @@
                                         <span class="text-[11px] font-semibold text-zinc-800">{{ $msg->sender_name }}</span>
                                         <span class="text-[10px] text-zinc-400">🔒 {{ $msg->created_at?->format('H:i') }}</span>
                                     </div>
-                                    <p class="whitespace-pre-line text-xs leading-relaxed text-zinc-900" x-text="displayMessage({{ $msg->id }})"></p>
+                                    <div class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                 </div>
                             </div>
                         @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_CLIENT)
                             {{-- Bubble Klien Sendiri (Kanan) --}}
                             <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-end">
                                 <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
-                                    <p class="whitespace-pre-line text-xs leading-relaxed" x-text="displayMessage({{ $msg->id }})"></p>
+                                    <div class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                     <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
                                         <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
                                         <span>· {{ $msg->read_by_freelancer_at ? 'Dibaca' : 'Terkirim' }}</span>
@@ -202,10 +211,22 @@
                             </p>
                         </div>
                     @endforelse
+                    </div>
+
+                    <button
+                        type="button"
+                        x-show="hasUnseenBelow"
+                        x-transition
+                        @click="jumpToLatest()"
+                        style="display: none;"
+                        class="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
+                    >
+                        <span>↓ Pesan terbaru</span>
+                    </button>
                 </div>
 
                 {{-- Quick Action Chips & Composer --}}
-                <div class="border-t border-zinc-200/80 bg-white p-3.5">
+                <div class="shrink-0 border-t border-zinc-200/80 bg-white p-3.5">
                     @if ($isReadOnlyRoom)
                         <p class="rounded-xl bg-zinc-100 px-3 py-2 text-center text-xs font-medium text-zinc-600">
                             Proyek ini berstatus <strong>{{ $project->status->label() }}</strong>. Riwayat chat & dokumen invoice tetap tersedia untuk Anda unduh.
@@ -240,19 +261,25 @@
                             <textarea
                                 x-ref="chatInput"
                                 x-model="draft"
-                                @keydown.enter.prevent="if (!$event.shiftKey) sendEncrypted()"
-                                rows="2"
+                                x-on:input="window.sonexAutoResize && window.sonexAutoResize($el)"
+                                @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendEncrypted(); }"
+                                rows="1"
                                 placeholder="Tulis pesan terenkripsi untuk {{ $project->user?->name ?? 'Freelancer' }}..."
-                                class="block w-full resize-none rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                                class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                             ></textarea>
                             <button
                                 type="button"
                                 @click="sendEncrypted()"
                                 :disabled="sending || !draft.trim()"
-                                class="inline-flex shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                                class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
                             >
                                 <span x-text="sending ? '...' : 'Kirim'"></span>
                             </button>
+                        </div>
+                        <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
+                            <span><kbd class="rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-zinc-600">Enter</kbd> kirim</span>
+                            <span>·</span>
+                            <span><kbd class="rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-zinc-600">Shift+Enter</kbd> baris baru</span>
                         </div>
                     @endif
                 </div>

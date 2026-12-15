@@ -69,7 +69,7 @@ class CopilotAssistant extends Component
         $this->errorMessage = null;
 
         $validated = $this->validate([
-            'prompt' => ['required', 'string', 'min:2', 'max:3000'],
+            'prompt' => ['required', 'string', 'min:1', 'max:3000'],
             'maskPii' => ['boolean'],
         ], [
             'prompt.required' => 'Ketik pesan atau pertanyaan untuk SONEX AI.',
@@ -97,6 +97,7 @@ class CopilotAssistant extends Component
             );
 
             $this->prompt = '';
+            $this->dispatch('copilot-message-sent');
         } catch (GeminiApiException|InvalidArgumentException $exception) {
             $this->errorMessage = $exception->getMessage();
         } catch (Throwable $exception) {

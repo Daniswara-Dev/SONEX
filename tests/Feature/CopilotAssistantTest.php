@@ -168,4 +168,25 @@ class CopilotAssistantTest extends TestCase
             ->assertSet('projectId', null)
             ->assertDontSee('Strategi rahasia hanya untuk pemilik proyek.');
     }
+
+    public function test_copilot_renders_markdown_safely_and_strips_raw_html_xss(): void
+    {
+        $user = User::factory()->create();
+
+        CopilotMessage::query()->create([
+            'user_id' => $user->id,
+            'project_id' => null,
+            'role' => 'assistant',
+            'content' => "Halo **Raka**, cek *workspace* dan `rate_card`.\n\n- Item satu\n<script>alert('xss')</script>",
+            'created_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->assertSeeHtml('<strong>Raka</strong>')
+            ->assertSeeHtml('<em>workspace</em>')
+            ->assertSeeHtml('<code>rate_card</code>')
+            ->assertSeeHtml('<li>Item satu</li>')
+            ->assertDontSeeHtml('<script>');
+    }
 }

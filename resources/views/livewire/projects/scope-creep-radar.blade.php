@@ -181,9 +181,9 @@
                                     @endif
                                 </div>
 
-                                <p class="text-sm leading-relaxed text-zinc-800">
-                                    {{ $analysisResult['ai_reasoning'] }}
-                                </p>
+                                <div class="text-sm text-zinc-800">
+                                    <x-markdown :content="$analysisResult['ai_reasoning']" />
+                                </div>
                             </div>
 
                             @if ($isOutOfScope)
