@@ -19,7 +19,7 @@
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#FFFBF4">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Masuk' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
@@ -27,7 +27,6 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
     @vite(['resources/css/auth.css', 'resources/js/auth.js'])
 </head>
@@ -77,13 +76,13 @@
 
         <div class="space-decoration space-float" data-space="devices" aria-hidden="true" style="top: 49%; left: 17%; {{ $isRegister ? $registerTransforms['devices'] : '' }}">
             <div class="doodle-circle">
-                <span class="material-symbols-rounded">devices</span>
+                <span class="doodle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="13" height="10" rx="2"/><rect x="17" y="10" width="5" height="11" rx="1.5"/><path d="M5.5 20h6"/></svg></span>
             </div>
         </div>
 
         <div class="space-decoration space-float-slow" data-space="shopping" aria-hidden="true" style="top: 48%; right: 15%; {{ $isRegister ? $registerTransforms['shopping'] : '' }}">
             <div class="doodle-circle" style="background: var(--yellow);">
-                <span class="material-symbols-rounded">shopping_bag</span>
+                <span class="doodle-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
             </div>
         </div>
 

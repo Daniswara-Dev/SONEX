@@ -15,13 +15,14 @@
 <html lang="id" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Dashboard' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
 </head>
 <body class="h-full bg-zinc-50 text-zinc-900" x-data="{ mobileMenuOpen: false }">
     <div class="min-h-full lg:flex">
@@ -36,8 +37,9 @@
 
         {{-- Sidebar --}}
         <aside
-            :class="mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-            class="fixed inset-y-0 left-0 z-50 flex w-68 flex-col border-r border-zinc-200/80 bg-white transition-transform duration-200 ease-out lg:static lg:inset-auto lg:w-68 lg:shrink-0"
+            data-mobile-sidebar
+            :data-open="mobileMenuOpen"
+            class="fixed inset-y-0 left-0 z-50 flex w-68 max-w-[85vw] flex-col border-r border-zinc-200/80 bg-white transition-transform duration-200 ease-out lg:static lg:inset-auto lg:w-68 lg:shrink-0"
         >
             <div class="flex h-16 items-center justify-between border-b border-zinc-200/80 px-5">
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
@@ -55,7 +57,7 @@
                 <button
                     type="button"
                     @click="mobileMenuOpen = false"
-                    class="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
+                    class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
                     aria-label="Tutup menu"
                 >
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -192,7 +194,7 @@
                     <button
                         type="button"
                         @click="mobileMenuOpen = true"
-                        class="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
+                        class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
                         aria-label="Buka menu"
                     >
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -213,7 +215,7 @@
                     @endif
                     <a
                         href="{{ route('projects.intake') }}"
-                        class="inline-flex items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 sm:text-sm"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 sm:text-sm"
                     >
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -239,5 +241,6 @@
             </footer>
         </div>
     </div>
+    @livewireScripts
 </body>
 </html>

@@ -13,4 +13,18 @@
     body {
         @apply bg-zinc-50 text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white;
     }
+
+    [data-mobile-sidebar]:not([data-open='true']) {
+        @media (max-width: 1023.98px) {
+            transform: translateX(-100%);
+        }
+    }
+
+    @media (max-width: 639.98px) {
+        input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+        select,
+        textarea {
+            font-size: 16px !important;
+        }
+    }
 }

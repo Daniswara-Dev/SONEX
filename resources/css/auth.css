@@ -238,9 +238,14 @@ body.auth-body {
   outline-offset: 1px;
 }
 
-.password-toggle .material-symbols-rounded {
-  font-size: 21px;
-  line-height: 1;
+.password-toggle svg {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+
+.password-toggle svg[hidden] {
+  display: none;
 }
 
 .form-error {
@@ -468,9 +473,10 @@ body.auth-body {
   transform: rotate(9deg);
 }
 
-.doodle-circle .material-symbols-rounded {
-  font-size: 34px;
-  line-height: 1;
+.doodle-circle svg {
+  display: block;
+  width: 34px;
+  height: 34px;
 }
 
 .voyager {
@@ -616,6 +622,10 @@ body.auth-body {
   .auth-description {
     font-size: 13px;
     margin-bottom: 24px;
+  }
+
+  .form-input {
+    font-size: 16px;
   }
 
   .form-grid {

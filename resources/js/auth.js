@@ -342,7 +342,8 @@ document.addEventListener('click', (event) => {
     const toggleButton = event.target.closest('[data-toggle]');
     if (toggleButton) {
         const input = document.getElementById(toggleButton.dataset.toggle);
-        const icon = toggleButton.querySelector('.material-symbols-rounded');
+        const iconEye = toggleButton.querySelector('.icon-eye');
+        const iconEyeOff = toggleButton.querySelector('.icon-eye-off');
         if (!input) {
             return;
         }
@@ -350,8 +351,9 @@ document.addEventListener('click', (event) => {
         const showPassword = input.type === 'password';
         input.type = showPassword ? 'text' : 'password';
 
-        if (icon) {
-            icon.textContent = showPassword ? 'visibility_off' : 'visibility';
+        if (iconEye && iconEyeOff) {
+            iconEye.hidden = showPassword;
+            iconEyeOff.hidden = !showPassword;
         }
 
         toggleButton.setAttribute(
