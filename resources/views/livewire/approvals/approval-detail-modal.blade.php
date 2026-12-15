@@ -155,7 +155,7 @@
                     {{-- Add-on items --}}
                     <section>
                         <h3 class="text-sm font-semibold text-zinc-950">Rincian Add-On</h3>
-                        <div class="mt-3 overflow-hidden rounded-xl border border-zinc-200/80">
+                        <div class="mt-3 overflow-x-auto rounded-xl border border-zinc-200/80">
                             <table class="min-w-full divide-y divide-zinc-200/80 text-left text-xs">
                                 <thead class="bg-zinc-50/80">
                                     <tr class="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">

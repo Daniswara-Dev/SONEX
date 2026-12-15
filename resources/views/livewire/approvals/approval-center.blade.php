@@ -21,11 +21,7 @@
         </a>
     </div>
 
-    @if (session('status'))
-        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            {{ session('status') }}
-        </div>
-    @endif
+    <x-toast />
 
     {{-- Summary --}}
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -77,21 +73,67 @@
             >
                 Riwayat Eksekusi
             </button>
+
+            <span
+                wire:loading
+                wire:target="showPending,showHistory,historyStatus,historySearch,historyFrom,historyTo,gotoPage,nextPage,previousPage"
+                class="inline-flex items-center gap-1.5 self-center px-2 text-xs text-zinc-500"
+            >
+                <svg class="h-3.5 w-3.5 animate-spin text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" d="M21 12a9 9 0 11-6.219-8.56" />
+                </svg>
+                Memuat…
+            </span>
         </div>
 
         @if ($tab === 'history')
-            <div class="pb-2">
-                <label for="history-status" class="sr-only">Filter status riwayat</label>
-                <select
-                    id="history-status"
-                    wire:model.live="historyStatus"
-                    class="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 focus:border-zinc-950 focus:outline-none"
-                >
-                    <option value="">Semua status</option>
-                    <option value="EXECUTED">Tereksekusi</option>
-                    <option value="REJECTED">Ditolak</option>
-                    <option value="FAILED">Gagal Eksekusi</option>
-                </select>
+            <div class="flex flex-wrap items-end gap-2 pb-2">
+                <div>
+                    <label for="history-status" class="sr-only">Filter status riwayat</label>
+                    <select
+                        id="history-status"
+                        wire:model.live="historyStatus"
+                        class="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 focus:border-zinc-950 focus:outline-none"
+                    >
+                        <option value="">Semua status</option>
+                        <option value="EXECUTED">Tereksekusi</option>
+                        <option value="REJECTED">Ditolak</option>
+                        <option value="FAILED">Gagal Eksekusi</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="history-search" class="sr-only">Cari proyek atau klien</label>
+                    <input
+                        id="history-search"
+                        type="search"
+                        wire:model.live.debounce.300ms="historySearch"
+                        placeholder="Cari proyek / klien…"
+                        class="w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 focus:border-zinc-950 focus:outline-none sm:w-48"
+                    >
+                </div>
+
+                <div>
+                    <label for="history-from" class="sr-only">Dari tanggal</label>
+                    <input
+                        id="history-from"
+                        type="date"
+                        wire:model.live="historyFrom"
+                        title="Dari tanggal"
+                        class="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 focus:border-zinc-950 focus:outline-none"
+                    >
+                </div>
+
+                <div>
+                    <label for="history-to" class="sr-only">Sampai tanggal</label>
+                    <input
+                        id="history-to"
+                        type="date"
+                        wire:model.live="historyTo"
+                        title="Sampai tanggal"
+                        class="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-medium text-zinc-700 focus:border-zinc-950 focus:outline-none"
+                    >
+                </div>
             </div>
         @endif
     </div>
@@ -193,7 +235,7 @@
     @else
         {{-- History --}}
         <div class="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs">
-            <div class="overflow-x-auto">
+            <div class="hidden overflow-x-auto md:block">
                 <table class="min-w-full divide-y divide-zinc-200/80 text-left text-sm">
                     <thead class="bg-zinc-50/80">
                         <tr class="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
@@ -278,6 +320,84 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Mobile cards --}}
+            <div class="divide-y divide-zinc-100 md:hidden">
+                @forelse ($actions as $action)
+                    <div wire:key="history-card-{{ $action->id }}" class="space-y-3 p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="truncate font-semibold text-zinc-950">{{ $action->project->title }}</p>
+                                <p class="mt-0.5 text-xs text-zinc-500">{{ $action->project->client_name }}</p>
+                                @if ($action->invoice_number)
+                                    <p class="mt-1 font-mono text-[11px] text-zinc-400">{{ $action->invoice_number }}</p>
+                                @endif
+                            </div>
+                            <span class="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ $action->status->badgeClasses() }}">
+                                {{ $action->status->label() }}
+                            </span>
+                        </div>
+
+                        @if ($action->status === \App\Enums\ActionStatus::FAILED && $action->execution_error)
+                            <p class="rounded-lg bg-rose-50 px-2.5 py-2 text-[11px] leading-relaxed text-rose-600">
+                                {{ \Illuminate\Support\Str::limit($action->execution_error, 120) }}
+                            </p>
+                        @endif
+                        @if ($action->status === \App\Enums\ActionStatus::REJECTED && $action->rejection_reason)
+                            <p class="rounded-lg bg-zinc-50 px-2.5 py-2 text-[11px] leading-relaxed text-zinc-500">
+                                {{ \Illuminate\Support\Str::limit($action->rejection_reason, 120) }}
+                            </p>
+                        @endif
+
+                        <div class="flex flex-wrap items-end justify-between gap-2">
+                            <div>
+                                <p class="text-sm font-bold text-zinc-950 tabular-nums">
+                                    {{ \App\Models\Project::formatRupiah((int) $action->final_addon_fee) }}
+                                </p>
+                                <p class="mt-0.5 text-[11px] text-zinc-500">
+                                    @if ($action->executed_at)
+                                        Eksekusi {{ $action->executed_at->format('d M Y H:i') }}
+                                    @elseif ($action->rejected_at)
+                                        Ditolak {{ $action->rejected_at->format('d M Y H:i') }}
+                                    @else
+                                        Dibuat {{ $action->created_at->format('d M Y H:i') }}
+                                    @endif
+                                    @if ($action->approver)
+                                        · oleh {{ $action->approver->name }}
+                                    @endif
+                                </p>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                @if ($action->status === \App\Enums\ActionStatus::EXECUTED && $action->invoice_pdf_path)
+                                    <a
+                                        href="{{ route('approvals.download-pdf', $action) }}"
+                                        class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+                                    >
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                        </svg>
+                                        PDF
+                                    </a>
+                                @endif
+
+                                <button
+                                    type="button"
+                                    wire:click="openAction({{ $action->id }})"
+                                    class="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+                                >
+                                    {{ $action->status === \App\Enums\ActionStatus::FAILED ? 'Review & Retry' : 'Detail' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="px-5 py-14 text-center">
+                        <p class="text-sm font-semibold text-zinc-900">Belum ada riwayat eksekusi</p>
+                        <p class="mt-1 text-xs text-zinc-500">Aksi yang sudah dieksekusi, ditolak, atau gagal akan tampil di sini.</p>
+                    </div>
+                @endforelse
             </div>
         </div>
     @endif

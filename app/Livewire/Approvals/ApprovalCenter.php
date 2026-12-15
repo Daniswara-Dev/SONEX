@@ -20,6 +20,12 @@ class ApprovalCenter extends Component
 
     public string $historyStatus = '';
 
+    public string $historySearch = '';
+
+    public string $historyFrom = '';
+
+    public string $historyTo = '';
+
     public ?int $selectedActionId = null;
 
     public function mount(): void
@@ -77,6 +83,21 @@ class ApprovalCenter extends Component
         $this->resetPage();
     }
 
+    public function updatedHistorySearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistoryFrom(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistoryTo(): void
+    {
+        $this->resetPage();
+    }
+
     public function render(): View
     {
         $user = Auth::user();
@@ -101,6 +122,19 @@ class ApprovalCenter extends Component
 
             $actions = (clone $base)
                 ->whereIn('status', array_map(fn (ActionStatus $status) => $status->value, $statuses))
+                ->when(trim($this->historySearch) !== '', function ($query) {
+                    $term = '%'.addcslashes(trim($this->historySearch), '\\%_').'%';
+
+                    $query->whereHas('project', function ($project) use ($term) {
+                        $project->where(function ($inner) use ($term) {
+                            $inner->where('title', 'like', $term)
+                                ->orWhere('client_name', 'like', $term)
+                                ->orWhere('client_email', 'like', $term);
+                        });
+                    });
+                })
+                ->when($this->isValidHistoryDate($this->historyFrom), fn ($query) => $query->where('agent_actions.created_at', '>=', $this->historyFrom.' 00:00:00'))
+                ->when($this->isValidHistoryDate($this->historyTo), fn ($query) => $query->where('agent_actions.created_at', '<=', $this->historyTo.' 23:59:59'))
                 ->latest()
                 ->paginate(10);
         } else {
@@ -114,5 +148,16 @@ class ApprovalCenter extends Component
             'actions' => $actions,
             'counts' => $counts,
         ]);
+    }
+
+    private function isValidHistoryDate(string $value): bool
+    {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return false;
+        }
+
+        [$year, $month, $day] = array_map('intval', explode('-', $value));
+
+        return checkdate($month, $day, $year);
     }
 }

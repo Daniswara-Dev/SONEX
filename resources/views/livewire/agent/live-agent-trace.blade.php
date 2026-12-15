@@ -1,4 +1,4 @@
-<div class="rounded-2xl border border-zinc-200/80 bg-white shadow-2xs">
+<div class="rounded-2xl border border-zinc-200/80 bg-white shadow-2xs" x-data="{ traceFilter: 'all' }">
     {{-- Header --}}
     <div class="border-b border-zinc-200/80 px-5 py-4">
         <div class="flex items-center justify-between gap-2">
@@ -64,16 +64,53 @@
                 </div>
             </div>
         @else
-            <div class="mb-4 flex items-center justify-between rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs">
                 <span class="font-medium text-zinc-600">{{ $logs->count() }} langkah tercatat</span>
                 <span class="font-mono text-zinc-700 tabular-nums">
                     {{ $totalDurationMs > 0 ? $totalDurationMs.' ms' : '< 1 ms' }}
                 </span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        @click="traceFilter = 'all'"
+                        :class="traceFilter === 'all' ? 'text-zinc-950 underline underline-offset-2' : ''"
+                        class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                    >
+                        Semua
+                    </button>
+                    @foreach (['running' => 'Berlangsung', 'completed' => 'Selesai', 'waiting_hitl' => 'HITL', 'failed' => 'Gagal'] as $statusValue => $statusLabel)
+                        @if ($logs->contains('status', $statusValue))
+                            <button
+                                type="button"
+                                @click="traceFilter = '{{ $statusValue }}'"
+                                :class="traceFilter === '{{ $statusValue }}' ? 'text-zinc-950 underline underline-offset-2' : ''"
+                                class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                            >
+                                {{ $statusLabel }}
+                            </button>
+                        @endif
+                    @endforeach
+                    <span class="text-zinc-300">|</span>
+                    <button
+                        type="button"
+                        @click="$dispatch('trace-set-open', { open: true })"
+                        class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                    >
+                        Buka semua
+                    </button>
+                    <button
+                        type="button"
+                        @click="$dispatch('trace-set-open', { open: false })"
+                        class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                    >
+                        Tutup semua
+                    </button>
+                </div>
             </div>
 
             <ol class="relative space-y-4 before:absolute before:top-3 before:bottom-3 before:left-3 before:w-px before:bg-zinc-200">
                 @foreach ($logs as $log)
-                    <li wire:key="trace-log-{{ $log->id }}" class="relative pl-9" x-data="{ open: false }">
+                    <li wire:key="trace-log-{{ $log->id }}" data-status="{{ $log->status }}" class="relative pl-9" x-data="{ open: false }" x-show="traceFilter === 'all' || traceFilter === '{{ $log->status }}'" x-on:trace-set-open.window="open = $event.detail.open">
                         {{-- Status Marker --}}
                         @if ($log->status === 'waiting_hitl')
                             <span class="absolute top-0.5 left-0 flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-700 ring-4 ring-white">
@@ -128,19 +165,28 @@
                                 @endif
 
                                 @if (! empty($log->detail))
-                                    <button
-                                        type="button"
-                                        @click="open = !open"
-                                        class="ml-auto text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
-                                    >
-                                        <span x-text="open ? 'Sembunyikan detail' : 'Detail payload'"></span>
-                                    </button>
+                                    <div class="ml-auto flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            @click="navigator.clipboard && navigator.clipboard.writeText($refs.jsonPayload?.textContent || '')"
+                                            class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                                        >
+                                            Salin JSON
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="open = !open"
+                                            class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                                        >
+                                            <span x-text="open ? 'Sembunyikan detail' : 'Detail payload'"></span>
+                                        </button>
+                                    </div>
                                 @endif
                             </div>
 
                             @if (! empty($log->detail))
                                 <div x-show="open" style="display: none;" class="mt-2.5 overflow-x-auto rounded-lg bg-zinc-950 p-2.5">
-                                    <pre class="font-mono text-[11px] leading-relaxed text-zinc-200">{{ json_encode($log->detail, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
+                                    <pre x-ref="jsonPayload" class="font-mono text-[11px] leading-relaxed text-zinc-200">{{ json_encode($log->detail, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
                                 </div>
                             @endif
                         </div>
