@@ -125,12 +125,15 @@ class ApprovalCenter extends Component
                 ->when(trim($this->historySearch) !== '', function ($query) {
                     $term = '%'.addcslashes(trim($this->historySearch), '\\%_').'%';
 
-                    $query->whereHas('project', function ($project) use ($term) {
-                        $project->where(function ($inner) use ($term) {
-                            $inner->where('title', 'like', $term)
-                                ->orWhere('client_name', 'like', $term)
-                                ->orWhere('client_email', 'like', $term);
-                        });
+                    $query->where(function ($outer) use ($term) {
+                        $outer->where('agent_actions.invoice_number', 'like', $term)
+                            ->orWhereHas('project', function ($project) use ($term) {
+                                $project->where(function ($inner) use ($term) {
+                                    $inner->where('title', 'like', $term)
+                                        ->orWhere('client_name', 'like', $term)
+                                        ->orWhere('client_email', 'like', $term);
+                                });
+                            });
                     });
                 })
                 ->when($this->isValidHistoryDate($this->historyFrom), fn ($query) => $query->where('agent_actions.created_at', '>=', $this->historyFrom.' 00:00:00'))

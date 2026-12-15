@@ -11,6 +11,7 @@
 
 @if (filled($resolvedMessage))
     <div
+        wire:key="toast-{{ md5((string) $resolvedMessage).'-'.bin2hex(random_bytes(4)) }}"
         x-data="{ show: true }"
         x-init="setTimeout(() => show = false, {{ (int) $duration }})"
         x-show="show"

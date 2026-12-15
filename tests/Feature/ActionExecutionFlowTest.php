@@ -570,6 +570,32 @@ class ActionExecutionFlowTest extends TestCase
         RateLimiter::clear($key);
     }
 
+    public function test_approval_history_filters_by_search_invoice_number_and_date_range(): void
+    {
+        [$user, $project, $action] = $this->createApprovalScenario([
+            'status' => ActionStatus::EXECUTED,
+            'invoice_number' => 'INV-SONEX-20261215-0099',
+            'executed_at' => now(),
+        ]);
+
+        $action->forceFill(['created_at' => '2026-12-15 10:00:00'])->saveQuietly();
+
+        Livewire::actingAs($user)
+            ->test(ApprovalCenter::class)
+            ->call('showHistory')
+            ->set('historySearch', '0099')
+            ->assertSee('INV-SONEX-20261215-0099')
+            ->set('historySearch', $project->client_name)
+            ->assertSee($project->title)
+            ->set('historySearch', '')
+            ->set('historyFrom', '2026-12-15')
+            ->set('historyTo', '2026-12-15')
+            ->assertSee($project->title)
+            ->set('historyFrom', '2026-12-16')
+            ->set('historyTo', '2026-12-20')
+            ->assertDontSee('INV-SONEX-20261215-0099');
+    }
+
     private function executionEdits(int $finalFee = 750000): array
     {
         return [
