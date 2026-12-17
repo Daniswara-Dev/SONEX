@@ -4,6 +4,7 @@ namespace App\Livewire\Chat;
 
 use App\Enums\EmailTone;
 use App\Enums\ScopeItemStatus;
+use App\Mail\ClientPortalInvitationMail;
 use App\Models\AgentAction;
 use App\Models\AgentLog;
 use App\Models\ChatMessage;
@@ -12,6 +13,7 @@ use App\Services\Agent\AgentService;
 use App\Services\Agent\Exceptions\GeminiApiException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -339,7 +341,62 @@ class ProjectChatWorkspace extends Component
 
         $project->rotateChatRoomToken(revokeDevices: true);
 
-        $this->statusBanner = 'Link Portal Klien berhasil di-reset dan seluruh perangkat lama telah diputus.';
+        $ttlDays = (int) config('sonex.client_portal.invitation_ttl_days', 14);
+        $project->forceFill([
+            'client_portal_invitation_expires_at' => now()->addDays($ttlDays),
+        ])->save();
+
+        $this->statusBanner = "Link Portal Klien berhasil di-reset (berlaku {$ttlDays} hari) dan seluruh perangkat lama telah diputus.";
+        $this->syncE2eeState($project->fresh());
+    }
+
+    public function sendClientPortalInvitation(): void
+    {
+        $project = $this->resolveAuthorizedProject();
+        abort_if($project === null, 403);
+
+        $this->errorMessage = null;
+        $this->statusBanner = null;
+
+        if (blank($project->client_email)) {
+            $this->errorMessage = 'Proyek ini belum memiliki email klien resmi. Lengkapi data klien terlebih dahulu.';
+
+            return;
+        }
+
+        $throttleKey = 'client-invitation-send:'.$project->id;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            $this->errorMessage = 'Terlalu banyak pengiriman undangan. Tunggu beberapa menit lalu coba lagi.';
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey, 300);
+
+        $token = $project->ensureChatRoomToken();
+        $ttlDays = (int) config('sonex.client_portal.invitation_ttl_days', 14);
+
+        $project->forceFill([
+            'client_portal_invitation_expires_at' => now()->addDays($ttlDays),
+        ])->save();
+
+        try {
+            // Guardrail: email tujuan selalu diambil dari database proyek.
+            Mail::to($project->client_email)->send(new ClientPortalInvitationMail(
+                portalUrl: route('client.portal', ['token' => $token]),
+                projectTitle: $project->title,
+                clientName: $project->client_name,
+                freelancerName: Auth::user()?->name ?? 'Freelancer SONEX',
+                expiresInDays: $ttlDays,
+            ));
+
+            $this->statusBanner = "Undangan portal berhasil dikirim ke {$project->client_email} (berlaku {$ttlDays} hari).";
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->errorMessage = 'Undangan portal gagal dikirim. Periksa konfigurasi email server lalu coba lagi.';
+        }
+
         $this->syncE2eeState($project->fresh());
     }
 

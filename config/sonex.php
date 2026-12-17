@@ -29,4 +29,9 @@ return [
         'invoices_disk' => 'local',
         'invoices_directory' => 'invoices',
     ],
+
+    'client_portal' => [
+        // Masa berlaku link undangan yang dikirim via email (hari).
+        'invitation_ttl_days' => (int) env('SONEX_CLIENT_PORTAL_INVITATION_TTL_DAYS', 14),
+    ],
 ];
