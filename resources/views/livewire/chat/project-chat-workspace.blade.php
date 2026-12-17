@@ -1,15 +1,15 @@
-<div class="mx-auto max-w-[1600px] space-y-4">
+<div class="mx-auto min-w-0 max-w-[1600px] space-y-4">
     @if ($statusBanner)
-        <div class="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900">
-            <span>{{ $statusBanner }}</span>
-            <button type="button" wire:click="$set('statusBanner', null)" class="text-emerald-700 hover:text-emerald-950">✕</button>
+        <div class="flex items-start justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium break-words text-emerald-900">
+            <span class="min-w-0">{{ $statusBanner }}</span>
+            <button type="button" wire:click="$set('statusBanner', null)" class="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-emerald-700 hover:text-emerald-950" aria-label="Tutup notifikasi">✕</button>
         </div>
     @endif
 
     @if ($errorMessage)
-        <div class="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-900">
-            <span>{{ $errorMessage }}</span>
-            <button type="button" wire:click="$set('errorMessage', null)" class="text-rose-700 hover:text-rose-950">✕</button>
+        <div class="flex items-start justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium break-words text-rose-900">
+            <span class="min-w-0">{{ $errorMessage }}</span>
+            <button type="button" wire:click="$set('errorMessage', null)" class="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-rose-700 hover:text-rose-950" aria-label="Tutup pesan error">✕</button>
         </div>
     @endif
 
@@ -32,10 +32,10 @@
             </a>
         </div>
     @else
-        <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK --}}
-            <section class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-3 xl:h-[740px]">
-                <div class="border-b border-zinc-100 p-3.5">
+            <section class="sonex-chat-list-panel flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs lg:col-span-4 xl:col-span-3">
+                <div class="shrink-0 border-b border-zinc-100 p-3.5">
                     <div class="flex items-center justify-between">
                         <h2 class="text-xs font-bold tracking-wider text-zinc-900 uppercase">Ruang Chat Proyek</h2>
                         <span class="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
@@ -52,7 +52,7 @@
                     </div>
                 </div>
 
-                <div class="flex-1 divide-y divide-zinc-100 overflow-y-auto">
+                <div class="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto overscroll-contain">
                     @forelse ($projects as $item)
                         @php
                             $isSelected = $activeProject && $activeProject->id === $item->id;
@@ -103,14 +103,14 @@
                     wire:poll.2500ms="pollRoom"
                     x-data="sonexE2eeRoom(@js($e2eeState))"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
-                    class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-5 xl:h-[740px]"
+                    class="sonex-chat-panel flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs lg:col-span-8 xl:col-span-5"
                 >
                     {{-- Header Ruang Chat + Kontrol Link & Perangkat --}}
-                    <div x-data="{ showSecurity: false }" class="border-b border-zinc-200/80 bg-white px-4 py-3">
+                    <div x-data="{ showSecurity: false }" class="max-h-[50%] shrink-0 overflow-y-auto overscroll-contain border-b border-zinc-200/80 bg-white px-4 py-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-2">
-                                    <a href="{{ route('projects.show', $activeProject) }}" class="truncate text-sm font-bold text-zinc-950 hover:underline">
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <a href="{{ route('projects.show', $activeProject) }}" class="min-w-0 truncate text-sm font-bold text-zinc-950 hover:underline">
                                         {{ $activeProject->title }}
                                     </a>
                                     <span
@@ -128,12 +128,12 @@
                                 </p>
                             </div>
 
-                            <div class="flex items-center gap-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
                                 @if ($portalUrl)
                                     <button
                                         type="button"
                                         @click="copyPortalUrl(@js($portalUrl))"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-white"
+                                        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-white sm:min-h-9"
                                     >
                                         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
@@ -146,7 +146,7 @@
                                         wire:click="sendClientPortalInvitation"
                                         wire:loading.attr="disabled"
                                         wire:target="sendClientPortalInvitation"
-                                        class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:border-emerald-600 hover:bg-emerald-100 disabled:opacity-60"
+                                        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:border-emerald-600 hover:bg-emerald-100 disabled:opacity-60 sm:min-h-9"
                                         title="Kirim link undangan ke email klien"
                                     >
                                         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -160,7 +160,7 @@
                                 <button
                                     type="button"
                                     @click="showSecurity = !showSecurity"
-                                    class="inline-flex items-center gap-1 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950"
+                                    class="inline-flex min-h-11 items-center gap-1 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 sm:min-h-9"
                                     title="Kelola akses perangkat klien"
                                 >
                                     <span>Keamanan</span>
@@ -170,11 +170,11 @@
                         </div>
 
                         {{-- Panel Keamanan Portal & Perangkat Klien --}}
-                        <div x-show="showSecurity" x-transition class="mt-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs" style="display: none;">
+                        <div x-show="showSecurity" x-transition class="mt-3 max-h-56 overflow-y-auto overscroll-contain rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs" style="display: none;">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
+                                <div class="min-w-0">
                                     <p class="font-semibold text-zinc-900">Proteksi 1x OTP Gmail + Pengikatan Perangkat</p>
-                                    <p class="text-[11px] text-zinc-500">Hanya pemilik inbox <span class="font-mono text-zinc-700">{{ $activeProject->client_email }}</span> yang bisa mendaftarkan perangkat baru.</p>
+                                    <p class="text-[11px] break-words text-zinc-500">Hanya pemilik inbox <span class="font-mono break-all text-zinc-700">{{ $activeProject->client_email }}</span> yang bisa mendaftarkan perangkat baru.</p>
                                 </div>
                                 <button
                                     type="button"
@@ -218,22 +218,22 @@
                     </div>
 
                     {{-- Info Zero-Knowledge & Hemat Token --}}
-                    <div class="flex items-center justify-between border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-[11px] text-zinc-600">
-                        <span class="flex items-center gap-1.5">
+                    <div class="hidden shrink-0 items-center justify-between border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-[11px] text-zinc-600 lg:flex">
+                        <span class="flex min-w-0 items-center gap-1.5">
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                             Chat 2-arah manual memakai <strong>0 token AI</strong>. Klik <strong>Cek Scope AI</strong> pada chat klien hanya saat diperlukan.
                         </span>
                     </div>
 
                     <template x-if="e2eeError">
-                        <div class="mx-4 mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                        <div class="mx-4 mt-2.5 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs break-words text-rose-800" x-text="e2eeError"></div>
                     </template>
 
                     {{-- Multi-bubble AI Analysis Action Bar --}}
                     <div
                         x-show="selectedMessageIds.length > 0"
                         x-transition
-                        class="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs"
+                        class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs"
                         style="display: none;"
                     >
                         <span class="font-semibold text-amber-950">
@@ -262,12 +262,12 @@
                     <div
                         x-data="sonexChatScroll()"
                         x-on:sonex-force-scroll.window="jumpToLatest()"
-                        class="relative min-h-0 flex-1 bg-zinc-50/40"
+                        class="relative min-h-0 flex-1 overflow-hidden bg-zinc-50/40"
                     >
                         <div
                             x-ref="scrollBox"
                             @scroll.passive="onScroll()"
-                            class="h-full space-y-3 overflow-y-auto p-4"
+                            class="h-full space-y-3 overflow-y-auto overscroll-contain p-4"
                         >
                         @forelse ($chatMessages as $msg)
                             @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction)
@@ -371,7 +371,7 @@
                             x-transition
                             @click="jumpToLatest()"
                             style="display: none;"
-                            class="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
+                            class="absolute right-4 bottom-3 z-10 inline-flex min-h-11 items-center gap-1 rounded-full bg-zinc-950 px-3.5 py-2 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
                         >
                             <span>↓ Pesan terbaru</span>
                         </button>
@@ -404,13 +404,13 @@
                                 @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendEncrypted(); }"
                                 rows="1"
                                 placeholder="Balas chat klien secara manual (dienkripsi AES-256-GCM di browser Anda)..."
-                                class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                                class="block min-h-11 max-h-36 w-full min-w-0 resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                             ></textarea>
                             <button
                                 type="button"
                                 @click="sendEncrypted()"
                                 :disabled="sending || !draft.trim()"
-                                class="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                                class="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
                             >
                                 <span x-text="sending ? '...' : 'Kirim'"></span>
                             </button>
@@ -424,34 +424,34 @@
                 </section>
 
                 {{-- COLUMN 3: PANEL PRIVAT SONEX AI COPILOT & SCOPE RADAR --}}
-                <section class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-4 xl:h-[740px]">
+                <section class="sonex-chat-panel flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs lg:col-span-12 xl:col-span-4">
                     {{-- Tab Navigation --}}
-                    <div class="grid grid-cols-3 border-b border-zinc-200/80 bg-zinc-50/70 p-1.5 gap-1">
+                    <div class="grid shrink-0 grid-cols-3 gap-1 border-b border-zinc-200/80 bg-zinc-50/70 p-1.5">
                         <button
                             type="button"
                             wire:click="setRightTab('copilot')"
-                            class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'copilot' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
+                            class="min-h-11 min-w-0 rounded-xl px-2 py-2 text-xs font-semibold transition {{ $rightTab === 'copilot' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
                         >
                             Tanya AI
                         </button>
                         <button
                             type="button"
                             wire:click="setRightTab('radar')"
-                            class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'radar' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
+                            class="min-h-11 min-w-0 rounded-xl px-2 py-2 text-xs font-semibold transition {{ $rightTab === 'radar' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
                         >
                             Scope Radar
                         </button>
                         <button
                             type="button"
                             wire:click="setRightTab('baseline')"
-                            class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'baseline' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
+                            class="min-h-11 min-w-0 rounded-xl px-2 py-2 text-xs font-semibold transition {{ $rightTab === 'baseline' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
                         >
                             Progres & Trace
                         </button>
                     </div>
 
                     @if ($rightTab === 'copilot')
-                        <div class="flex-1 overflow-hidden">
+                        <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
                             <livewire:agent.copilot-assistant
                                 :project-id="$activeProject->id"
                                 :embedded="true"
@@ -459,7 +459,7 @@
                             />
                         </div>
                     @elseif ($rightTab === 'radar')
-                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
                             <div class="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs">
                                 <span class="font-medium text-zinc-700">Auto-Masking PII sebelum analisis</span>
                                 <input type="checkbox" wire:model="maskPii" class="h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950">
@@ -469,8 +469,8 @@
                                 @php
                                     $isOut = (bool) ($scopeAnalysis['is_out_of_scope'] ?? false);
                                 @endphp
-                                <div class="rounded-2xl border p-4 {{ $isOut ? 'border-amber-200 bg-amber-50/70' : 'border-emerald-200 bg-emerald-50/70' }}">
-                                    <div class="flex items-center justify-between gap-2">
+                                <div class="min-w-0 rounded-2xl border p-4 break-words {{ $isOut ? 'border-amber-200 bg-amber-50/70' : 'border-emerald-200 bg-emerald-50/70' }}">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
                                         <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $isOut ? 'bg-amber-500 text-white' : 'bg-emerald-600 text-white' }}">
                                             {{ $isOut ? 'SCOPE CREEP TERDETEKSI' : 'MASIH DALAM SCOPE' }}
                                         </span>
@@ -493,7 +493,7 @@
 
                                     @if ($isOut && ! empty($scopeAnalysis['action_id']))
                                         <div class="mt-3 rounded-xl border border-amber-200/80 bg-white p-3">
-                                            <div class="flex items-center justify-between text-xs">
+                                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                                                 <span class="text-zinc-500">Estimasi Biaya Add-On</span>
                                                 <span class="text-sm font-bold text-zinc-950 tabular-nums">
                                                     {{ \App\Models\Project::formatRupiah((int) ($scopeAnalysis['final_addon_fee'] ?? 0)) }}
@@ -548,9 +548,9 @@
                         </div>
                     @else
                         {{-- TAB 3: CHECKLIST DELIVERABLE (SINKRON KE PORTAL KLIEN) + LIVE AGENT TRACE --}}
-                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
                             <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
-                                <div class="flex items-center justify-between">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div>
                                         <h3 class="text-xs font-bold text-zinc-950">Progres Deliverable Proyek</h3>
                                         <p class="text-[11px] text-zinc-500">Centang item selesai — otomatis memperbarui progress bar di Portal Klien.</p>
@@ -579,7 +579,7 @@
                                                 @endif
                                             </span>
                                             <span class="min-w-0 flex-1">
-                                                <span class="block text-xs font-medium {{ $done ? 'line-through text-zinc-500' : 'text-zinc-900' }}">
+                                                <span class="block text-xs font-medium break-words {{ $done ? 'line-through text-zinc-500' : 'text-zinc-900' }}">
                                                     {{ $scopeItem->title }}
                                                 </span>
                                                 @if ($scopeItem->is_addon)

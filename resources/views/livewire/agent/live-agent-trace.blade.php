@@ -1,8 +1,8 @@
-<div class="rounded-2xl border border-zinc-200/80 bg-white shadow-2xs" x-data="{ traceFilter: 'all' }">
+<div class="min-w-0 rounded-2xl border border-zinc-200/80 bg-white shadow-2xs" x-data="{ traceFilter: 'all' }">
     {{-- Header --}}
-    <div class="border-b border-zinc-200/80 px-5 py-4">
+    <div class="border-b border-zinc-200/80 px-4 py-4 sm:px-5">
         <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex min-w-0 items-center gap-2">
                 <span class="relative flex h-2.5 w-2.5">
                     @if ($hasHitlPause)
                         <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75"></span>
@@ -19,7 +19,7 @@
             </div>
 
             @if ($effectiveRunId)
-                <span class="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-600" title="{{ $effectiveRunId }}">
+                <span class="max-w-[45%] truncate rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] text-zinc-600" title="{{ $effectiveRunId }}">
                     #{{ substr($effectiveRunId, 0, 8) }}
                 </span>
             @endif
@@ -48,7 +48,7 @@
     </div>
 
     {{-- Timeline Body --}}
-    <div class="p-5">
+    <div class="p-4 sm:p-5">
         @if ($logs->isEmpty())
             <div class="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/70 px-4 py-6 text-center">
                 <p class="text-xs font-semibold text-zinc-800">Belum ada jejak eksekusi agen</p>
@@ -138,7 +138,7 @@
 
                         <div class="rounded-xl border {{ $log->status === 'waiting_hitl' ? 'border-amber-200 bg-amber-50/50' : ($log->status === 'failed' ? 'border-rose-200 bg-rose-50/40' : 'border-zinc-200/70 bg-white') }} p-3">
                             <div class="flex items-start justify-between gap-2">
-                                <p class="text-xs font-semibold leading-snug text-zinc-900">
+                                <p class="min-w-0 text-xs font-semibold leading-snug break-words text-zinc-900">
                                     <span class="mr-1 font-mono text-[11px] text-zinc-400">{{ str_pad((string) $log->step_order, 2, '0', STR_PAD_LEFT) }}</span>
                                     {{ $log->step_name }}
                                 </p>
@@ -149,7 +149,7 @@
 
                             <div class="mt-2 flex flex-wrap items-center gap-1.5">
                                 @if ($log->tool_name)
-                                    <span class="inline-flex items-center rounded-md bg-zinc-900 px-2 py-0.5 font-mono text-[10px] font-medium text-zinc-100">
+                                    <span class="inline-flex max-w-full items-center rounded-md bg-zinc-900 px-2 py-0.5 font-mono text-[10px] font-medium break-all text-zinc-100">
                                         {{ $log->tool_name }}()
                                     </span>
                                 @endif
@@ -165,7 +165,7 @@
                                 @endif
 
                                 @if (! empty($log->detail))
-                                    <div class="ml-auto flex items-center gap-2">
+                                    <div class="ml-auto flex flex-wrap items-center gap-2">
                                         <button
                                             type="button"
                                             @click="navigator.clipboard && navigator.clipboard.writeText($refs.jsonPayload?.textContent || '')"

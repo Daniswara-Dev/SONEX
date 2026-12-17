@@ -282,3 +282,105 @@
     color: #f4f4f5;
     border-color: rgba(255, 255, 255, 0.12);
 }
+
+/* Scoped dynamic viewport shells for chat/workspace panels (fallback 100vh, upgrade to 100dvh). */
+.sonex-chat-panel {
+    height: min(640px, calc(100vh - 8rem));
+}
+
+@supports (height: 100dvh) {
+    .sonex-chat-panel {
+        height: min(640px, calc(100dvh - 8rem));
+    }
+}
+
+.sonex-chat-list-panel {
+    height: min(20rem, 42vh);
+}
+
+@supports (height: 100dvh) {
+    .sonex-chat-list-panel {
+        height: min(20rem, 42dvh);
+    }
+}
+
+.sonex-copilot-panel {
+    height: calc(100vh - 14.5rem);
+    min-height: 280px;
+    max-height: 760px;
+}
+
+@supports (height: 100dvh) {
+    .sonex-copilot-panel {
+        height: calc(100dvh - 14.5rem);
+    }
+}
+
+.sonex-pdf-frame {
+    height: min(540px, 65vh);
+}
+
+@supports (height: 100dvh) {
+    .sonex-pdf-frame {
+        height: min(540px, 65dvh);
+    }
+}
+
+.sonex-app-sidebar {
+    height: 100vh;
+}
+
+@supports (height: 100dvh) {
+    .sonex-app-sidebar {
+        height: 100dvh;
+    }
+}
+
+@media (min-width: 1024px) {
+    .sonex-chat-list-panel {
+        height: min(640px, calc(100vh - 8rem));
+    }
+
+    .sonex-app-sidebar {
+        height: auto;
+    }
+}
+
+@supports (height: 100dvh) {
+    @media (min-width: 1024px) {
+        .sonex-chat-list-panel {
+            height: min(640px, calc(100dvh - 8rem));
+        }
+    }
+}
+
+@media (min-width: 1280px) {
+    .sonex-chat-panel,
+    .sonex-chat-list-panel {
+        height: min(740px, calc(100vh - 9rem));
+    }
+}
+
+@supports (height: 100dvh) {
+    @media (min-width: 1280px) {
+        .sonex-chat-panel,
+        .sonex-chat-list-panel {
+            height: min(740px, calc(100dvh - 9rem));
+        }
+    }
+}
+
+/* Short viewports (mobile/tablet landscape): give the message list room while keeping the composer visible. */
+@media (max-height: 520px) and (max-width: 1279.98px) {
+    .sonex-chat-panel {
+        height: max(300px, calc(100vh - 4rem));
+    }
+}
+
+@supports (height: 100dvh) {
+    @media (max-height: 520px) and (max-width: 1279.98px) {
+        .sonex-chat-panel {
+            height: max(300px, calc(100dvh - 4rem));
+        }
+    }
+}

@@ -1,20 +1,20 @@
-<div class="{{ $embedded ? 'space-y-6' : 'mx-auto max-w-7xl space-y-6' }}">
+<div class="{{ $embedded ? 'min-w-0 space-y-6' : 'mx-auto min-w-0 max-w-7xl space-y-6' }}">
     {{-- Standalone Header --}}
     @if (! $embedded)
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+            <div class="min-w-0">
                 <div class="flex items-center gap-2 text-xs text-zinc-500">
                     <a href="{{ route('dashboard') }}" class="hover:text-zinc-900">Dashboard</a>
                     <span>/</span>
                     <span class="font-medium text-zinc-800">Scope Creep Radar</span>
                 </div>
                 <div class="mt-1.5 flex flex-wrap items-center gap-2.5">
-                    <h2 class="text-2xl font-bold tracking-tight text-zinc-950">{{ $project->title }}</h2>
+                    <h2 class="min-w-0 text-2xl font-bold tracking-tight break-words text-zinc-950">{{ $project->title }}</h2>
                     <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $project->status->badgeClasses() }}">
                         {{ $project->status->label() }}
                     </span>
                 </div>
-                <p class="mt-1 text-sm text-zinc-500">
+                <p class="mt-1 text-sm break-words text-zinc-500">
                     Klien: <span class="font-medium text-zinc-800">{{ $project->client_name }}</span>
                     · Budget Awal: <span class="font-semibold text-zinc-900 tabular-nums">{{ \App\Models\Project::formatRupiah($project->base_budget) }}</span>
                     · Revisi: <span class="font-semibold text-zinc-900 tabular-nums">{{ $project->used_revisions }}/{{ $project->max_revisions }}</span>
@@ -24,11 +24,11 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 @if ($pendingCount > 0)
                     <a
                         href="{{ route('approvals.index') }}"
-                        class="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+                        class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
                     >
                         <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] text-white tabular-nums">{{ $pendingCount }}</span>
                         <span>Buka Approval Center →</span>
@@ -41,31 +41,31 @@
     {{-- Two-Column Workspace: Left (Radar + Side-by-Side) | Right (Live Agent Trace) --}}
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
         {{-- Left / Main Column --}}
-        <div class="space-y-6 xl:col-span-8">
+        <div class="min-w-0 space-y-6 xl:col-span-8">
             {{-- Input Card --}}
-            <section class="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-2xs sm:p-6">
+            <section class="min-w-0 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-2xs sm:p-6">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <div class="flex items-center gap-2">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
                             <h3 class="text-base font-bold tracking-tight text-zinc-950">Scope Creep Radar</h3>
                             <span class="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-600">
                                 Gemini Function Calling
                             </span>
                         </div>
-                        <p class="mt-1 text-xs text-zinc-500">
+                        <p class="mt-1 text-xs break-words text-zinc-500">
                             Tempel chat permintaan baru dari klien. Agen akan membaca baseline proyek di database, mengecek potensi scope creep, dan menghitung estimasi biaya add-on secara deterministik.
                         </p>
                     </div>
                 </div>
 
                 @if (! $geminiConfigured)
-                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+                    <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed break-words text-amber-900">
                         <strong>Perhatian:</strong> <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> belum diisi di <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code>. Isi API key asli dari Google AI Studio agar analisis agen dapat berjalan.
                     </div>
                 @endif
 
                 @if ($errorMessage)
-                    <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800">
+                    <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed break-words text-rose-800">
                         <p class="font-semibold">Gagal menjalankan analisis agen</p>
                         <p class="mt-0.5">{{ $errorMessage }}</p>
                     </div>
@@ -125,7 +125,7 @@
                             type="submit"
                             wire:loading.attr="disabled"
                             wire:target="analyze"
-                            class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+                            class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <svg wire:loading wire:target="analyze" class="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -154,11 +154,11 @@
                         : null;
                 @endphp
 
-                <section class="overflow-hidden rounded-2xl border {{ $isOutOfScope ? 'border-rose-200/90' : 'border-emerald-200/90' }} bg-white shadow-2xs">
+                <section class="min-w-0 overflow-hidden rounded-2xl border {{ $isOutOfScope ? 'border-rose-200/90' : 'border-emerald-200/90' }} bg-white shadow-2xs">
                     {{-- Verdict Banner --}}
-                    <div class="border-b {{ $isOutOfScope ? 'border-rose-200/80 bg-rose-50/60' : 'border-emerald-200/80 bg-emerald-50/60' }} px-5 py-4 sm:px-6">
+                    <div class="border-b {{ $isOutOfScope ? 'border-rose-200/80 bg-rose-50/60' : 'border-emerald-200/80 bg-emerald-50/60' }} px-4 py-4 sm:px-6">
                         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div class="space-y-1.5">
+                            <div class="min-w-0 space-y-1.5">
                                 <div class="flex flex-wrap items-center gap-2">
                                     @if ($isOutOfScope)
                                         <span class="inline-flex items-center rounded-full bg-rose-600 px-3 py-0.5 text-xs font-bold tracking-wide text-white uppercase">
@@ -181,13 +181,13 @@
                                     @endif
                                 </div>
 
-                                <div class="text-sm text-zinc-800">
+                                <div class="min-w-0 text-sm break-words text-zinc-800">
                                     <x-markdown :content="$analysisResult['ai_reasoning']" />
                                 </div>
                             </div>
 
                             @if ($isOutOfScope)
-                                <div class="shrink-0 rounded-xl border border-rose-200 bg-white px-4 py-3 text-left sm:text-right">
+                                <div class="min-w-0 rounded-xl border border-rose-200 bg-white px-4 py-3 text-left break-words sm:shrink-0 sm:text-right">
                                     <p class="text-[11px] font-medium text-zinc-500">Estimasi Biaya Add-On</p>
                                     <p class="mt-0.5 text-xl font-bold tracking-tight text-zinc-950 tabular-nums">
                                         +{{ \App\Models\Project::formatRupiah((int) ($analysisResult['final_addon_fee'] ?? 0)) }}
@@ -211,7 +211,7 @@
                                 </div>
                                 <a
                                     href="{{ route('approvals.index', array_filter(['open' => $analysisResult['action_id'] ?? null])) }}"
-                                    class="inline-flex shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
+                                    class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-zinc-800"
                                 >
                                     Review & Approve →
                                 </a>
@@ -222,17 +222,17 @@
                     {{-- Side-by-Side Comparison --}}
                     <div class="grid grid-cols-1 divide-y divide-zinc-200/80 md:grid-cols-2 md:divide-x md:divide-y-0">
                         {{-- Left Side: Baseline Agreement --}}
-                        <div class="p-5 sm:p-6">
-                            <div class="flex items-center justify-between">
+                        <div class="min-w-0 p-4 sm:p-6">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-bold tracking-wider text-zinc-500 uppercase">Kesepakatan Awal (Baseline)</p>
-                                <span class="font-mono text-xs font-semibold text-zinc-700 tabular-nums">
+                                <span class="font-mono text-xs font-semibold break-words text-zinc-700 tabular-nums">
                                     {{ $baselineSummary['base_budget_formatted'] ?? \App\Models\Project::formatRupiah($project->base_budget) }}
                                 </span>
                             </div>
 
                             <ul class="mt-3.5 space-y-2.5">
                                 @forelse ($baselineDeliverables as $item)
-                                    <li class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3">
+                                    <li class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 break-words">
                                         <p class="text-xs font-semibold text-zinc-900">{{ $item['title'] ?? '-' }}</p>
                                         @if (! empty($item['description']))
                                             <p class="mt-1 text-xs leading-relaxed text-zinc-500">{{ $item['description'] }}</p>
@@ -256,8 +256,8 @@
                         </div>
 
                         {{-- Right Side: New Client Request --}}
-                        <div class="p-5 sm:p-6">
-                            <div class="flex items-center justify-between">
+                        <div class="min-w-0 p-4 sm:p-6">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-bold tracking-wider text-zinc-500 uppercase">Permintaan Baru Klien</p>
                                 <span class="text-xs font-medium {{ $isOutOfScope ? 'text-rose-700' : 'text-emerald-700' }}">
                                     {{ count($requestedItems) }} item teridentifikasi
@@ -265,16 +265,16 @@
                             </div>
 
                             @if (! empty($analysisResult['trigger_message']))
-                                <blockquote class="mt-3.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs italic leading-relaxed text-zinc-700">
+                                <blockquote class="mt-3.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs italic leading-relaxed break-words text-zinc-700">
                                     “{{ $analysisResult['trigger_message'] }}”
                                 </blockquote>
                             @endif
 
                             <ul class="mt-3.5 space-y-2.5">
                                 @forelse ($requestedItems as $req)
-                                    <li class="rounded-xl border {{ $isOutOfScope ? 'border-rose-200/80 bg-rose-50/40' : 'border-emerald-200/80 bg-emerald-50/40' }} p-3">
+                                    <li class="min-w-0 rounded-xl border {{ $isOutOfScope ? 'border-rose-200/80 bg-rose-50/40' : 'border-emerald-200/80 bg-emerald-50/40' }} p-3 break-words">
                                         <div class="flex items-start justify-between gap-2">
-                                            <p class="text-xs font-semibold text-zinc-950">{{ $req['title'] ?? '-' }}</p>
+                                            <p class="min-w-0 text-xs font-semibold text-zinc-950">{{ $req['title'] ?? '-' }}</p>
                                             @if ($isOutOfScope && isset($req['fee']))
                                                 <span class="shrink-0 font-mono text-xs font-bold text-rose-800 tabular-nums">
                                                     +{{ \App\Models\Project::formatRupiah((int) $req['fee']) }}
@@ -303,7 +303,7 @@
                             @if (! empty($toolPayload['formula_summary']))
                                 <div class="mt-4 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3">
                                     <p class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">Kalkulasi Tarif Deterministik (PHP)</p>
-                                    <p class="mt-1 font-mono text-xs text-zinc-800">{{ $toolPayload['formula_summary'] }}</p>
+                                    <p class="mt-1 font-mono text-xs break-words text-zinc-800">{{ $toolPayload['formula_summary'] }}</p>
                                 </div>
                             @endif
                         </div>
@@ -311,18 +311,18 @@
 
                     {{-- Draft Email Preview (Out-of-Scope) or Suggested Reply (In-Scope) --}}
                     @if ($isOutOfScope && ! empty($draftsByTone))
-                        <div class="border-t border-zinc-200/80 bg-zinc-50/50 px-5 py-4 sm:px-6">
+                        <div class="border-t border-zinc-200/80 bg-zinc-50/50 px-4 py-4 sm:px-6">
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                <div>
-                                    <p class="text-xs font-semibold text-zinc-900">Pratinjau 3 Varian Draf Negosiasi (Siap Review di Approval Center)</p>
-                                    <p class="text-[11px] text-zinc-500">Subjek: <span class="font-medium text-zinc-800">{{ $toolPayload['email_subject'] ?? '-' }}</span></p>
+                                <div class="min-w-0">
+                                    <p class="text-xs font-semibold break-words text-zinc-900">Pratinjau 3 Varian Draf Negosiasi (Siap Review di Approval Center)</p>
+                                    <p class="text-[11px] break-words text-zinc-500">Subjek: <span class="font-medium text-zinc-800">{{ $toolPayload['email_subject'] ?? '-' }}</span></p>
                                 </div>
-                                <div class="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
+                                <div class="inline-flex max-w-full flex-wrap rounded-xl border border-zinc-200 bg-white p-1">
                                     @foreach ($tones as $tone)
                                         <button
                                             type="button"
                                             wire:click="setPreviewTone('{{ $tone->value }}')"
-                                            class="rounded-lg px-2.5 py-1 text-xs font-semibold transition {{ $previewTone === $tone->value ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:text-zinc-950' }}"
+                                            class="min-h-9 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition {{ $previewTone === $tone->value ? 'bg-zinc-950 text-white' : 'text-zinc-600 hover:text-zinc-950' }}"
                                         >
                                             {{ $tone->label() }}
                                         </button>
@@ -330,12 +330,12 @@
                                 </div>
                             </div>
 
-                            <div class="mt-3 rounded-xl border border-zinc-200 bg-white p-4 text-xs leading-relaxed whitespace-pre-line text-zinc-700">{{ $draftsByTone[$previewTone] ?? ($toolPayload['email_body'] ?? '') }}</div>
+                            <div class="mt-3 rounded-xl border border-zinc-200 bg-white p-4 text-xs leading-relaxed break-words whitespace-pre-line text-zinc-700">{{ $draftsByTone[$previewTone] ?? ($toolPayload['email_body'] ?? '') }}</div>
                         </div>
                     @elseif (! $isOutOfScope && ! empty($analysisResult['suggested_reply']))
-                        <div class="border-t border-zinc-200/80 bg-emerald-50/30 px-5 py-4 sm:px-6">
+                        <div class="border-t border-zinc-200/80 bg-emerald-50/30 px-4 py-4 sm:px-6">
                             <p class="text-xs font-semibold text-emerald-950">Saran Balasan Cepat (In-Scope — Tanpa Invoice Add-On)</p>
-                            <div class="mt-2 rounded-xl border border-emerald-200/80 bg-white p-4 text-xs leading-relaxed whitespace-pre-line text-zinc-700">{{ $analysisResult['suggested_reply'] }}</div>
+                            <div class="mt-2 rounded-xl border border-emerald-200/80 bg-white p-4 text-xs leading-relaxed break-words whitespace-pre-line text-zinc-700">{{ $analysisResult['suggested_reply'] }}</div>
                         </div>
                     @endif
                 </section>
@@ -377,7 +377,7 @@
         </div>
 
         {{-- Right Column: Sticky Live Agent Trace --}}
-        <aside class="xl:sticky xl:top-22 xl:col-span-4">
+        <aside class="min-w-0 xl:sticky xl:top-22 xl:col-span-4">
             <livewire:agent.live-agent-trace :project-id="$project->id" :run-id="$activeRunId" />
         </aside>
     </div>

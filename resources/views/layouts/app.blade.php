@@ -24,7 +24,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="h-full bg-zinc-50 text-zinc-900" x-data="{ mobileMenuOpen: false }">
+<body
+    class="h-full bg-zinc-50 text-zinc-900"
+    x-data="{ mobileMenuOpen: false }"
+    :class="{ 'overflow-hidden': mobileMenuOpen }"
+    @keydown.escape.window="mobileMenuOpen = false"
+    @resize.window="if (window.innerWidth >= 1024) mobileMenuOpen = false"
+>
     <div class="min-h-full lg:flex">
         {{-- Mobile Sidebar Overlay --}}
         <div
@@ -39,9 +45,9 @@
         <aside
             data-mobile-sidebar
             :data-open="mobileMenuOpen"
-            class="fixed inset-y-0 left-0 z-50 flex w-68 max-w-[85vw] flex-col border-r border-zinc-200/80 bg-white transition-transform duration-200 ease-out lg:static lg:inset-auto lg:w-68 lg:shrink-0"
+            class="sonex-app-sidebar fixed top-0 left-0 z-50 flex w-68 max-w-[85vw] flex-col overflow-hidden border-r border-zinc-200/80 bg-white transition-transform duration-200 ease-out lg:static lg:inset-auto lg:w-68 lg:shrink-0"
         >
-            <div class="flex h-16 items-center justify-between border-b border-zinc-200/80 px-5">
+            <div class="flex h-16 shrink-0 items-center justify-between border-b border-zinc-200/80 px-5">
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
                     <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 text-white">
                         <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -66,12 +72,12 @@
                 </button>
             </div>
 
-            <nav class="flex-1 space-y-1 px-3 py-4">
+            <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4">
                 <p class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Workspace</p>
 
                 <a
                     href="{{ route('dashboard') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('dashboard') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                    class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('dashboard') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
@@ -81,7 +87,7 @@
 
                 <a
                     href="{{ route('projects.index') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('projects.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                    class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('projects.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
@@ -91,7 +97,7 @@
 
                 <a
                     href="{{ route('chat.index') }}"
-                    class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('chat.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                    class="flex min-h-11 items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('chat.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
                 >
                     <span class="flex items-center gap-3">
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -108,7 +114,7 @@
 
                 <a
                     href="{{ route('assistant.index') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('assistant.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                    class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('assistant.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.25 18L17.8 19.75 16.05 20.2l1.75.45.45 1.75.45-1.75 1.75-.45-1.75-.45L18.25 18z" />
@@ -118,7 +124,7 @@
 
                 <a
                     href="{{ route('approvals.index') }}"
-                    class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('approvals.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                    class="flex min-h-11 items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('approvals.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
                 >
                     <span class="flex items-center gap-3">
                         <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -137,7 +143,7 @@
 
                 <a
                     href="{{ route('settings.rate-card') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('settings.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
+                    class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('settings.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
                 >
                     <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -147,7 +153,7 @@
             </nav>
 
             {{-- AI Engine Status + User Profile --}}
-            <div class="border-t border-zinc-200/80 p-4 space-y-3">
+            <div class="shrink-0 space-y-3 border-t border-zinc-200/80 p-4 pb-[calc(1rem_+_env(safe-area-inset-bottom))]">
                 <div class="rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2.5">
                     <div class="flex items-center justify-between text-xs">
                         <span class="font-medium text-zinc-700">Gemini Agent Engine</span>
@@ -176,7 +182,7 @@
                             @csrf
                             <button
                                 type="submit"
-                                class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950"
+                                class="min-h-11 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950"
                                 title="Keluar"
                             >
                                 Keluar
@@ -189,24 +195,24 @@
 
         {{-- Main Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-                <div class="flex items-center gap-3">
+            <header class="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white/90 px-3 backdrop-blur-md sm:px-6 lg:px-8">
+                <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                     <button
                         type="button"
                         @click="mobileMenuOpen = true"
-                        class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
+                        class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
                         aria-label="Buka menu"
                     >
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
                     </button>
-                    <div>
-                        <h1 class="text-base font-semibold tracking-tight text-zinc-950 sm:text-lg">{{ $title ?? 'Dashboard' }}</h1>
+                    <div class="min-w-0">
+                        <h1 class="truncate text-base font-semibold tracking-tight text-zinc-950 sm:text-lg">{{ $title ?? 'Dashboard' }}</h1>
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2.5">
+                <div class="flex shrink-0 items-center gap-2 sm:gap-2.5">
                     @if ($user)
                         <span class="hidden items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 sm:inline-flex">
                             <span class="h-1.5 w-1.5 rounded-full {{ $user->auto_mask_pii ? 'bg-emerald-500' : 'bg-zinc-400' }}"></span>
@@ -215,9 +221,9 @@
                     @endif
                     <a
                         href="{{ route('projects.intake') }}"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 sm:text-sm"
+                        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-zinc-950 px-3 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-zinc-800 sm:px-3.5 sm:text-sm"
                     >
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                         </svg>
                         <span>Audit Brief Baru</span>
@@ -225,12 +231,12 @@
                 </div>
             </header>
 
-            <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            <main class="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
                 {{ $slot }}
             </main>
 
             {{-- NFR Legal & Financial Disclaimer --}}
-            <footer class="border-t border-zinc-200/80 bg-white px-4 py-3.5 sm:px-6 lg:px-8">
+            <footer class="border-t border-zinc-200/80 bg-white px-4 py-3.5 pb-[calc(0.875rem_+_env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
                 <div class="flex flex-col gap-1 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
                     <p>
                         <span class="font-semibold text-zinc-700">Disclaimer:</span>

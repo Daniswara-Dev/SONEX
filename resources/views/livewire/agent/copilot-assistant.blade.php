@@ -1,7 +1,7 @@
-<div class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'mx-auto max-w-5xl space-y-5' }}">
+<div class="{{ $embedded ? 'flex h-full min-h-0 min-w-0 flex-col' : 'mx-auto min-w-0 max-w-5xl space-y-5' }}">
     @if (! $embedded)
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+            <div class="min-w-0">
                 <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Interactive Business Manager</p>
                 <h2 class="mt-1 text-2xl font-bold tracking-tight text-zinc-950">Asisten AI SONEX</h2>
                 <p class="mt-1 text-sm text-zinc-500">
@@ -12,7 +12,7 @@
             <div class="flex flex-wrap items-center gap-2">
                 <select
                     wire:model.live="selectedProjectFilter"
-                    class="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 focus:border-zinc-950 focus:outline-none"
+                    class="max-w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 focus:border-zinc-950 focus:outline-none"
                 >
                     <option value="">Konteks: Semua Proyek (Global)</option>
                     @foreach ($projects as $proj)
@@ -25,7 +25,7 @@
                         type="button"
                         wire:click="clearConversation"
                         wire:confirm="Bersihkan riwayat percakapan konteks ini?"
-                        class="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-rose-700"
+                        class="min-h-11 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-rose-700"
                     >
                         Bersihkan Chat
                     </button>
@@ -38,10 +38,10 @@
         x-data="sonexChatScroll()"
         x-init="$watch('$wire.prompt', () => $nextTick(() => { if ($refs.copilotInput && window.sonexAutoResize) window.sonexAutoResize($refs.copilotInput); }))"
         x-on:copilot-message-sent.window="jumpToLatest(); $nextTick(() => { if ($refs.copilotInput && window.sonexAutoResize) window.sonexAutoResize($refs.copilotInput); })"
-        class="{{ $embedded ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex h-[calc(100vh-14.5rem)] min-h-[540px] max-h-[760px] flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs' }}"
+        class="{{ $embedded ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'sonex-copilot-panel flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs' }}"
     >
         @if ($embedded)
-            <div class="flex shrink-0 items-center justify-between border-b border-zinc-100 px-4 py-2.5">
+            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5">
                 <div class="min-w-0">
                     <p class="truncate text-xs font-semibold text-zinc-900">
                         Diskusi Privat dengan SONEX AI
@@ -54,7 +54,7 @@
                     <button
                         type="button"
                         wire:click="clearConversation"
-                        class="shrink-0 text-[11px] font-medium text-zinc-400 hover:text-rose-600"
+                        class="min-h-9 shrink-0 rounded-lg px-2 text-[11px] font-medium text-zinc-400 hover:text-rose-600"
                     >
                         Reset
                     </button>
@@ -63,31 +63,31 @@
         @endif
 
         @if (! $geminiConfigured)
-            <div class="mx-4 mt-3 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <div class="mx-4 mt-3 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs break-words text-amber-900">
                 Isi <code class="rounded bg-amber-100 px-1 font-mono">GEMINI_API_KEY</code> di <code class="rounded bg-amber-100 px-1 font-mono">.env</code> untuk mengaktifkan Asisten AI.
             </div>
         @endif
 
         @if ($errorMessage)
-            <div class="mx-4 mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div class="mx-4 mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs break-words text-rose-800">
                 {{ $errorMessage }}
             </div>
         @endif
 
         {{-- Conversation Area with Smart Scroll --}}
-        <div class="relative min-h-0 flex-1">
+        <div class="relative min-h-0 flex-1 overflow-hidden">
             <div
                 x-ref="scrollBox"
                 @scroll.passive="onScroll()"
-                class="h-full space-y-3.5 overflow-y-auto p-4"
+                class="h-full space-y-3.5 overflow-y-auto overscroll-contain p-4"
             >
                 @forelse ($messages as $msg)
                     <div wire:key="copilot-msg-{{ $msg->id }}" class="flex {{ $msg->role === 'user' ? 'justify-end' : 'justify-start' }}">
-                        <div class="{{ $msg->role === 'user' ? 'max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-xs leading-relaxed text-white' : 'max-w-[92%] rounded-2xl rounded-tl-sm border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-800 shadow-2xs' }}">
+                        <div class="{{ $msg->role === 'user' ? 'min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-xs leading-relaxed break-words text-white' : 'min-w-0 max-w-[92%] rounded-2xl rounded-tl-sm border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs break-words text-zinc-800 shadow-2xs' }}">
                             @if ($msg->role === 'assistant' && ! empty($msg->tool_calls))
                                 <div class="mb-2 flex flex-wrap items-center gap-1 border-b border-zinc-200/70 pb-2">
                                     @foreach ($msg->tool_calls as $toolName)
-                                        <span class="inline-flex items-center rounded-md bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-800">
+                                        <span class="inline-flex max-w-full items-center rounded-md bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-medium break-all text-emerald-800">
                                             ✓ {{ $toolName }}()
                                         </span>
                                     @endforeach
@@ -95,7 +95,9 @@
                             @endif
 
                             @if ($msg->role === 'assistant')
-                                <x-markdown :content="$msg->content" />
+                                <div class="min-w-0">
+                                    <x-markdown :content="$msg->content" />
+                                </div>
                             @else
                                 <div class="whitespace-pre-line break-words">{{ $msg->content }}</div>
                             @endif
@@ -184,7 +186,7 @@
                 x-transition
                 @click="jumpToLatest()"
                 style="display: none;"
-                class="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
+                class="absolute right-4 bottom-3 z-10 inline-flex min-h-11 items-center gap-1 rounded-full bg-zinc-950 px-3.5 py-2 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
             >
                 <span>↓ Pesan terbaru</span>
             </button>
@@ -200,13 +202,13 @@
                     x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $wire.send(); }"
                     rows="1"
                     placeholder="Tanya strategi balas klien, simulasi tarif, atau ringkasan proyek..."
-                    class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                    class="block min-h-11 max-h-36 w-full min-w-0 resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                 ></textarea>
                 <button
                     type="submit"
                     wire:loading.attr="disabled"
                     wire:target="send"
-                    class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                    class="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
                 >
                     <span wire:loading.remove wire:target="send">Tanya</span>
                     <span wire:loading wire:target="send">...</span>

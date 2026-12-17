@@ -15,6 +15,10 @@
     role="dialog"
     aria-modal="true"
     aria-label="Review aksi agen"
+    x-data="{
+        init() { document.body.classList.add('overflow-hidden'); },
+        destroy() { document.body.classList.remove('overflow-hidden'); },
+    }"
     x-on:keydown.escape.window="$wire.close()"
 >
     <button
@@ -38,12 +42,12 @@
                         </span>
                         <span class="text-xs text-zinc-400">{{ $action->created_at->format('d M Y H:i') }}</span>
                     </div>
-                    <h2 class="mt-2 truncate text-lg font-bold tracking-tight text-zinc-950">
+                    <h2 class="mt-2 text-lg font-bold tracking-tight break-words text-zinc-950">
                         {{ $action->project->title }}
                     </h2>
-                    <p class="mt-0.5 text-xs text-zinc-500">
+                    <p class="mt-0.5 text-xs break-words text-zinc-500">
                         Klien: <span class="font-medium text-zinc-700">{{ $action->project->client_name }}</span>
-                        · {{ $action->project->client_email }}
+                        · <span class="break-all">{{ $action->project->client_email }}</span>
                         @if ($action->invoice_number)
                             · <span class="font-mono text-[11px]">{{ $action->invoice_number }}</span>
                         @endif
@@ -53,7 +57,7 @@
                 <button
                     type="button"
                     wire:click="close"
-                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-xl border border-zinc-200 bg-white text-zinc-500 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
+                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center self-start rounded-xl border border-zinc-200 bg-white text-zinc-500 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
                     aria-label="Tutup"
                 >
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -130,14 +134,14 @@
 
                             <div class="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-amber-700 uppercase">Permintaan Baru</p>
-                                <div class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-amber-950">
+                                <div class="mt-1.5 text-xs leading-relaxed break-words whitespace-pre-line text-amber-950">
                                     {{ trim($newRequestText) !== '' ? $newRequestText : 'Tidak ada detail permintaan pada payload.' }}
                                 </div>
                             </div>
                         </div>
 
                         @if (is_scalar($reasoning) && (string) $reasoning !== '')
-                            <p class="mt-3 rounded-xl border border-zinc-200/80 bg-white p-3.5 text-xs leading-relaxed text-zinc-600">
+                            <p class="mt-3 rounded-xl border border-zinc-200/80 bg-white p-3.5 text-xs leading-relaxed break-words text-zinc-600">
                                 <strong class="text-zinc-800">Analisis agen:</strong> {{ $reasoning }}
                             </p>
                         @endif
@@ -336,7 +340,7 @@
                             <h3 class="text-sm font-semibold text-zinc-950">Email yang Dikirim</h3>
                             <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Subjek</p>
-                                <p class="mt-1 text-sm font-semibold text-zinc-900">{{ $emailSubject }}</p>
+                                <p class="mt-1 text-sm font-semibold break-words text-zinc-900">{{ $emailSubject }}</p>
                                 <p class="mt-3 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Isi</p>
                                 <pre class="mt-1 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-700">{{ $emailBody }}</pre>
                             </div>
@@ -366,7 +370,7 @@
                             <iframe
                                 key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
                                 src="{{ $previewUrl }}"
-                                class="h-[540px] w-full rounded-lg border border-zinc-200 bg-white"
+                                class="sonex-pdf-frame w-full rounded-lg border border-zinc-200 bg-white"
                                 title="Preview PDF Invoice"
                             ></iframe>
                         </div>

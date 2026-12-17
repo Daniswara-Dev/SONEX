@@ -1,8 +1,8 @@
-<div class="mx-auto max-w-7xl">
+<div class="mx-auto min-w-0 max-w-7xl">
     @if (! $isVerified)
         @if ($invitationExpired)
             {{-- LINK UNDANGAN KEDALUWARSA --}}
-            <div class="mx-auto my-8 max-w-md rounded-3xl border border-amber-200 bg-white p-6 shadow-sm sm:p-8">
+            <div class="mx-auto my-4 max-w-md rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:my-8 sm:p-8">
                 <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
                     <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -20,7 +20,7 @@
         @else
         {{-- GERBANG KEAMANAN: VERIFIKASI 1X OTP GMAIL + TRUSTED DEVICE BINDING --}}
         <div
-            class="mx-auto my-8 max-w-md rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-sm sm:p-8"
+            class="mx-auto my-4 max-w-md rounded-3xl border border-zinc-200/90 bg-white p-5 shadow-sm sm:my-8 sm:p-8"
             x-data="sonexClientOtpGate({
                 autoRequest: {{ $otpSent ? 'false' : 'true' }},
                 initialResendIn: {{ (int) $resendAvailableIn }},
@@ -88,7 +88,7 @@
                         wire:click="requestOtpAutomatically"
                         wire:loading.attr="disabled"
                         wire:target="requestOtpAutomatically"
-                        class="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60"
+                        class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60"
                     >
                         <span wire:loading.remove wire:target="requestOtpAutomatically">Kirim Ulang Kode Verifikasi</span>
                         <span wire:loading wire:target="requestOtpAutomatically">Mengirim Kode OTP...</span>
@@ -97,7 +97,7 @@
                     <button
                         type="button"
                         x-on:click="showManualEmail = ! showManualEmail"
-                        class="block w-full text-center text-xs font-semibold text-zinc-500 hover:text-zinc-950"
+                        class="block min-h-11 w-full text-center text-xs font-semibold text-zinc-500 hover:text-zinc-950"
                     >
                         Gunakan email lain (opsional)
                     </button>
@@ -124,7 +124,7 @@
                             type="submit"
                             wire:loading.attr="disabled"
                             wire:target="requestOtp"
-                            class="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 shadow-xs transition hover:bg-zinc-50 disabled:opacity-60"
+                            class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 shadow-xs transition hover:bg-zinc-50 disabled:opacity-60"
                         >
                             <span wire:loading.remove wire:target="requestOtp">Kirim Kode Verifikasi ke Email</span>
                             <span wire:loading wire:target="requestOtp">Mengirim Kode OTP...</span>
@@ -163,7 +163,7 @@
                         type="submit"
                         wire:loading.attr="disabled"
                         wire:target="verifyOtp"
-                        class="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60"
+                        class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60"
                     >
                         <span wire:loading.remove wire:target="verifyOtp">Verifikasi &amp; Buka Portal Proyek</span>
                         <span wire:loading wire:target="verifyOtp">Memverifikasi Perangkat...</span>
@@ -176,14 +176,14 @@
                             wire:loading.attr="disabled"
                             wire:target="resendOtp"
                             :disabled="! canResend"
-                            class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 disabled:cursor-not-allowed disabled:text-zinc-400"
+                            class="min-h-11 py-2 text-left text-xs font-semibold text-emerald-700 hover:text-emerald-900 disabled:cursor-not-allowed disabled:text-zinc-400"
                             x-text="resendLabel"
                         >Kirim ulang kode OTP</button>
 
                         <button
                             type="button"
                             wire:click="backToEmailStep"
-                            class="text-xs font-semibold text-zinc-500 hover:text-zinc-950"
+                            class="min-h-11 py-2 text-right text-xs font-semibold text-zinc-500 hover:text-zinc-950"
                         >
                             ← Ganti email
                         </button>
@@ -204,13 +204,13 @@
                 wire:key="client-e2ee-room-{{ $project->id }}-{{ $activeDevice->id }}"
                 wire:poll.2500ms="pollRoom"
                 x-data="sonexE2eeRoom(@js($e2eeState))"
-                class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs lg:col-span-7 lg:h-[720px]"
+                class="sonex-chat-panel flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs lg:col-span-7"
             >
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-4 py-3.5">
+                <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 px-4 py-3.5">
                     <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <h1 class="truncate text-sm font-bold text-zinc-950">{{ $project->title }}</h1>
-                            <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $project->status->badgeClasses() }}">
+                        <div class="flex min-w-0 items-center gap-2">
+                            <h1 class="min-w-0 truncate text-sm font-bold text-zinc-950">{{ $project->title }}</h1>
+                            <span class="inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $project->status->badgeClasses() }}">
                                 {{ $project->status->label() }}
                             </span>
                         </div>
@@ -222,42 +222,42 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex min-w-0 max-w-full items-center gap-2">
                         <span
-                            class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold"
+                            class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold"
                             :class="e2eeReady ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20'"
                         >
-                            <span>🔒</span>
-                            <span x-text="e2eeReady ? 'Kunci E2EE Tersinkron' : 'Menunggu Sinkronisasi Kunci'"></span>
+                            <span class="shrink-0">🔒</span>
+                            <span class="min-w-0 truncate" x-text="e2eeReady ? 'Kunci E2EE Tersinkron' : 'Menunggu Sinkronisasi Kunci'"></span>
                         </span>
                     </div>
                 </div>
 
                 @if ($roomError)
-                    <div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                    <div class="mx-4 mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs break-words text-rose-800">
                         {{ $roomError }}
                     </div>
                 @endif
 
                 <template x-if="e2eeError">
-                    <div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                    <div class="mx-4 mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs break-words text-rose-800" x-text="e2eeError"></div>
                 </template>
 
                 {{-- Stream Pesan Terenkripsi dengan Smart Scroll --}}
                 <div
                     x-data="sonexChatScroll()"
                     x-on:sonex-force-scroll.window="jumpToLatest()"
-                    class="relative min-h-0 flex-1 bg-zinc-50/50"
+                    class="relative min-h-0 flex-1 overflow-hidden bg-zinc-50/50"
                 >
                     <div
                         x-ref="scrollBox"
                         @scroll.passive="onScroll()"
-                        class="h-full space-y-3 overflow-y-auto p-4"
+                        class="h-full space-y-3 overflow-y-auto overscroll-contain p-4"
                     >
                     @forelse ($chatMessages as $msg)
                         @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction && $msg->agentAction->status === \App\Enums\ActionStatus::EXECUTED)
-                            <div wire:key="client-msg-{{ $msg->id }}" class="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 shadow-2xs">
-                                <div class="flex items-center justify-between gap-2">
+                            <div wire:key="client-msg-{{ $msg->id }}" class="mx-auto min-w-0 max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 break-words shadow-2xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white uppercase">
                                         Addendum Scope & Invoice Resmi
                                     </span>
@@ -271,7 +271,7 @@
                                 <p class="mt-0.5 text-[11px] text-zinc-600">
                                     Salinan lengkap juga telah dikirimkan ke email resmi Anda.
                                 </p>
-                                <div class="mt-2.5 flex items-center justify-between">
+                                <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-[10px] text-zinc-500">{{ $msg->created_at?->format('d M Y H:i') }}</span>
                                     <a
                                         href="{{ route('client.invoices.download', ['token' => $portalToken, 'action' => $msg->agentAction->id]) }}"
@@ -284,7 +284,7 @@
                         @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_FREELANCER)
                             {{-- Bubble Freelancer (Kiri) --}}
                             <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-start">
-                                <div class="max-w-[85%] rounded-2xl rounded-tl-sm border border-zinc-200 bg-white px-3.5 py-2.5 shadow-2xs">
+                                <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tl-sm border border-zinc-200 bg-white px-3.5 py-2.5 shadow-2xs">
                                     <div class="mb-1 flex items-center justify-between gap-3">
                                         <span class="text-[11px] font-semibold text-zinc-800">{{ $msg->sender_name }}</span>
                                         <span class="text-[10px] text-zinc-400">🔒 {{ $msg->created_at?->format('H:i') }}</span>
@@ -295,7 +295,7 @@
                         @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_CLIENT)
                             {{-- Bubble Klien Sendiri (Kanan) --}}
                             <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-end">
-                                <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
+                                <div class="min-w-0 max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
                                     <div class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                     <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
                                         <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
@@ -320,7 +320,7 @@
                         x-transition
                         @click="jumpToLatest()"
                         style="display: none;"
-                        class="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
+                        class="absolute right-4 bottom-3 z-10 inline-flex min-h-11 items-center gap-1 rounded-full bg-zinc-950 px-3.5 py-2 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
                     >
                         <span>↓ Pesan terbaru</span>
                     </button>
@@ -338,21 +338,21 @@
                             <button
                                 type="button"
                                 @click="fillQuickTemplate('Halo Kak, boleh minta update progres pengerjaan proyek saat ini?')"
-                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                                class="inline-flex min-h-9 items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                             >
                                 📊 Tanya Progres
                             </button>
                             <button
                                 type="button"
                                 @click="fillQuickTemplate('Halo Kak, saya ingin mengajukan revisi pada deliverable berikut: ')"
-                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                                class="inline-flex min-h-9 items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                             >
                                 ✏️ Ajukan Revisi ({{ max(0, $project->max_revisions - $project->used_revisions) }} sisa)
                             </button>
                             <button
                                 type="button"
                                 @click="fillQuickTemplate('Halo Kak, kalau saya ingin minta tambahan fitur/item di luar brief awal berupa: ')"
-                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                                class="inline-flex min-h-9 items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                             >
                                 ➕ Minta Fitur Tambahan
                             </button>
@@ -366,13 +366,13 @@
                                 @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendEncrypted(); }"
                                 rows="1"
                                 placeholder="Tulis pesan terenkripsi untuk {{ $project->user?->name ?? 'Freelancer' }}..."
-                                class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                                class="block min-h-11 max-h-36 w-full min-w-0 resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                             ></textarea>
                             <button
                                 type="button"
                                 @click="sendEncrypted()"
                                 :disabled="sending || !draft.trim()"
-                                class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                                class="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
                             >
                                 <span x-text="sending ? '...' : 'Kirim'"></span>
                             </button>
@@ -387,10 +387,10 @@
             </section>
 
             {{-- KOLOM KANAN (40%): LIVE PROJECT TRACKER, KUOTA REVISI, SCOPE & INVOICE --}}
-            <aside class="space-y-4 lg:col-span-5">
+            <aside class="min-w-0 space-y-4 lg:col-span-5">
                 {{-- Card 1: Progress Bar, Deadline & Kuota Revisi --}}
-                <section class="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-2xs">
-                    <div class="flex items-center justify-between">
+                <section class="min-w-0 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-2xs sm:p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-xs font-bold tracking-wider text-zinc-900 uppercase">Ringkasan Progres Proyek</h2>
                         <span class="text-sm font-bold text-emerald-700 tabular-nums">{{ $progressPercent }}%</span>
                     </div>
@@ -440,7 +440,7 @@
                 </section>
 
                 {{-- Card 2: Checklist Deliverable & Scope yang Disepakati --}}
-                <section class="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-2xs">
+                <section class="min-w-0 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-2xs sm:p-5">
                     <h2 class="text-xs font-bold tracking-wider text-zinc-900 uppercase">
                         Deliverable yang Disepakati ({{ $totalScopeCount }})
                     </h2>
@@ -463,9 +463,9 @@
                                         @endif
                                     </span>
                                     <div class="min-w-0">
-                                        <p class="text-xs font-semibold {{ $isDone ? 'text-emerald-950' : 'text-zinc-900' }}">{{ $item->title }}</p>
+                                        <p class="text-xs font-semibold break-words {{ $isDone ? 'text-emerald-950' : 'text-zinc-900' }}">{{ $item->title }}</p>
                                         @if ($item->description)
-                                            <p class="mt-0.5 text-[11px] text-zinc-500">{{ $item->description }}</p>
+                                            <p class="mt-0.5 text-[11px] break-words text-zinc-500">{{ $item->description }}</p>
                                         @endif
                                     </div>
                                 </div>
@@ -489,31 +489,31 @@
                 </section>
 
                 {{-- Card 3: Ringkasan Nilai Proyek & Arsip Invoice PDF --}}
-                <section class="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-2xs">
+                <section class="min-w-0 rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-2xs sm:p-5">
                     <h2 class="text-xs font-bold tracking-wider text-zinc-900 uppercase">Nilai Kontrak & Dokumen Invoice</h2>
 
                     <div class="mt-3 space-y-1.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 text-xs">
-                        <div class="flex items-center justify-between text-zinc-600">
-                            <span>Nilai Kontrak Awal</span>
-                            <span class="font-semibold text-zinc-900 tabular-nums">{{ \App\Models\Project::formatRupiah((int) $project->base_budget) }}</span>
+                        <div class="flex items-center justify-between gap-2 text-zinc-600">
+                            <span class="min-w-0">Nilai Kontrak Awal</span>
+                            <span class="shrink-0 font-semibold text-zinc-900 tabular-nums">{{ \App\Models\Project::formatRupiah((int) $project->base_budget) }}</span>
                         </div>
                         @if ($project->approved_addon_total > 0)
-                            <div class="flex items-center justify-between text-emerald-700">
-                                <span>Total Addendum / Add-On</span>
-                                <span class="font-semibold tabular-nums">+{{ \App\Models\Project::formatRupiah((int) $project->approved_addon_total) }}</span>
+                            <div class="flex items-center justify-between gap-2 text-emerald-700">
+                                <span class="min-w-0">Total Addendum / Add-On</span>
+                                <span class="shrink-0 font-semibold tabular-nums">+{{ \App\Models\Project::formatRupiah((int) $project->approved_addon_total) }}</span>
                             </div>
                         @endif
-                        <div class="flex items-center justify-between border-t border-zinc-200 pt-1.5 text-sm font-bold text-zinc-950">
-                            <span>Total Nilai Proyek</span>
-                            <span class="tabular-nums">{{ \App\Models\Project::formatRupiah($project->total_budget) }}</span>
+                        <div class="flex items-center justify-between gap-2 border-t border-zinc-200 pt-1.5 text-sm font-bold text-zinc-950">
+                            <span class="min-w-0">Total Nilai Proyek</span>
+                            <span class="shrink-0 tabular-nums">{{ \App\Models\Project::formatRupiah($project->total_budget) }}</span>
                         </div>
                     </div>
 
                     <div class="mt-3 space-y-2">
                         @forelse ($executedInvoices as $inv)
-                            <div class="flex items-center justify-between rounded-xl border border-zinc-200 px-3 py-2">
+                            <div class="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 px-3 py-2">
                                 <div class="min-w-0">
-                                    <p class="font-mono text-xs font-semibold text-zinc-900">{{ $inv->invoice_number }}</p>
+                                    <p class="truncate font-mono text-xs font-semibold text-zinc-900">{{ $inv->invoice_number }}</p>
                                     <p class="text-[11px] text-zinc-500 tabular-nums">
                                         {{ \App\Models\Project::formatRupiah((int) $inv->final_addon_fee) }}
                                         · {{ $inv->executed_at?->format('d M Y') }}

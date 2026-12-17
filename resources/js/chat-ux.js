@@ -86,7 +86,11 @@ export function sonexChatScroll() {
                 return;
             }
 
-            if (smooth && typeof box.scrollTo === 'function') {
+            const reducedMotion = typeof window !== 'undefined'
+                && typeof window.matchMedia === 'function'
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            if (smooth && !reducedMotion && typeof box.scrollTo === 'function') {
                 box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
             } else {
                 box.scrollTop = box.scrollHeight;
@@ -96,7 +100,31 @@ export function sonexChatScroll() {
         jumpToLatest() {
             this.nearBottom = true;
             this.hasUnseenBelow = false;
-            this.scrollToBottom(true);
+
+            const scrollNow = () => {
+                this.scrollToBottom(true);
+
+                // Guarantee arrival even if smooth scrolling is interrupted by a Livewire re-render.
+                const box = this.$refs.scrollBox;
+                if (box && typeof window !== 'undefined') {
+                    window.setTimeout(() => {
+                        if (!box.isConnected) {
+                            return;
+                        }
+
+                        const distance = box.scrollHeight - box.scrollTop - box.clientHeight;
+                        if (distance > 4) {
+                            box.scrollTop = box.scrollHeight;
+                        }
+                    }, 350);
+                }
+            };
+
+            if (this.$nextTick) {
+                this.$nextTick(scrollNow);
+            } else {
+                scrollNow();
+            }
         },
     };
 }
