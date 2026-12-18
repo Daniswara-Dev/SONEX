@@ -37,6 +37,13 @@ class ClientChatPortal extends Component
 
     public bool $otpSent = false;
 
+    #[Locked]
+    public bool $invitationExpired = false;
+
+    public int $resendAvailableIn = 0;
+
+    public int $otpExpiryMinutes = 10;
+
     public ?string $authError = null;
 
     public ?string $authNotice = null;
@@ -57,6 +64,7 @@ class ClientChatPortal extends Component
 
         $this->projectId = $project->id;
         $this->portalToken = $token;
+        $this->otpExpiryMinutes = $portalAuth->otpExpiryMinutes();
 
         $device = $portalAuth->resolveVerifiedDevice($project);
 
@@ -64,6 +72,24 @@ class ClientChatPortal extends Component
             $this->deviceId = $device->id;
             $this->markFreelancerMessagesAsRead($project);
             $this->syncE2eeState($project, $device);
+
+            return;
+        }
+
+        // Perangkat yang sudah terverifikasi tetap boleh masuk meski link undangan
+        // sudah lewat masa berlaku (lihat cabang $device di atas).
+        if ($portalAuth->isInvitationExpired($project)) {
+            $this->invitationExpired = true;
+
+            return;
+        }
+
+        // Jika halaman di-refresh saat OTP masih aktif, langsung tampilkan langkah
+        // OTP tanpa mengirim ulang kode (mencegah spam & rate-limit lockout).
+        if ($portalAuth->hasActiveOtp($project)) {
+            $this->otpSent = true;
+            $this->resendAvailableIn = $portalAuth->resendCooldownRemaining($project);
+            $this->authNotice = 'Kode verifikasi sudah dikirim ke email resmi klien. Periksa inbox/spam Anda.';
         }
     }
 
@@ -72,11 +98,34 @@ class ClientChatPortal extends Component
         $this->authError = null;
         $this->authNotice = null;
 
-        $project = $this->resolvePortalProjectOrFail();
+        if ($this->invitationExpired) {
+            return;
+        }
+
+        $project = $this->resolvePortalProject();
+
+        if ($project === null) {
+            return;
+        }
+
+        /** @var ClientPortalAuthService $portalAuth */
+        $portalAuth = app(ClientPortalAuthService::class);
+
+        if (! $this->ensureInvitationIsActive($project, $portalAuth)) {
+            return;
+        }
+
+        $remaining = $portalAuth->resendCooldownRemaining($project);
+
+        if ($remaining > 0) {
+            $this->otpSent = true;
+            $this->resendAvailableIn = $remaining;
+            $this->authNotice = "Kode verifikasi sudah dikirim. Tunggu {$remaining} detik sebelum meminta kode baru.";
+
+            return;
+        }
 
         try {
-            /** @var ClientPortalAuthService $portalAuth */
-            $portalAuth = app(ClientPortalAuthService::class);
             $portalAuth->sendVerificationOtp(
                 project: $project,
                 submittedEmail: $this->emailInput,
@@ -84,11 +133,99 @@ class ClientChatPortal extends Component
             );
 
             $this->otpSent = true;
-            $this->authNotice = 'Kode verifikasi 6 digit telah dikirim ke email Anda. Masukkan kode di bawah (berlaku 10 menit).';
+            $this->resendAvailableIn = $portalAuth->otpResendCooldownSeconds();
+            $this->authNotice = 'Kode verifikasi 6 digit telah dikirim ke email Anda. Masukkan kode di bawah (berlaku '.$portalAuth->otpExpiryMinutes().' menit).';
+
+            $this->dispatch('client-portal-otp-sent', retryAfter: $this->resendAvailableIn);
         } catch (InvalidArgumentException $exception) {
             $this->authError = $exception->getMessage();
+            $this->resendAvailableIn = $portalAuth->resendCooldownRemaining($project);
         } catch (Throwable $exception) {
             Log::warning('Unexpected error during client portal OTP request.', [
+                'project_id' => $project->id,
+                'exception' => $exception::class,
+            ]);
+            $this->authError = 'Gagal memproses permintaan kode verifikasi. Coba lagi beberapa saat.';
+        }
+    }
+
+    /**
+     * Dipicu otomatis oleh JavaScript saat link undangan dibuka.
+     * Email tujuan selalu diambil dari database proyek, bukan dari URL/input klien.
+     */
+    public function requestOtpAutomatically(): void
+    {
+        $this->requestOtpForRegisteredEmail(forceResend: false);
+    }
+
+    /**
+     * Tombol "Kirim ulang kode" dengan pembatasan waktu.
+     */
+    public function resendOtp(): void
+    {
+        $this->requestOtpForRegisteredEmail(forceResend: true);
+    }
+
+    private function requestOtpForRegisteredEmail(bool $forceResend): void
+    {
+        $this->authError = null;
+        $this->authNotice = null;
+
+        if ($this->deviceId !== null || $this->invitationExpired) {
+            return;
+        }
+
+        $project = $this->resolvePortalProject();
+
+        if ($project === null) {
+            return;
+        }
+
+        /** @var ClientPortalAuthService $portalAuth */
+        $portalAuth = app(ClientPortalAuthService::class);
+
+        if (! $this->ensureInvitationIsActive($project, $portalAuth)) {
+            return;
+        }
+
+        // Jangan mengirim ulang / membatalkan OTP yang masih aktif saat halaman dibuka.
+        if (! $forceResend && $portalAuth->hasActiveOtp($project)) {
+            $this->otpSent = true;
+            $this->resendAvailableIn = $portalAuth->resendCooldownRemaining($project);
+            $this->authNotice = 'Kode verifikasi sudah dikirim ke email resmi klien. Periksa inbox/spam Anda.';
+
+            return;
+        }
+
+        $remaining = $portalAuth->resendCooldownRemaining($project);
+
+        if ($remaining > 0) {
+            $this->otpSent = true;
+            $this->resendAvailableIn = $remaining;
+            $this->authNotice = "Kode verifikasi sudah dikirim. Tunggu {$remaining} detik sebelum meminta kode baru.";
+
+            return;
+        }
+
+        try {
+            // submittedEmail: null = gunakan $project->client_email dari database.
+            $portalAuth->sendVerificationOtp(
+                project: $project,
+                submittedEmail: null,
+                ip: (string) request()->ip(),
+            );
+
+            $this->otpSent = true;
+            $this->resendAvailableIn = $portalAuth->otpResendCooldownSeconds();
+            $this->authNotice = 'Kode verifikasi 6 digit telah dikirim ke email resmi klien. Masukkan kode di bawah (berlaku '.$portalAuth->otpExpiryMinutes().' menit).';
+
+            $this->dispatch('client-portal-otp-sent', retryAfter: $this->resendAvailableIn);
+        } catch (InvalidArgumentException $exception) {
+            $this->authError = $exception->getMessage();
+            $this->otpSent = $portalAuth->hasActiveOtp($project);
+            $this->resendAvailableIn = $portalAuth->resendCooldownRemaining($project);
+        } catch (Throwable $exception) {
+            Log::warning('Unexpected error during automated client portal OTP request.', [
                 'project_id' => $project->id,
                 'exception' => $exception::class,
             ]);
@@ -101,14 +238,28 @@ class ClientChatPortal extends Component
         $this->authError = null;
         $this->authNotice = null;
 
-        $project = $this->resolvePortalProjectOrFail();
+        if ($this->invitationExpired) {
+            return;
+        }
+
+        $project = $this->resolvePortalProject();
+
+        if ($project === null) {
+            return;
+        }
+
+        /** @var ClientPortalAuthService $portalAuth */
+        $portalAuth = app(ClientPortalAuthService::class);
+
+        if (! $this->ensureInvitationIsActive($project, $portalAuth)) {
+            return;
+        }
 
         try {
-            /** @var ClientPortalAuthService $portalAuth */
-            $portalAuth = app(ClientPortalAuthService::class);
             $result = $portalAuth->verifyOtpAndBindDevice(
                 project: $project,
-                submittedEmail: $this->emailInput,
+                // Identitas klien selalu dari database proyek, bukan dari URL/input.
+                submittedEmail: (string) $project->client_email,
                 submittedCode: $this->otpInput,
                 userAgent: request()->userAgent(),
                 ip: (string) request()->ip(),
@@ -124,11 +275,16 @@ class ClientChatPortal extends Component
             $this->lastSeenMessageId = 0;
             $this->otpInput = '';
             $this->otpSent = false;
+            $this->resendAvailableIn = 0;
+            $this->invitationExpired = false;
 
             $this->markFreelancerMessagesAsRead($project);
             $this->syncE2eeState($project, $device);
         } catch (InvalidArgumentException $exception) {
             $this->authError = $exception->getMessage();
+            $this->resendAvailableIn = $portalAuth->resendCooldownRemaining($project);
+
+            $this->dispatch('client-portal-otp-failed');
         } catch (Throwable $exception) {
             Log::warning('Unexpected error during client portal OTP verification.', [
                 'project_id' => $project->id,
@@ -282,7 +438,12 @@ class ClientChatPortal extends Component
 
     public function render(): View
     {
-        $project = $this->resolvePortalProjectOrFail();
+        $project = $this->resolvePortalProject();
+
+        if ($project === null) {
+            return view('livewire.chat.client-portal-invalid');
+        }
+
         $project->load(['user:id,name,profession', 'scopeItems']);
 
         /** @var ClientPortalAuthService $portalAuth */
@@ -333,6 +494,9 @@ class ClientChatPortal extends Component
             'isVerified' => $isVerified,
             'activeDevice' => $activeDevice,
             'maskedEmailHint' => $portalAuth->maskEmailHint((string) $project->client_email),
+            'resendAvailableIn' => $portalAuth->resendCooldownRemaining($project),
+            'otpExpiryMinutes' => $portalAuth->otpExpiryMinutes(),
+            'invitationExpired' => $this->invitationExpired,
             'chatMessages' => $chatMessages,
             'executedInvoices' => $executedInvoices,
             'totalScopeCount' => $totalScopeCount,
@@ -343,13 +507,28 @@ class ClientChatPortal extends Component
         ]);
     }
 
-    private function resolvePortalProjectOrFail(): Project
+    private function ensureInvitationIsActive(Project $project, ClientPortalAuthService $portalAuth): bool
+    {
+        if (! $portalAuth->isInvitationExpired($project)) {
+            return true;
+        }
+
+        $this->invitationExpired = true;
+        $this->otpSent = false;
+        $this->otpInput = '';
+        $this->resendAvailableIn = 0;
+        $this->authError = 'Link undangan proyek ini sudah kedaluwarsa. Minta freelancer mengirim ulang undangan portal.';
+
+        return false;
+    }
+
+    private function resolvePortalProject(): ?Project
     {
         return Project::query()
             ->whereKey($this->projectId)
             ->where('chat_room_token', $this->portalToken)
             ->where('chat_enabled', true)
-            ->firstOrFail();
+            ->first();
     }
 
     /**
@@ -357,7 +536,11 @@ class ClientChatPortal extends Component
      */
     private function resolveVerifiedSession(): array
     {
-        $project = $this->resolvePortalProjectOrFail();
+        $project = $this->resolvePortalProject();
+
+        if ($project === null) {
+            return [null, null];
+        }
 
         if ($this->deviceId === null) {
             return [null, null];

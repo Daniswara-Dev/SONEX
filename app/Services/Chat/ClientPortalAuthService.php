@@ -21,13 +21,13 @@ class ClientPortalAuthService
 {
     private const OTP_EXPIRY_MINUTES = 10;
 
+    private const OTP_RESEND_COOLDOWN_SECONDS = 60;
+
     private const COOKIE_DAYS = 30;
 
     private const MAX_SEND_PER_IP = 5;
 
     private const MAX_SEND_PER_PROJECT = 5;
-
-    private const SEND_COOLDOWN_SECONDS = 45;
 
     private const MAX_VERIFY_PER_IP = 8;
 
@@ -69,6 +69,7 @@ class ClientPortalAuthService
             ->where('project_id', $project->id)
             ->where('device_token_hash', hash('sha256', $token))
             ->whereNull('revoked_at')
+            ->where('verified_at', '>=', now()->subDays(self::COOKIE_DAYS))
             ->first();
 
         if ($device === null) {
@@ -82,7 +83,7 @@ class ClientPortalAuthService
         return $device;
     }
 
-    public function sendVerificationOtp(Project $project, string $submittedEmail, string $ip = '127.0.0.1'): void
+    public function sendVerificationOtp(Project $project, ?string $submittedEmail = null, string $ip = '127.0.0.1'): void
     {
         $ipThrottleKey = "client-otp-send:{$project->id}:{$ip}";
 
@@ -92,11 +93,24 @@ class ClientPortalAuthService
 
         RateLimiter::hit($ipThrottleKey, self::LOCKOUT_SECONDS);
 
-        $normalizedSubmitted = mb_strtolower(trim($submittedEmail));
+        if ($this->isInvitationExpired($project)) {
+            throw new InvalidArgumentException('Link undangan sudah kedaluwarsa. Minta freelancer mengirim ulang undangan portal.');
+        }
+
         $normalizedExpected = mb_strtolower(trim((string) $project->client_email));
 
-        if ($normalizedSubmitted === '' || $normalizedExpected === '' || ! hash_equals($normalizedExpected, $normalizedSubmitted)) {
-            throw new InvalidArgumentException('Alamat email tidak sesuai dengan email klien resmi yang terdaftar pada proyek ini.');
+        if ($normalizedExpected === '') {
+            throw new InvalidArgumentException('Proyek ini belum memiliki email klien resmi. Hubungi freelancer Anda.');
+        }
+
+        // Mode otomatis ($submittedEmail === null) memakai email dari database.
+        // Email dari URL/parameter frontend tidak pernah dipercaya sebagai tujuan pengiriman.
+        if ($submittedEmail !== null) {
+            $normalizedSubmitted = mb_strtolower(trim($submittedEmail));
+
+            if ($normalizedSubmitted === '' || ! hash_equals($normalizedExpected, $normalizedSubmitted)) {
+                throw new InvalidArgumentException('Alamat email tidak sesuai dengan email klien resmi yang terdaftar pada proyek ini.');
+            }
         }
 
         $lockoutRemaining = $this->projectLockoutRemainingSeconds($project);
@@ -216,7 +230,7 @@ class ClientPortalAuthService
                 ]);
 
                 RateLimiter::hit($projectSendKey, self::LOCKOUT_SECONDS);
-                RateLimiter::hit($cooldownKey, self::SEND_COOLDOWN_SECONDS);
+                RateLimiter::hit($cooldownKey, self::OTP_RESEND_COOLDOWN_SECONDS);
 
                 return ['status' => 'stored'];
             });
@@ -247,6 +261,62 @@ class ClientPortalAuthService
         }
     }
 
+    public function latestActiveOtp(Project $project): ?ProjectClientOtp
+    {
+        $normalizedEmail = mb_strtolower(trim((string) $project->client_email));
+
+        if ($normalizedEmail === '') {
+            return null;
+        }
+
+        $otp = ProjectClientOtp::query()
+            ->where('project_id', $project->id)
+            ->whereNull('consumed_at')
+            ->whereRaw('LOWER(email) = ?', [$normalizedEmail])
+            ->latest('id')
+            ->first();
+
+        return ($otp !== null && $otp->isUsable()) ? $otp : null;
+    }
+
+    public function hasActiveOtp(Project $project): bool
+    {
+        return $this->latestActiveOtp($project) !== null;
+    }
+
+    public function resendCooldownRemaining(Project $project): int
+    {
+        $cacheRemaining = RateLimiter::tooManyAttempts($this->projectSendCooldownKey($project), 1)
+            ? RateLimiter::availableIn($this->projectSendCooldownKey($project))
+            : 0;
+
+        $latest = $this->latestActiveOtp($project);
+        $dbRemaining = 0;
+
+        if ($latest !== null && $latest->created_at !== null) {
+            $availableAt = $latest->created_at->copy()->addSeconds(self::OTP_RESEND_COOLDOWN_SECONDS);
+            $dbRemaining = max(0, (int) ceil(now()->diffInSeconds($availableAt, false)));
+        }
+
+        return max($cacheRemaining, $dbRemaining);
+    }
+
+    public function otpResendCooldownSeconds(): int
+    {
+        return self::OTP_RESEND_COOLDOWN_SECONDS;
+    }
+
+    public function otpExpiryMinutes(): int
+    {
+        return self::OTP_EXPIRY_MINUTES;
+    }
+
+    public function isInvitationExpired(Project $project): bool
+    {
+        return $project->client_portal_invitation_expires_at !== null
+            && $project->client_portal_invitation_expires_at->isPast();
+    }
+
     /**
      * @return array{device: ProjectClientDevice, raw_token: string}
      */
@@ -264,6 +334,10 @@ class ClientPortalAuthService
         }
 
         RateLimiter::hit($ipThrottleKey, self::LOCKOUT_SECONDS);
+
+        if ($this->isInvitationExpired($project)) {
+            throw new InvalidArgumentException('Link undangan sudah kedaluwarsa. Minta freelancer mengirim ulang undangan portal.');
+        }
 
         $normalizedSubmitted = mb_strtolower(trim($submittedEmail));
         $normalizedExpected = mb_strtolower(trim((string) $project->client_email));
@@ -286,7 +360,7 @@ class ClientPortalAuthService
 
         // Guardrail P2-01, W1R-01 & W1R-04: serialisasi verifikasi OTP sekaligus cek & increment
         // project-wide lockout di dalam DB transaction + Project::lockForUpdate().
-        $outcome = DB::transaction(function () use ($project, $cleanCode, $userAgent): array {
+        $outcome = DB::transaction(function () use ($project, $normalizedExpected, $cleanCode, $userAgent): array {
             Project::query()
                 ->whereKey($project->id)
                 ->lockForUpdate()
@@ -303,6 +377,7 @@ class ClientPortalAuthService
             $otp = ProjectClientOtp::query()
                 ->where('project_id', $project->id)
                 ->whereNull('consumed_at')
+                ->whereRaw('LOWER(email) = ?', [$normalizedExpected])
                 ->latest('id')
                 ->lockForUpdate()
                 ->first();
@@ -425,7 +500,7 @@ class ClientPortalAuthService
 
     public function projectSendCooldownKey(Project $project): string
     {
-        return "client-otp-cooldown:{$project->id}";
+        return "client-otp-cooldown:{$project->id}:".hash('sha256', mb_strtolower(trim((string) $project->client_email)));
     }
 
     private function recordProjectVerificationFailure(Project $project): int

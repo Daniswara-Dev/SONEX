@@ -20,6 +20,10 @@ class Project extends Model
             if (blank($project->chat_room_token)) {
                 $project->chat_room_token = bin2hex(random_bytes(24));
             }
+
+            if ($project->client_portal_invitation_expires_at === null) {
+                $project->client_portal_invitation_expires_at = now()->addDays(self::portalInvitationTtlDays());
+            }
         });
     }
 
@@ -39,6 +43,7 @@ class Project extends Model
         'audit_summary',
         'status',
         'chat_enabled',
+        'client_portal_invitation_expires_at',
         'freelancer_chat_public_key',
         'freelancer_encrypted_room_key',
         'freelancer_key_wrap_iv',
@@ -58,6 +63,7 @@ class Project extends Model
             'red_flags' => 'array',
             'status' => ProjectStatus::class,
             'chat_enabled' => 'boolean',
+            'client_portal_invitation_expires_at' => 'datetime',
         ];
     }
 
@@ -128,6 +134,13 @@ class Project extends Model
     public function ensureChatRoomToken(): string
     {
         if (filled($this->chat_room_token)) {
+            // Backfill masa berlaku untuk link lama yang belum pernah diberi expiry.
+            if ($this->client_portal_invitation_expires_at === null) {
+                $this->forceFill([
+                    'client_portal_invitation_expires_at' => now()->addDays(self::portalInvitationTtlDays()),
+                ])->save();
+            }
+
             return (string) $this->chat_room_token;
         }
 
@@ -143,6 +156,7 @@ class Project extends Model
         $this->forceFill([
             'chat_room_token' => $token,
             'chat_enabled' => true,
+            'client_portal_invitation_expires_at' => now()->addDays(self::portalInvitationTtlDays()),
         ])->save();
 
         if ($revokeDevices) {
@@ -150,6 +164,11 @@ class Project extends Model
         }
 
         return $token;
+    }
+
+    public static function portalInvitationTtlDays(): int
+    {
+        return max(1, (int) config('sonex.client_portal.invitation_ttl_days', 14));
     }
 
     public function getTotalBudgetAttribute(): int

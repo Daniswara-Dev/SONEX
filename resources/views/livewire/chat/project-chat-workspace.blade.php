@@ -140,6 +140,21 @@
                                         </svg>
                                         <span x-text="copiedLink ? 'Tersalin!' : 'Link Klien'"></span>
                                     </button>
+
+                                    <button
+                                        type="button"
+                                        wire:click="sendClientPortalInvitation"
+                                        wire:loading.attr="disabled"
+                                        wire:target="sendClientPortalInvitation"
+                                        class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:border-emerald-600 hover:bg-emerald-100 disabled:opacity-60"
+                                        title="Kirim link undangan ke email klien"
+                                    >
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                        </svg>
+                                        <span wire:loading.remove wire:target="sendClientPortalInvitation">Kirim Undangan</span>
+                                        <span wire:loading wire:target="sendClientPortalInvitation">Mengirim...</span>
+                                    </button>
                                 @endif
 
                                 <button
