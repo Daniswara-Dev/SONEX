@@ -269,7 +269,18 @@ class SecurityAuditRegressionTest extends TestCase
             }
         }
 
-        // 6th attempt with the CORRECT code must be rejected because attempts >= 5 (SEC-13)
+        // 6th attempt with the CORRECT code must now be rejected by project-wide lockout (P2-03)
+        try {
+            $service->verifyOtpAndBindDevice($project, $project->client_email, (string) $capturedCode, 'Chrome', $ip);
+            $this->fail('Expected OTP to be locked out after 5 failed attempts.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('dikunci sementara', $exception->getMessage());
+        }
+
+        // Even if project lockout were cleared, per-OTP DB attempts >= 5 must still reject it (SEC-13)
+        RateLimiter::clear($service->projectLockoutKey($project));
+        RateLimiter::clear("client-otp-verify:{$project->id}:{$ip}");
+
         try {
             $service->verifyOtpAndBindDevice($project, $project->client_email, (string) $capturedCode, 'Chrome', $ip);
             $this->fail('Expected OTP row with 5 failed attempts to be unusable.');

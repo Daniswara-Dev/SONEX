@@ -10,11 +10,13 @@ use App\Models\Project;
 use App\Models\ProjectClientDevice;
 use App\Services\Chat\ClientPortalAuthService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Throwable;
 
 #[Layout('layouts::client-portal')]
 #[Title('Portal Proyek Klien')]
@@ -85,6 +87,12 @@ class ClientChatPortal extends Component
             $this->authNotice = 'Kode verifikasi 6 digit telah dikirim ke email Anda. Masukkan kode di bawah (berlaku 10 menit).';
         } catch (InvalidArgumentException $exception) {
             $this->authError = $exception->getMessage();
+        } catch (Throwable $exception) {
+            Log::warning('Unexpected error during client portal OTP request.', [
+                'project_id' => $project->id,
+                'exception' => $exception::class,
+            ]);
+            $this->authError = 'Gagal memproses permintaan kode verifikasi. Coba lagi beberapa saat.';
         }
     }
 
@@ -106,6 +114,9 @@ class ClientChatPortal extends Component
                 ip: (string) request()->ip(),
             );
 
+            // Guardrail P2-04: regenerasi session ID pasca-autentikasi OTP untuk mencegah session fixation
+            session()->regenerate(true);
+
             /** @var ProjectClientDevice $device */
             $device = $result['device'];
 
@@ -118,6 +129,12 @@ class ClientChatPortal extends Component
             $this->syncE2eeState($project, $device);
         } catch (InvalidArgumentException $exception) {
             $this->authError = $exception->getMessage();
+        } catch (Throwable $exception) {
+            Log::warning('Unexpected error during client portal OTP verification.', [
+                'project_id' => $project->id,
+                'exception' => $exception::class,
+            ]);
+            $this->authError = 'Gagal memverifikasi kode OTP. Coba lagi beberapa saat.';
         }
     }
 

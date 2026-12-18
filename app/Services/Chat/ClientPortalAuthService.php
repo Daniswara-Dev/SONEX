@@ -6,17 +6,34 @@ use App\Mail\ClientPortalOtpMail;
 use App\Models\Project;
 use App\Models\ProjectClientDevice;
 use App\Models\ProjectClientOtp;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 class ClientPortalAuthService
 {
     private const OTP_EXPIRY_MINUTES = 10;
 
     private const COOKIE_DAYS = 30;
+
+    private const MAX_SEND_PER_IP = 5;
+
+    private const MAX_SEND_PER_PROJECT = 5;
+
+    private const SEND_COOLDOWN_SECONDS = 45;
+
+    private const MAX_VERIFY_PER_IP = 8;
+
+    private const MAX_FAILURES_LOCKOUT = 5;
+
+    private const LOCKOUT_SECONDS = 600;
 
     public function cookieName(Project $project): string
     {
@@ -61,47 +78,108 @@ class ClientPortalAuthService
 
     public function sendVerificationOtp(Project $project, string $submittedEmail, string $ip = '127.0.0.1'): void
     {
-        $throttleKey = "client-otp-send:{$project->id}:{$ip}";
+        $ipThrottleKey = "client-otp-send:{$project->id}:{$ip}";
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+        if (RateLimiter::tooManyAttempts($ipThrottleKey, self::MAX_SEND_PER_IP)) {
             throw new InvalidArgumentException('Terlalu banyak permintaan kode verifikasi. Tunggu beberapa menit lalu coba lagi.');
         }
 
-        RateLimiter::hit($throttleKey, 600);
+        RateLimiter::hit($ipThrottleKey, self::LOCKOUT_SECONDS);
 
         $normalizedSubmitted = mb_strtolower(trim($submittedEmail));
         $normalizedExpected = mb_strtolower(trim((string) $project->client_email));
 
-        if ($normalizedSubmitted === '' || $normalizedSubmitted !== $normalizedExpected) {
+        if ($normalizedSubmitted === '' || $normalizedExpected === '' || ! hash_equals($normalizedExpected, $normalizedSubmitted)) {
             throw new InvalidArgumentException('Alamat email tidak sesuai dengan email klien resmi yang terdaftar pada proyek ini.');
         }
 
-        $project->loadMissing('user');
+        $lockoutKey = $this->projectLockoutKey($project);
+        if (RateLimiter::tooManyAttempts($lockoutKey, self::MAX_FAILURES_LOCKOUT)) {
+            throw new InvalidArgumentException('Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.');
+        }
 
-        // Hanguskan OTP lama yang belum terpakai
-        ProjectClientOtp::query()
-            ->where('project_id', $project->id)
-            ->whereNull('consumed_at')
-            ->update(['consumed_at' => now()]);
+        $projectSendKey = $this->projectSendLimitKey($project);
+        if (RateLimiter::tooManyAttempts($projectSendKey, self::MAX_SEND_PER_PROJECT)) {
+            throw new InvalidArgumentException('Batas pengiriman kode verifikasi untuk proyek ini telah tercapai. Tunggu beberapa menit lalu coba lagi.');
+        }
 
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $cooldownKey = $this->projectSendCooldownKey($project);
+        if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+            $availableIn = RateLimiter::availableIn($cooldownKey);
 
-        ProjectClientOtp::query()->create([
-            'project_id' => $project->id,
-            'email' => $project->client_email,
-            'code_hash' => Hash::make($code),
-            'attempts' => 0,
-            'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
-        ]);
+            throw new InvalidArgumentException("Tunggu {$availableIn} detik sebelum meminta kode verifikasi baru.");
+        }
 
-        // Guardrail: selalu kirim ke $project->client_email dari database
-        Mail::to($project->client_email)->send(new ClientPortalOtpMail(
-            code: $code,
-            projectTitle: $project->title,
-            clientName: $project->client_name,
-            freelancerName: $project->user?->name ?? 'Freelancer SONEX',
-            expiresInMinutes: self::OTP_EXPIRY_MINUTES,
-        ));
+        $lock = Cache::lock("client-otp-send-lock:{$project->id}", 15);
+        if (! $lock->get()) {
+            throw new InvalidArgumentException('Permintaan kode verifikasi sedang diproses. Tunggu beberapa detik lalu coba lagi.');
+        }
+
+        try {
+            // Re-check inside lock to serialize concurrent OTP send requests
+            if (RateLimiter::tooManyAttempts($lockoutKey, self::MAX_FAILURES_LOCKOUT)) {
+                throw new InvalidArgumentException('Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.');
+            }
+
+            if (RateLimiter::tooManyAttempts($projectSendKey, self::MAX_SEND_PER_PROJECT)) {
+                throw new InvalidArgumentException('Batas pengiriman kode verifikasi untuk proyek ini telah tercapai. Tunggu beberapa menit lalu coba lagi.');
+            }
+
+            if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+                $availableIn = RateLimiter::availableIn($cooldownKey);
+
+                throw new InvalidArgumentException("Tunggu {$availableIn} detik sebelum meminta kode verifikasi baru.");
+            }
+
+            $project->loadMissing('user');
+
+            $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $codeHash = $this->hashOtpCode($project, $code);
+
+            // Guardrail P2-08: kirim email dulu sebelum menulis OTP baru atau menghanguskan OTP lama.
+            // Jika SMTP gagal, tidak ada OTP aktif yatim di DB dan tidak ada detail sensitif yang dicatat ke log.
+            try {
+                Mail::to($project->client_email)->send(new ClientPortalOtpMail(
+                    code: $code,
+                    projectTitle: $project->title,
+                    clientName: $project->client_name,
+                    freelancerName: $project->user?->name ?? 'Freelancer SONEX',
+                    expiresInMinutes: self::OTP_EXPIRY_MINUTES,
+                ));
+            } catch (Throwable $exception) {
+                Log::warning('Client portal OTP email delivery failed.', [
+                    'project_id' => $project->id,
+                    'exception' => $exception::class,
+                ]);
+
+                throw new InvalidArgumentException('Gagal mengirim email verifikasi. Coba lagi beberapa saat.');
+            }
+
+            DB::transaction(function () use ($project, $codeHash): void {
+                Project::query()
+                    ->whereKey($project->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                ProjectClientOtp::query()
+                    ->where('project_id', $project->id)
+                    ->whereNull('consumed_at')
+                    ->update(['consumed_at' => now()]);
+
+                ProjectClientOtp::query()->create([
+                    'project_id' => $project->id,
+                    'email' => $project->client_email,
+                    'code_hash' => $codeHash,
+                    'attempts' => 0,
+                    'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
+                ]);
+            });
+
+            RateLimiter::hit($projectSendKey, self::LOCKOUT_SECONDS);
+            RateLimiter::hit($cooldownKey, self::SEND_COOLDOWN_SECONDS);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -114,19 +192,24 @@ class ClientPortalAuthService
         ?string $userAgent = null,
         string $ip = '127.0.0.1',
     ): array {
-        $throttleKey = "client-otp-verify:{$project->id}:{$ip}";
+        $ipThrottleKey = "client-otp-verify:{$project->id}:{$ip}";
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 8)) {
+        if (RateLimiter::tooManyAttempts($ipThrottleKey, self::MAX_VERIFY_PER_IP)) {
             throw new InvalidArgumentException('Terlalu banyak percobaan kode OTP. Tunggu beberapa menit lalu minta kode baru.');
         }
 
-        RateLimiter::hit($throttleKey, 600);
+        RateLimiter::hit($ipThrottleKey, self::LOCKOUT_SECONDS);
 
         $normalizedSubmitted = mb_strtolower(trim($submittedEmail));
         $normalizedExpected = mb_strtolower(trim((string) $project->client_email));
 
-        if ($normalizedSubmitted === '' || $normalizedSubmitted !== $normalizedExpected) {
+        if ($normalizedSubmitted === '' || $normalizedExpected === '' || ! hash_equals($normalizedExpected, $normalizedSubmitted)) {
             throw new InvalidArgumentException('Alamat email tidak sesuai dengan email klien proyek ini.');
+        }
+
+        $lockoutKey = $this->projectLockoutKey($project);
+        if (RateLimiter::tooManyAttempts($lockoutKey, self::MAX_FAILURES_LOCKOUT)) {
+            throw new InvalidArgumentException('Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.');
         }
 
         $cleanCode = preg_replace('/\D+/', '', $submittedCode) ?? '';
@@ -135,38 +218,66 @@ class ClientPortalAuthService
             throw new InvalidArgumentException('Masukkan 6 digit kode verifikasi yang dikirim ke email Anda.');
         }
 
-        $otp = ProjectClientOtp::query()
-            ->where('project_id', $project->id)
-            ->whereNull('consumed_at')
-            ->latest('id')
-            ->first();
+        // Guardrail P2-01: serialisasi verifikasi OTP dengan DB transaction + lockForUpdate()
+        // agar tidak ada concurrent replay maupun race condition pada counter attempts.
+        $outcome = DB::transaction(function () use ($project, $cleanCode, $userAgent): array {
+            Project::query()
+                ->whereKey($project->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($otp === null || ! $otp->isUsable()) {
+            $otp = ProjectClientOtp::query()
+                ->where('project_id', $project->id)
+                ->whereNull('consumed_at')
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($otp === null || ! $otp->isUsable()) {
+                return ['status' => 'expired'];
+            }
+
+            if (! $this->verifyOtpCodeHash($project, $cleanCode, $otp->code_hash)) {
+                $otp->forceFill(['attempts' => $otp->attempts + 1])->save();
+
+                return ['status' => 'invalid'];
+            }
+
+            $otp->forceFill(['consumed_at' => now()])->save();
+
+            $rawToken = bin2hex(random_bytes(32));
+
+            $device = ProjectClientDevice::query()->create([
+                'project_id' => $project->id,
+                'verified_email' => $project->client_email,
+                'device_label' => $this->describeDevice($userAgent),
+                'device_token_hash' => hash('sha256', $rawToken),
+                'verified_at' => now(),
+                'last_active_at' => now(),
+            ]);
+
+            return [
+                'status' => 'verified',
+                'device' => $device,
+                'raw_token' => $rawToken,
+            ];
+        });
+
+        if ($outcome['status'] === 'expired') {
             throw new InvalidArgumentException('Kode verifikasi sudah kedaluwarsa atau tidak berlaku. Silakan kirim ulang kode baru.');
         }
 
-        if (! Hash::check($cleanCode, $otp->code_hash)) {
-            $otp->increment('attempts');
+        if ($outcome['status'] === 'invalid') {
+            RateLimiter::hit($lockoutKey, self::LOCKOUT_SECONDS);
 
             throw new InvalidArgumentException('Kode verifikasi salah. Periksa kembali email terbaru di kotak masuk Anda.');
         }
 
-        $otp->forceFill(['consumed_at' => now()])->save();
-
-        $rawToken = bin2hex(random_bytes(32));
-
-        $device = ProjectClientDevice::query()->create([
-            'project_id' => $project->id,
-            'verified_email' => $project->client_email,
-            'device_label' => $this->describeDevice($userAgent),
-            'device_token_hash' => hash('sha256', $rawToken),
-            'verified_at' => now(),
-            'last_active_at' => now(),
-        ]);
+        RateLimiter::clear($lockoutKey);
 
         Cookie::queue(cookie(
             name: $this->cookieName($project),
-            value: $rawToken,
+            value: $outcome['raw_token'],
             minutes: 60 * 24 * self::COOKIE_DAYS,
             path: '/',
             domain: null,
@@ -177,9 +288,24 @@ class ClientPortalAuthService
         ));
 
         return [
-            'device' => $device,
-            'raw_token' => $rawToken,
+            'device' => $outcome['device'],
+            'raw_token' => $outcome['raw_token'],
         ];
+    }
+
+    public function projectLockoutKey(Project $project): string
+    {
+        return "client-otp-lockout:{$project->id}:".hash('sha256', mb_strtolower(trim((string) $project->client_email)));
+    }
+
+    public function projectSendLimitKey(Project $project): string
+    {
+        return "client-otp-send-project:{$project->id}:".hash('sha256', mb_strtolower(trim((string) $project->client_email)));
+    }
+
+    public function projectSendCooldownKey(Project $project): string
+    {
+        return "client-otp-cooldown:{$project->id}";
     }
 
     public function describeDevice(?string $userAgent): string
@@ -209,5 +335,27 @@ class ClientPortalAuthService
         };
 
         return "{$browser} · {$os}";
+    }
+
+    private function hashOtpCode(Project $project, string $code): string
+    {
+        return Hash::make($this->otpHmacDigest($project, $code));
+    }
+
+    private function verifyOtpCodeHash(Project $project, string $code, string $storedHash): bool
+    {
+        return Hash::check($this->otpHmacDigest($project, $code), $storedHash);
+    }
+
+    private function otpHmacDigest(Project $project, string $code): string
+    {
+        $secret = (string) config('app.key');
+
+        if ($secret === '') {
+            throw new RuntimeException('APP_KEY wajib dikonfigurasi untuk keamanan hashing OTP.');
+        }
+
+        // Base64 HMAC-SHA256 = 44 byte (< 72 byte batas bcrypt) dan mengikat project_id + secret server
+        return base64_encode(hash_hmac('sha256', "sonex-client-otp-v1|{$project->id}|{$code}", $secret, true));
     }
 }
