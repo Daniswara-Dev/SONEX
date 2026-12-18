@@ -161,14 +161,29 @@
                                     <p class="font-semibold text-zinc-900">Proteksi 1x OTP Gmail + Pengikatan Perangkat</p>
                                     <p class="text-[11px] text-zinc-500">Hanya pemilik inbox <span class="font-mono text-zinc-700">{{ $activeProject->client_email }}</span> yang bisa mendaftarkan perangkat baru.</p>
                                 </div>
-                                <button
-                                    type="button"
-                                    wire:click="resetPortalLink"
-                                    wire:confirm="Reset link portal dan cabut seluruh perangkat klien yang sedang terhubung?"
-                                    class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
-                                >
-                                    Reset Link & Cabut Semua
-                                </button>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="if (window.confirm('Buat kunci sesi E2EE baru? Pesan lama yang memakai kunci sebelumnya tidak bisa dibaca ulang, tetapi chat baru akan langsung aktif.')) resetRoomEncryption()"
+                                        :disabled="resettingE2ee"
+                                        class="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-60"
+                                    >
+                                        <span x-text="resettingE2ee ? 'Mereset...' : 'Reset Ruang E2EE'"></span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="resetPortalLink"
+                                        wire:confirm="Reset link portal dan cabut seluruh perangkat klien yang sedang terhubung?"
+                                        class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
+                                    >
+                                        Reset Link & Cabut Semua
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px]">
+                                <span class="text-zinc-500">Fingerprint Kunci E2EE Anda (verifikasi out-of-band):</span>
+                                <span class="font-mono font-semibold text-zinc-900" x-text="myFingerprint || 'Menyiapkan...'"></span>
                             </div>
 
                             @if ($portalUrl)
@@ -212,6 +227,31 @@
 
                     <template x-if="e2eeError">
                         <div class="mx-4 mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                    </template>
+
+                    <template x-if="e2eeWarning">
+                        <div class="mx-4 mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                            <span x-text="e2eeWarning"></span>
+                            <button type="button" @click="e2eeWarning = null" class="shrink-0 font-bold text-amber-700 hover:text-amber-950">✕</button>
+                        </div>
+                    </template>
+
+                    <template x-if="peerKeyAlert">
+                        <div class="mx-4 mt-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+                            <p class="font-bold" x-text="'Peringatan Keamanan TOFU: ' + peerKeyAlert.label"></p>
+                            <p class="mt-1 text-[11px] leading-relaxed">
+                                Fingerprint lama: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.expectedFingerprint"></code>
+                                · Baru: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.receivedFingerprint"></code>.
+                                Konfirmasikan ke klien secara terpisah (mis. WhatsApp/telepon) sebelum mempercayai kunci baru.
+                            </p>
+                            <button
+                                type="button"
+                                @click="confirmPeerKeyChange()"
+                                class="mt-2 rounded-lg bg-rose-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-800"
+                            >
+                                Verifikasi & Percayai Kunci Baru
+                            </button>
+                        </div>
                     </template>
 
                     {{-- Multi-bubble AI Analysis Action Bar --}}

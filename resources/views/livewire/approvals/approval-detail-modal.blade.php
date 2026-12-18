@@ -416,7 +416,7 @@
 
                     <section class="space-y-2">
                         @if ($isEditable)
-                            @if ($status === \App\Enums\ActionStatus::FAILED)
+                            @if (in_array($status, [\App\Enums\ActionStatus::FAILED, \App\Enums\ActionStatus::APPROVED], true))
                                 <button
                                     type="button"
                                     wire:click="retry"

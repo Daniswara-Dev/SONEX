@@ -24,14 +24,12 @@ class Project extends Model
     }
 
     protected $fillable = [
-        'user_id',
         'title',
         'client_name',
         'client_email',
         'raw_brief',
         'brief_file_path',
         'base_budget',
-        'approved_addon_total',
         'max_revisions',
         'used_revisions',
         'deadline',
@@ -40,7 +38,6 @@ class Project extends Model
         'red_flags',
         'audit_summary',
         'status',
-        'chat_room_token',
         'chat_enabled',
         'freelancer_chat_public_key',
         'freelancer_encrypted_room_key',

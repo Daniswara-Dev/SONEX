@@ -39,6 +39,6 @@ enum ActionStatus: string
 
     public function canBeExecuted(): bool
     {
-        return in_array($this, [self::PENDING_APPROVAL, self::FAILED], true);
+        return in_array($this, [self::PENDING_APPROVAL, self::APPROVED, self::FAILED], true);
     }
 }

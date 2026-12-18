@@ -533,7 +533,7 @@ class ProjectCrudAndAuditTest extends TestCase
      */
     private function makeProject(User $user, array $overrides = []): Project
     {
-        return Project::query()->create(array_merge([
+        return Project::query()->forceCreate(array_merge([
             'user_id' => $user->id,
             'title' => 'Proyek Uji',
             'client_name' => 'Klien Uji',

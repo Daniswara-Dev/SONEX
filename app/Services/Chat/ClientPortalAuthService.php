@@ -29,11 +29,9 @@ class ClientPortalAuthService
             return '***';
         }
 
-        [$local, $domain] = explode('@', $email, 2);
-        $visibleStart = mb_substr($local, 0, min(2, mb_strlen($local)));
-        $visibleEnd = mb_strlen($local) > 3 ? mb_substr($local, -1) : '';
+        [, $domain] = explode('@', $email, 2);
 
-        return $visibleStart.'***'.$visibleEnd.'@'.$domain;
+        return '***@'.$domain;
     }
 
     public function resolveVerifiedDevice(Project $project, ?string $rawToken = null): ?ProjectClientDevice
@@ -172,7 +170,7 @@ class ClientPortalAuthService
             minutes: 60 * 24 * self::COOKIE_DAYS,
             path: '/',
             domain: null,
-            secure: request()->isSecure(),
+            secure: app()->environment('production') || request()->isSecure(),
             httpOnly: true,
             raw: false,
             sameSite: 'Lax',

@@ -44,7 +44,7 @@
     <footer class="border-t border-zinc-200/80 bg-white px-4 py-3.5 sm:px-6 lg:px-8">
         <div class="mx-auto flex max-w-7xl flex-col gap-1 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
             <p>
-                Pesan chat dienkripsi langsung di perangkat Anda menggunakan Web Crypto API. Server SONEX tidak menyimpan kunci dekripsi percakapan.
+                Pesan chat dienkripsi di perangkat Anda menggunakan Web Crypto API (ECDH P-256 + AES-256-GCM) dengan pinning kunci TOFU. Cocokkan fingerprint kunci dengan freelancer untuk verifikasi tambahan.
             </p>
             <p class="shrink-0 font-mono text-[11px] text-zinc-400">SONEX · Verified Client Portal</p>
         </div>

@@ -206,15 +206,13 @@ class ProjectIntake extends Component
         $project = DB::transaction(function () use ($validated): Project {
             $riskLevel = RiskLevel::fromScore($validated['riskScore']);
 
-            $project = Project::query()->create([
-                'user_id' => Auth::id(),
+            $project = Auth::user()->projects()->create([
                 'title' => $validated['title'],
                 'client_name' => $validated['clientName'],
                 'client_email' => $validated['clientEmail'],
                 'raw_brief' => $this->briefText,
                 'brief_file_path' => $this->briefFilePath,
                 'base_budget' => $validated['baseBudget'],
-                'approved_addon_total' => 0,
                 'max_revisions' => $validated['maxRevisions'],
                 'used_revisions' => 0,
                 'deadline' => $validated['deadline'] ?: null,

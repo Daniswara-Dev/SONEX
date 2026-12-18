@@ -44,6 +44,8 @@ class ClientChatPortal extends Component
     /** @var array<string, mixed> */
     public array $e2eeState = [];
 
+    public int $lastSeenMessageId = 0;
+
     public function mount(string $token, ClientPortalAuthService $portalAuth): void
     {
         $project = Project::query()
@@ -108,6 +110,7 @@ class ClientChatPortal extends Component
             $device = $result['device'];
 
             $this->deviceId = $device->id;
+            $this->lastSeenMessageId = 0;
             $this->otpInput = '';
             $this->otpSent = false;
 
@@ -135,7 +138,7 @@ class ClientChatPortal extends Component
         }
 
         $this->markFreelancerMessagesAsRead($project);
-        $this->syncE2eeState($project, $device);
+        $this->syncE2eeState($project, $device, deltaOnly: true);
     }
 
     public function publishPublicKey(string $publicKeyJson): void
@@ -152,6 +155,29 @@ class ClientChatPortal extends Component
         }
 
         $device->forceFill(['public_key' => $publicKeyJson])->save();
+        $this->syncE2eeState($project->fresh(), $device->fresh());
+    }
+
+    public function requestRoomKeyRewrap(string $newPublicKeyJson): void
+    {
+        [$project, $device] = $this->resolveVerifiedSession();
+
+        if ($project === null || $device === null || strlen($newPublicKeyJson) > 2048) {
+            return;
+        }
+
+        $decoded = json_decode($newPublicKeyJson, true);
+        if (! is_array($decoded) || ($decoded['kty'] ?? null) !== 'EC' || ($decoded['crv'] ?? null) !== 'P-256') {
+            return;
+        }
+
+        $device->forceFill([
+            'public_key' => $newPublicKeyJson,
+            'encrypted_room_key' => null,
+            'key_wrap_iv' => null,
+            'key_wrapped_by_public_key' => null,
+        ])->save();
+
         $this->syncE2eeState($project->fresh(), $device->fresh());
     }
 
@@ -346,9 +372,14 @@ class ClientChatPortal extends Component
             ->update(['read_by_client_at' => now()]);
     }
 
-    private function syncE2eeState(Project $project, ProjectClientDevice $device): void
+    private function syncE2eeState(Project $project, ProjectClientDevice $device, bool $deltaOnly = false): void
     {
-        $messages = $project->chatMessages()
+        $query = $project->chatMessages();
+        if ($deltaOnly && $this->lastSeenMessageId > 0) {
+            $query->where('id', '>', $this->lastSeenMessageId);
+        }
+
+        $messages = $query
             ->get(['id', 'sender_role', 'ciphertext', 'iv'])
             ->map(fn (ChatMessage $msg): array => [
                 'id' => $msg->id,
@@ -359,9 +390,14 @@ class ClientChatPortal extends Component
             ->values()
             ->all();
 
-        $hasEncryptedMessages = collect($messages)->contains(
-            fn (array $m) => in_array($m['sender_role'], [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT], true)
-        );
+        $maxFetchedId = (int) collect($messages)->max('id');
+        if ($maxFetchedId > $this->lastSeenMessageId) {
+            $this->lastSeenMessageId = $maxFetchedId;
+        }
+
+        $hasEncryptedMessages = $project->chatMessages()
+            ->whereIn('sender_role', [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT])
+            ->exists();
 
         $roomInitialized = filled($project->freelancer_chat_public_key)
             || filled($project->freelancer_encrypted_room_key)

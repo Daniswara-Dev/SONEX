@@ -276,12 +276,17 @@ Buka `http://127.0.0.1:8000` dan login dengan akun demo lokal:
 - **Email:** `demo@sonex.app`
 - **Password:** `password`
 
-> Akun demo hanya di-seed saat `APP_ENV=local` atau `testing`. Untuk deploy publik, jalankan `php artisan migrate` (tanpa `--seed`), set `APP_ENV=production` dan `APP_DEBUG=false`, lalu buat akun admin sendiri.
+> **Checklist Keamanan Deploy Publik (`DocumentRoot` Wajib `public/`):**
+> - **Wajib arahkan `DocumentRoot` Apache/Nginx ke folder `.../SONEX/public`** — jangan pernah menunjuk ke root proyek di server publik! File `.htaccess` di root proyek hanya alat bantu saat pengembangan lokal (XAMPP/Laragon); jika `mod_rewrite` atau `AllowOverride` mati, `.env` dan `storage/` bisa terekspos.
+> - Verifikasi pasca-deploy: akses `GET /.env` dan `GET /storage/app/private` wajib mengembalikan `404` / `403`.
+> - Gunakan `APP_ENV=production`, `APP_DEBUG=false`, dan `TRUSTED_PROXIES=*` (bila di belakang reverse proxy TLS) agar cookie perangkat klien selalu memakai flag `Secure`.
+> - Jalankan `php artisan migrate` (tanpa `--seed` agar akun demo lokal tidak dibuat). Untuk development lokal, ubah `APP_ENV=local` dan `APP_DEBUG=true` di `.env` lalu jalankan `php artisan migrate:fresh --seed`.
 
 ### Menjalankan Pengujian
 
 ```bash
 php artisan test
+npm test
 ```
 
 ---

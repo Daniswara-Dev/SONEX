@@ -11,6 +11,9 @@ class AgentTraceLogger
 
     private string $runId;
 
+    /** @var array<string, int> */
+    private array $runStepCounters = [];
+
     public function __construct(?string $runId = null)
     {
         $this->runId = $runId ?? (string) Str::uuid();
@@ -74,7 +77,7 @@ class AgentTraceLogger
         ?int $durationMs = null,
         ?int $agentActionId = null,
     ): AgentLog {
-        $nextOrder = ((int) AgentLog::query()->where('run_id', $runId)->max('step_order')) + 1;
+        $nextOrder = $this->nextStepForRun($runId);
 
         return AgentLog::query()->create([
             'project_id' => $projectId,
@@ -148,5 +151,16 @@ class AgentTraceLogger
             ->where('run_id', $runId)
             ->whereNull('agent_action_id')
             ->update(['agent_action_id' => $agentActionId]);
+    }
+
+    private function nextStepForRun(string $runId): int
+    {
+        if (! array_key_exists($runId, $this->runStepCounters)) {
+            $this->runStepCounters[$runId] = (int) AgentLog::query()
+                ->where('run_id', $runId)
+                ->max('step_order');
+        }
+
+        return ++$this->runStepCounters[$runId];
     }
 }

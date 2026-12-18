@@ -86,7 +86,7 @@ class AgentService
             ? trim($payload['client_email'])
             : '';
 
-        $payload = $masker->unmaskArray($payload);
+        $payload = $masker->unmaskRecursive($payload);
         $payload['client_email'] = $this->reconcileMaskedClientEmail(
             is_string($payload['client_email'] ?? null) ? trim($payload['client_email']) : '',
             $rawModelEmail,
@@ -469,7 +469,7 @@ PROMPT;
         int $llmDurationMs,
     ): ScopeCreepAnalysisResult {
         $decoded = $this->geminiClient->decodeJsonText($rawText);
-        $decoded = is_array($decoded) ? $masker->unmaskArray($decoded) : null;
+        $decoded = is_array($decoded) ? $masker->unmaskRecursive($decoded) : null;
         $unmaskedText = $masker->unmask($rawText);
 
         $aiReasoning = trim((string) ($decoded['ai_reasoning'] ?? $unmaskedText));

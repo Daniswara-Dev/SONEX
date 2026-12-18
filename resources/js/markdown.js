@@ -13,6 +13,7 @@ const MAX_QUOTE_DEPTH = 6;
 
 function escapeHtml(raw) {
     return String(raw ?? '')
+        .replace(/\u0000/g, '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -90,8 +91,10 @@ function isTableSeparator(line) {
 }
 
 function parseTableRow(line) {
-    const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-    return trimmed.split('|').map((cell) => renderInline(cell.trim()));
+    const trimmed = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '');
+    return trimmed
+        .split(/(?<!\\)\|/)
+        .map((cell) => renderInline(cell.replace(/\\\|/g, '|').trim()));
 }
 
 function renderListBlock(lines, startIndex) {

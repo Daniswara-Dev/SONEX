@@ -248,7 +248,7 @@ class ActionExecutionService
 
             $locked->loadMissing('project.user');
 
-            if (! in_array($locked->status, [ActionStatus::PENDING_APPROVAL, ActionStatus::FAILED], true)) {
+            if (! in_array($locked->status, [ActionStatus::PENDING_APPROVAL, ActionStatus::APPROVED, ActionStatus::FAILED], true)) {
                 throw ApprovalExecutionException::notRejectable($locked->status);
             }
 

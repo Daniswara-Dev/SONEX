@@ -91,30 +91,6 @@ class PiiMasker
     }
 
     /**
-     * Unmask semua string di dalam struktur array secara rekursif.
-     *
-     * @param  array<mixed>  $data
-     * @param  array<string, string>|null  $tokenMap
-     * @return array<mixed>
-     */
-    public function unmaskArray(array $data, ?array $tokenMap = null): array
-    {
-        $result = [];
-
-        foreach ($data as $key => $value) {
-            if (is_array($value)) {
-                $result[$key] = $this->unmaskArray($value, $tokenMap);
-
-                continue;
-            }
-
-            $result[$key] = is_string($value) ? $this->unmask($value, $tokenMap) : $value;
-        }
-
-        return $result;
-    }
-
-    /**
      * Recursively unmask strings or nested arrays.
      *
      * @param  array<string, string>|null  $tokenMap
@@ -126,7 +102,13 @@ class PiiMasker
         }
 
         if (is_array($data)) {
-            return $this->unmaskArray($data, $tokenMap);
+            $result = [];
+
+            foreach ($data as $key => $value) {
+                $result[$key] = $this->unmaskRecursive($value, $tokenMap);
+            }
+
+            return $result;
         }
 
         return $data;

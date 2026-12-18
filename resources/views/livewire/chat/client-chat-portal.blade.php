@@ -121,7 +121,15 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            x-show="peerFingerprint"
+                            style="display: none;"
+                            class="hidden rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-600 sm:inline-flex"
+                            title="Fingerprint Kunci E2EE Freelancer (cocokkan dengan freelancer untuk verifikasi)"
+                        >
+                            FP: <span class="ml-1 font-semibold text-zinc-900" x-text="peerFingerprint"></span>
+                        </span>
                         <span
                             class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold"
                             :class="e2eeReady ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20'"
@@ -140,6 +148,28 @@
 
                 <template x-if="e2eeError">
                     <div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                </template>
+
+                <template x-if="e2eeWarning">
+                    <div class="mx-4 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" x-text="e2eeWarning"></div>
+                </template>
+
+                <template x-if="peerKeyAlert">
+                    <div class="mx-4 mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+                        <p class="font-bold" x-text="'Peringatan Keamanan TOFU: ' + peerKeyAlert.label"></p>
+                        <p class="mt-1 text-[11px] leading-relaxed">
+                            Fingerprint lama: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.expectedFingerprint"></code>
+                            · Baru: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.receivedFingerprint"></code>.
+                            Pengiriman & pembungkusan kunci ditahan hingga Anda memastikan perubahan kunci ini sah kepada freelancer.
+                        </p>
+                        <button
+                            type="button"
+                            @click="confirmPeerKeyChange()"
+                            class="mt-2 rounded-lg bg-rose-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-800"
+                        >
+                            Saya Sudah Verifikasi · Percayai Kunci Baru
+                        </button>
+                    </div>
                 </template>
 
                 {{-- Stream Pesan Terenkripsi dengan Smart Scroll --}}

@@ -45,6 +45,8 @@ class ProjectChatWorkspace extends Component
     /** @var array<string, mixed> */
     public array $e2eeState = [];
 
+    public int $lastSeenMessageId = 0;
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -99,7 +101,7 @@ class ProjectChatWorkspace extends Component
         }
 
         $this->markClientMessagesAsRead($project);
-        $this->syncE2eeState($project);
+        $this->syncE2eeState($project, deltaOnly: true);
     }
 
     public function publishPublicKey(string $publicKeyJson): void
@@ -120,6 +122,37 @@ class ProjectChatWorkspace extends Component
             'freelancer_chat_public_key' => $publicKeyJson,
         ])->save();
 
+        $this->syncE2eeState($project->fresh());
+    }
+
+    public function resetE2eeRoomKeys(string $newPublicKeyJson): void
+    {
+        $project = $this->resolveAuthorizedProject();
+        abort_if($project === null, 403);
+
+        if (strlen($newPublicKeyJson) > 2048) {
+            return;
+        }
+
+        $decoded = json_decode($newPublicKeyJson, true);
+        if (! is_array($decoded) || ($decoded['kty'] ?? null) !== 'EC' || ($decoded['crv'] ?? null) !== 'P-256') {
+            return;
+        }
+
+        $project->forceFill([
+            'freelancer_chat_public_key' => $newPublicKeyJson,
+            'freelancer_encrypted_room_key' => null,
+            'freelancer_key_wrap_iv' => null,
+            'freelancer_key_wrapped_by_public_key' => null,
+        ])->save();
+
+        $project->activeClientDevices()->update([
+            'encrypted_room_key' => null,
+            'key_wrap_iv' => null,
+            'key_wrapped_by_public_key' => null,
+        ]);
+
+        $this->statusBanner = 'Kunci ruang E2EE di-reset. Sesi baru akan disinkronkan otomatis ke perangkat klien aktif.';
         $this->syncE2eeState($project->fresh());
     }
 
@@ -403,6 +436,7 @@ class ProjectChatWorkspace extends Component
 
     private function initializeActiveProjectState(Project $project): void
     {
+        $this->lastSeenMessageId = 0;
         $project->ensureChatRoomToken();
         $this->markClientMessagesAsRead($project);
 
@@ -429,11 +463,16 @@ class ProjectChatWorkspace extends Component
             ->update(['read_by_freelancer_at' => now()]);
     }
 
-    private function syncE2eeState(Project $project): void
+    private function syncE2eeState(Project $project, bool $deltaOnly = false): void
     {
         $project->loadMissing(['activeClientDevices']);
 
-        $messages = $project->chatMessages()
+        $query = $project->chatMessages();
+        if ($deltaOnly && $this->lastSeenMessageId > 0) {
+            $query->where('id', '>', $this->lastSeenMessageId);
+        }
+
+        $messages = $query
             ->get(['id', 'sender_role', 'ciphertext', 'iv'])
             ->map(fn (ChatMessage $msg): array => [
                 'id' => $msg->id,
@@ -444,6 +483,11 @@ class ProjectChatWorkspace extends Component
             ->values()
             ->all();
 
+        $maxFetchedId = (int) collect($messages)->max('id');
+        if ($maxFetchedId > $this->lastSeenMessageId) {
+            $this->lastSeenMessageId = $maxFetchedId;
+        }
+
         $pendingDevices = $project->activeClientDevices
             ->filter(fn ($dev) => filled($dev->public_key) && blank($dev->encrypted_room_key))
             ->map(fn ($dev): array => [
@@ -453,9 +497,9 @@ class ProjectChatWorkspace extends Component
             ->values()
             ->all();
 
-        $hasEncryptedMessages = collect($messages)->contains(
-            fn (array $m) => in_array($m['sender_role'], [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT], true)
-        );
+        $hasEncryptedMessages = $project->chatMessages()
+            ->whereIn('sender_role', [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT])
+            ->exists();
 
         $roomInitialized = filled($project->freelancer_encrypted_room_key)
             || $project->clientDevices()->whereNotNull('encrypted_room_key')->exists()

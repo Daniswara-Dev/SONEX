@@ -76,7 +76,6 @@ class PiiMaskerTest extends TestCase
             'score' => 42,
         ];
 
-        $this->assertSame($expected, $masker->unmaskArray($maskedPayload));
         $this->assertSame($expected, $masker->unmaskRecursive($maskedPayload));
     }
 }

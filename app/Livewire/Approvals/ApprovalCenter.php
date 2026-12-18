@@ -116,7 +116,7 @@ class ApprovalCenter extends Component
         if ($this->tab === 'history') {
             $statuses = $this->historyStatus !== ''
                 ? [ActionStatus::tryFrom($this->historyStatus)]
-                : [ActionStatus::EXECUTED, ActionStatus::REJECTED, ActionStatus::FAILED];
+                : [ActionStatus::EXECUTED, ActionStatus::APPROVED, ActionStatus::REJECTED, ActionStatus::FAILED];
 
             $statuses = array_values(array_filter($statuses, fn (?ActionStatus $status) => $status !== null));
 

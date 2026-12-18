@@ -63,6 +63,8 @@ class GetWorkspaceSummaryTool implements AgentToolInterface
             ->count();
 
         $hourlyRate = (int) ($user->hourly_rate ?: config('sonex.pricing.default_hourly_rate', 150000));
+        $totalContractValue = (int) $projects->sum(fn (Project $p) => $p->total_budget);
+        $protectedRevenue = (int) $projects->sum('approved_addon_total');
 
         return [
             'freelancer' => [
@@ -74,10 +76,10 @@ class GetWorkspaceSummaryTool implements AgentToolInterface
             ],
             'totals' => [
                 'projects_count' => $projects->count(),
-                'total_contract_value' => (int) $projects->sum(fn (Project $p) => $p->total_budget),
-                'total_contract_value_formatted' => Project::formatRupiah((int) $projects->sum(fn (Project $p) => $p->total_budget)),
-                'protected_revenue' => (int) $projects->sum('approved_addon_total'),
-                'protected_revenue_formatted' => Project::formatRupiah((int) $projects->sum('approved_addon_total')),
+                'total_contract_value' => $totalContractValue,
+                'total_contract_value_formatted' => Project::formatRupiah($totalContractValue),
+                'protected_revenue' => $protectedRevenue,
+                'protected_revenue_formatted' => Project::formatRupiah($protectedRevenue),
                 'pending_approvals_count' => $pendingApprovals,
             ],
             'projects' => $projects->map(fn (Project $project) => [

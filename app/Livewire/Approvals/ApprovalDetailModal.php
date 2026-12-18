@@ -104,7 +104,7 @@ class ApprovalDetailModal extends Component
     #[Computed]
     public function isEditable(): bool
     {
-        return in_array($this->action->status, [ActionStatus::PENDING_APPROVAL, ActionStatus::FAILED], true);
+        return in_array($this->action->status, [ActionStatus::PENDING_APPROVAL, ActionStatus::APPROVED, ActionStatus::FAILED], true);
     }
 
     public function updatedTone(string $value): void

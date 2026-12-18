@@ -23,7 +23,7 @@ class ClientPortalOtpMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "[{$this->code}] Kode Verifikasi Portal Proyek — {$this->projectTitle}",
+            subject: "Kode Verifikasi Portal Proyek — {$this->projectTitle}",
         );
     }
 
