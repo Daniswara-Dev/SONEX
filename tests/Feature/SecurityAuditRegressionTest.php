@@ -375,4 +375,52 @@ class SecurityAuditRegressionTest extends TestCase
         $this->assertSame('***@gmail.com', $service->maskEmailHint('raka.pratama@gmail.com'));
         $this->assertSame('***', $service->maskEmailHint('invalid-email'));
     }
+
+    public function test_sec08_trusted_proxies_config_honors_https_tunnel_and_rejects_untrusted_ip(): void
+    {
+        $originalProxies = config('trustedproxy.proxies');
+        config(['trustedproxy.proxies' => '127.0.0.1,::1']);
+
+        try {
+            $trustedResponse = $this->call(
+                'GET',
+                'http://demo-tunnel.trycloudflare.com/login',
+                [],
+                [],
+                [],
+                [
+                    'REMOTE_ADDR' => '127.0.0.1',
+                    'HTTP_HOST' => 'demo-tunnel.trycloudflare.com',
+                    'HTTP_X_FORWARDED_PROTO' => 'https',
+                    'HTTP_X_FORWARDED_HOST' => 'demo-tunnel.trycloudflare.com',
+                    'HTTP_X_FORWARDED_FOR' => '203.0.113.10',
+                ]
+            );
+
+            $trustedResponse->assertOk();
+            $this->assertStringContainsString('https://demo-tunnel.trycloudflare.com/build/assets/', $trustedResponse->getContent());
+            $this->assertStringNotContainsString('http://demo-tunnel.trycloudflare.com/build/assets/', $trustedResponse->getContent());
+
+            $untrustedResponse = $this->call(
+                'GET',
+                'http://demo-tunnel.trycloudflare.com/login',
+                [],
+                [],
+                [],
+                [
+                    'REMOTE_ADDR' => '198.51.100.77',
+                    'HTTP_HOST' => 'demo-tunnel.trycloudflare.com',
+                    'HTTP_X_FORWARDED_PROTO' => 'https',
+                    'HTTP_X_FORWARDED_HOST' => 'demo-tunnel.trycloudflare.com',
+                    'HTTP_X_FORWARDED_FOR' => '203.0.113.10',
+                ]
+            );
+
+            $untrustedResponse->assertOk();
+            $this->assertStringContainsString('http://demo-tunnel.trycloudflare.com/build/assets/', $untrustedResponse->getContent());
+            $this->assertStringNotContainsString('https://demo-tunnel.trycloudflare.com/build/assets/', $untrustedResponse->getContent());
+        } finally {
+            config(['trustedproxy.proxies' => $originalProxies]);
+        }
+    }
 }
