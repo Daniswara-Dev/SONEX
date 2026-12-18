@@ -35,6 +35,12 @@ class ClientPortalAuthService
 
     private const LOCKOUT_SECONDS = 600;
 
+    private const DEFAULT_SMTP_TIMEOUT_SECONDS = 10;
+
+    private const SEND_LOCK_BUFFER_SECONDS = 20;
+
+    private const MIN_SEND_LOCK_TTL_SECONDS = 30;
+
     public function cookieName(Project $project): string
     {
         return 'sonex_client_device_'.$project->id;
@@ -93,9 +99,9 @@ class ClientPortalAuthService
             throw new InvalidArgumentException('Alamat email tidak sesuai dengan email klien resmi yang terdaftar pada proyek ini.');
         }
 
-        $lockoutKey = $this->projectLockoutKey($project);
-        if (RateLimiter::tooManyAttempts($lockoutKey, self::MAX_FAILURES_LOCKOUT)) {
-            throw new InvalidArgumentException('Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.');
+        $lockoutRemaining = $this->projectLockoutRemainingSeconds($project);
+        if ($lockoutRemaining > 0) {
+            throw $this->lockoutException($lockoutRemaining);
         }
 
         $projectSendKey = $this->projectSendLimitKey($project);
@@ -110,15 +116,18 @@ class ClientPortalAuthService
             throw new InvalidArgumentException("Tunggu {$availableIn} detik sebelum meminta kode verifikasi baru.");
         }
 
-        $lock = Cache::lock("client-otp-send-lock:{$project->id}", 15);
+        // Guardrail W1R-02: TTL cache lock selalu lebih panjang daripada SMTP timeout eksplisit.
+        $lockTtlSeconds = $this->otpSendLockTtlSeconds();
+        $lock = Cache::lock($this->projectSendLockKey($project), $lockTtlSeconds);
         if (! $lock->get()) {
             throw new InvalidArgumentException('Permintaan kode verifikasi sedang diproses. Tunggu beberapa detik lalu coba lagi.');
         }
 
         try {
             // Re-check inside lock to serialize concurrent OTP send requests
-            if (RateLimiter::tooManyAttempts($lockoutKey, self::MAX_FAILURES_LOCKOUT)) {
-                throw new InvalidArgumentException('Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.');
+            $lockoutRemaining = $this->projectLockoutRemainingSeconds($project);
+            if ($lockoutRemaining > 0) {
+                throw $this->lockoutException($lockoutRemaining);
             }
 
             if (RateLimiter::tooManyAttempts($projectSendKey, self::MAX_SEND_PER_PROJECT)) {
@@ -130,6 +139,11 @@ class ClientPortalAuthService
 
                 throw new InvalidArgumentException("Tunggu {$availableIn} detik sebelum meminta kode verifikasi baru.");
             }
+
+            $fenceKey = $this->projectSendFenceKey($project);
+            $fenceToken = (string) $lock->owner();
+            $lockDeadline = now()->getTimestamp() + $lockTtlSeconds;
+            Cache::put($fenceKey, $fenceToken, $lockTtlSeconds + 60);
 
             $project->loadMissing('user');
 
@@ -155,11 +169,38 @@ class ClientPortalAuthService
                 throw new InvalidArgumentException('Gagal mengirim email verifikasi. Coba lagi beberapa saat.');
             }
 
-            DB::transaction(function () use ($project, $codeHash): void {
+            // Guardrail W1R-02: verifikasi ulang fencing token, deadline lock, lockout, dan cooldown
+            // di dalam transaksi terkunci sebelum menulis OTP baru agar request lambat tidak menimpa OTP terbaru.
+            $sendOutcome = DB::transaction(function () use (
+                $project,
+                $codeHash,
+                $fenceKey,
+                $fenceToken,
+                $lockDeadline,
+                $projectSendKey,
+                $cooldownKey,
+            ): array {
                 Project::query()
                     ->whereKey($project->id)
                     ->lockForUpdate()
                     ->firstOrFail();
+
+                if (Cache::get($fenceKey) !== $fenceToken || now()->getTimestamp() >= $lockDeadline) {
+                    return ['status' => 'stale_lock'];
+                }
+
+                $lockoutRemaining = $this->projectLockoutRemainingSeconds($project);
+                if ($lockoutRemaining > 0) {
+                    return ['status' => 'locked_out', 'retry_after' => $lockoutRemaining];
+                }
+
+                if (RateLimiter::tooManyAttempts($projectSendKey, self::MAX_SEND_PER_PROJECT)) {
+                    return ['status' => 'send_cap'];
+                }
+
+                if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+                    return ['status' => 'cooldown', 'retry_after' => RateLimiter::availableIn($cooldownKey)];
+                }
 
                 ProjectClientOtp::query()
                     ->where('project_id', $project->id)
@@ -173,10 +214,34 @@ class ClientPortalAuthService
                     'attempts' => 0,
                     'expires_at' => now()->addMinutes(self::OTP_EXPIRY_MINUTES),
                 ]);
+
+                RateLimiter::hit($projectSendKey, self::LOCKOUT_SECONDS);
+                RateLimiter::hit($cooldownKey, self::SEND_COOLDOWN_SECONDS);
+
+                return ['status' => 'stored'];
             });
 
-            RateLimiter::hit($projectSendKey, self::LOCKOUT_SECONDS);
-            RateLimiter::hit($cooldownKey, self::SEND_COOLDOWN_SECONDS);
+            if ($sendOutcome['status'] === 'stale_lock') {
+                Log::warning('Discarded stale client portal OTP send after lock expiry or supersession.', [
+                    'project_id' => $project->id,
+                ]);
+
+                throw new InvalidArgumentException('Permintaan kode verifikasi sebelumnya kedaluwarsa karena proses terlalu lama. Silakan gunakan kode terbaru atau coba lagi.');
+            }
+
+            if ($sendOutcome['status'] === 'locked_out') {
+                throw $this->lockoutException((int) $sendOutcome['retry_after']);
+            }
+
+            if ($sendOutcome['status'] === 'send_cap') {
+                throw new InvalidArgumentException('Batas pengiriman kode verifikasi untuk proyek ini telah tercapai. Tunggu beberapa menit lalu coba lagi.');
+            }
+
+            if ($sendOutcome['status'] === 'cooldown') {
+                $availableIn = (int) $sendOutcome['retry_after'];
+
+                throw new InvalidArgumentException("Tunggu {$availableIn} detik sebelum meminta kode verifikasi baru.");
+            }
         } finally {
             $lock->release();
         }
@@ -207,9 +272,10 @@ class ClientPortalAuthService
             throw new InvalidArgumentException('Alamat email tidak sesuai dengan email klien proyek ini.');
         }
 
-        $lockoutKey = $this->projectLockoutKey($project);
-        if (RateLimiter::tooManyAttempts($lockoutKey, self::MAX_FAILURES_LOCKOUT)) {
-            throw new InvalidArgumentException('Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu 10 menit lalu coba lagi.');
+        // Fast-path pre-check sebelum memasuki transaksi terkunci
+        $lockoutRemaining = $this->projectLockoutRemainingSeconds($project);
+        if ($lockoutRemaining > 0) {
+            throw $this->lockoutException($lockoutRemaining);
         }
 
         $cleanCode = preg_replace('/\D+/', '', $submittedCode) ?? '';
@@ -218,13 +284,21 @@ class ClientPortalAuthService
             throw new InvalidArgumentException('Masukkan 6 digit kode verifikasi yang dikirim ke email Anda.');
         }
 
-        // Guardrail P2-01: serialisasi verifikasi OTP dengan DB transaction + lockForUpdate()
-        // agar tidak ada concurrent replay maupun race condition pada counter attempts.
+        // Guardrail P2-01, W1R-01 & W1R-04: serialisasi verifikasi OTP sekaligus cek & increment
+        // project-wide lockout di dalam DB transaction + Project::lockForUpdate().
         $outcome = DB::transaction(function () use ($project, $cleanCode, $userAgent): array {
             Project::query()
                 ->whereKey($project->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            $lockoutRemaining = $this->projectLockoutRemainingSeconds($project);
+            if ($lockoutRemaining > 0) {
+                return [
+                    'status' => 'locked_out',
+                    'retry_after' => $lockoutRemaining,
+                ];
+            }
 
             $otp = ProjectClientOtp::query()
                 ->where('project_id', $project->id)
@@ -239,6 +313,7 @@ class ClientPortalAuthService
 
             if (! $this->verifyOtpCodeHash($project, $cleanCode, $otp->code_hash)) {
                 $otp->forceFill(['attempts' => $otp->attempts + 1])->save();
+                $this->recordProjectVerificationFailure($project);
 
                 return ['status' => 'invalid'];
             }
@@ -256,6 +331,8 @@ class ClientPortalAuthService
                 'last_active_at' => now(),
             ]);
 
+            $this->clearProjectLockout($project);
+
             return [
                 'status' => 'verified',
                 'device' => $device,
@@ -263,17 +340,17 @@ class ClientPortalAuthService
             ];
         });
 
+        if ($outcome['status'] === 'locked_out') {
+            throw $this->lockoutException((int) $outcome['retry_after']);
+        }
+
         if ($outcome['status'] === 'expired') {
             throw new InvalidArgumentException('Kode verifikasi sudah kedaluwarsa atau tidak berlaku. Silakan kirim ulang kode baru.');
         }
 
         if ($outcome['status'] === 'invalid') {
-            RateLimiter::hit($lockoutKey, self::LOCKOUT_SECONDS);
-
             throw new InvalidArgumentException('Kode verifikasi salah. Periksa kembali email terbaru di kotak masuk Anda.');
         }
-
-        RateLimiter::clear($lockoutKey);
 
         Cookie::queue(cookie(
             name: $this->cookieName($project),
@@ -298,6 +375,49 @@ class ClientPortalAuthService
         return "client-otp-lockout:{$project->id}:".hash('sha256', mb_strtolower(trim((string) $project->client_email)));
     }
 
+    public function projectLockoutRemainingSeconds(Project $project): int
+    {
+        $state = Cache::get($this->projectLockoutKey($project));
+
+        if (! is_array($state)) {
+            return 0;
+        }
+
+        $lockedUntil = (int) ($state['locked_until'] ?? 0);
+        $now = now()->getTimestamp();
+
+        if ($lockedUntil <= $now) {
+            return 0;
+        }
+
+        return $lockedUntil - $now;
+    }
+
+    public function clearProjectLockout(Project $project): void
+    {
+        Cache::forget($this->projectLockoutKey($project));
+    }
+
+    public function projectSendLockKey(Project $project): string
+    {
+        return "client-otp-send-lock:{$project->id}";
+    }
+
+    public function projectSendFenceKey(Project $project): string
+    {
+        return "client-otp-send-fence:{$project->id}";
+    }
+
+    public function otpSendLockTtlSeconds(): int
+    {
+        $smtpTimeout = (int) config('mail.mailers.smtp.timeout', self::DEFAULT_SMTP_TIMEOUT_SECONDS);
+        if ($smtpTimeout <= 0) {
+            $smtpTimeout = self::DEFAULT_SMTP_TIMEOUT_SECONDS;
+        }
+
+        return max(self::MIN_SEND_LOCK_TTL_SECONDS, $smtpTimeout + self::SEND_LOCK_BUFFER_SECONDS);
+    }
+
     public function projectSendLimitKey(Project $project): string
     {
         return "client-otp-send-project:{$project->id}:".hash('sha256', mb_strtolower(trim((string) $project->client_email)));
@@ -306,6 +426,54 @@ class ClientPortalAuthService
     public function projectSendCooldownKey(Project $project): string
     {
         return "client-otp-cooldown:{$project->id}";
+    }
+
+    private function recordProjectVerificationFailure(Project $project): int
+    {
+        $lockoutKey = $this->projectLockoutKey($project);
+        $now = now()->getTimestamp();
+        $state = Cache::get($lockoutKey);
+
+        $failures = 0;
+        $windowExpiresAt = $now + self::LOCKOUT_SECONDS;
+
+        if (is_array($state)) {
+            $existingWindow = (int) ($state['window_expires_at'] ?? 0);
+            if ($existingWindow > $now) {
+                $failures = (int) ($state['failures'] ?? 0);
+                $windowExpiresAt = $existingWindow;
+            }
+        }
+
+        $failures++;
+
+        if ($failures >= self::MAX_FAILURES_LOCKOUT) {
+            // Guardrail W1R-04: kunci aktif selama 600 detik penuh sejak kegagalan kelima.
+            Cache::put($lockoutKey, [
+                'failures' => 0,
+                'window_expires_at' => 0,
+                'locked_until' => $now + self::LOCKOUT_SECONDS,
+            ], self::LOCKOUT_SECONDS);
+
+            return self::LOCKOUT_SECONDS;
+        }
+
+        Cache::put($lockoutKey, [
+            'failures' => $failures,
+            'window_expires_at' => $windowExpiresAt,
+            'locked_until' => 0,
+        ], max(1, $windowExpiresAt - $now));
+
+        return 0;
+    }
+
+    private function lockoutException(int $remainingSeconds): InvalidArgumentException
+    {
+        $remainingMinutes = max(1, (int) ceil($remainingSeconds / 60));
+
+        return new InvalidArgumentException(
+            "Verifikasi portal sedang dikunci sementara karena terlalu banyak percobaan gagal. Tunggu {$remainingMinutes} menit ({$remainingSeconds} detik) lalu coba lagi."
+        );
     }
 
     public function describeDevice(?string $userAgent): string

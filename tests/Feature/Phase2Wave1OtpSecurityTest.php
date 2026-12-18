@@ -317,4 +317,147 @@ class Phase2Wave1OtpSecurityTest extends TestCase
             config(['app.key' => $originalKey]);
         }
     }
+
+    public function test_w1r_02_smtp_timeout_is_explicit_and_strictly_shorter_than_cache_lock_ttl(): void
+    {
+        $service = app(ClientPortalAuthService::class);
+
+        $smtpTimeout = config('mail.mailers.smtp.timeout');
+        $this->assertIsInt($smtpTimeout);
+        $this->assertGreaterThan(0, $smtpTimeout);
+
+        $lockTtl = $service->otpSendLockTtlSeconds();
+        $this->assertGreaterThan($smtpTimeout, $lockTtl);
+
+        // Scaling SMTP timeout upwards must still keep lock TTL strictly greater
+        $originalTimeout = $smtpTimeout;
+        config(['mail.mailers.smtp.timeout' => 25]);
+        try {
+            $this->assertGreaterThan(25, $service->otpSendLockTtlSeconds());
+        } finally {
+            config(['mail.mailers.smtp.timeout' => $originalTimeout]);
+        }
+    }
+
+    public function test_w1r_02_stale_send_request_after_lock_expiry_does_not_overwrite_newer_otp(): void
+    {
+        [, $project] = $this->createApprovalScenario();
+        $service = app(ClientPortalAuthService::class);
+
+        // Simulate Request B's newer OTP already active in DB while Request A's slow SMTP finally returns
+        $newerCode = '739204';
+        $newerOtp = null;
+
+        Log::shouldReceive('warning')
+            ->once()
+            ->withArgs(function (string $message, array $context) use ($project): bool {
+                return str_contains($message, 'Discarded stale client portal OTP send')
+                    && ($context['project_id'] ?? null) === $project->id;
+            });
+
+        Mail::shouldReceive('to')
+            ->once()
+            ->andReturnUsing(function () use ($project, $service, $newerCode, &$newerOtp) {
+                return new class($project, $service, $newerCode, $newerOtp)
+                {
+                    public function __construct(
+                        private readonly mixed $project,
+                        private readonly ClientPortalAuthService $service,
+                        private readonly string $newerCode,
+                        private mixed &$newerOtp,
+                    ) {}
+
+                    public function send(mixed $mailable): void
+                    {
+                        // Simulate slow SMTP exceeding lock TTL & a newer request B superseding the fence token and writing OTP #2
+                        Cache::put($this->service->projectSendFenceKey($this->project), 'newer-request-b-owner', 120);
+
+                        $hashMethod = new \ReflectionMethod(ClientPortalAuthService::class, 'hashOtpCode');
+                        $hashMethod->setAccessible(true);
+                        $newerHash = $hashMethod->invoke($this->service, $this->project, $this->newerCode);
+
+                        $this->newerOtp = ProjectClientOtp::query()->create([
+                            'project_id' => $this->project->id,
+                            'email' => $this->project->client_email,
+                            'code_hash' => $newerHash,
+                            'attempts' => 0,
+                            'expires_at' => now()->addMinutes(10),
+                        ]);
+                    }
+                };
+            });
+
+        try {
+            $service->sendVerificationOtp($project, $project->client_email, '10.60.0.1');
+            $this->fail('Expected stale slow OTP send to be discarded without overwriting newer OTP.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('kedaluwarsa karena proses terlalu lama', $exception->getMessage());
+        }
+
+        // Request B's newer OTP must remain untouched, unconsumed, and verifiable
+        $this->assertNotNull($newerOtp);
+        $this->assertSame(1, ProjectClientOtp::query()->where('project_id', $project->id)->count());
+        $this->assertNull($newerOtp->fresh()->consumed_at);
+
+        $verified = $service->verifyOtpAndBindDevice($project, $project->client_email, $newerCode, 'Chrome', '10.60.0.2');
+        $this->assertNotNull($verified['device']->id);
+    }
+
+    public function test_w1r_04_lockout_lasts_full_600_seconds_from_fifth_failure_not_first_failure(): void
+    {
+        [, $project] = $this->createApprovalScenario();
+        $service = app(ClientPortalAuthService::class);
+
+        $capturedCode = null;
+        $service->sendVerificationOtp($project, $project->client_email, '10.70.0.1');
+        Mail::assertSent(ClientPortalOtpMail::class, function (ClientPortalOtpMail $mail) use (&$capturedCode): bool {
+            $capturedCode = $mail->code;
+
+            return true;
+        });
+
+        $wrongCode = $capturedCode === '111111' ? '222222' : '111111';
+
+        // 1st failure at t = 0s
+        try {
+            $service->verifyOtpAndBindDevice($project, $project->client_email, $wrongCode, 'Chrome', '10.70.1.1');
+            $this->fail('Expected failure #1.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('salah', $exception->getMessage());
+        }
+
+        // Advance to t = 590s (10 seconds before the old fixed-window timer would have expired)
+        $this->travel(590)->seconds();
+
+        // Failures #2..#5 occur at t = 590s
+        for ($i = 2; $i <= 5; $i++) {
+            try {
+                $service->verifyOtpAndBindDevice($project, $project->client_email, $wrongCode, 'Chrome', "10.70.1.{$i}");
+                $this->fail("Expected failure #{$i}.");
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('salah', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame(600, $service->projectLockoutRemainingSeconds($project));
+
+        // Advance 20 seconds to t = 610s (PAST the old 600s fixed window from failure #1!)
+        $this->travel(20)->seconds();
+        $this->assertSame(580, $service->projectLockoutRemainingSeconds($project));
+
+        try {
+            $service->verifyOtpAndBindDevice($project, $project->client_email, (string) $capturedCode, 'Chrome', '10.70.1.99');
+            $this->fail('Expected lockout to remain active past old fixed-window expiry.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('dikunci sementara', $exception->getMessage());
+        }
+
+        // At t = 1189s (599s after 5th failure), lockout must STILL be active
+        $this->travel(579)->seconds();
+        $this->assertSame(1, $service->projectLockoutRemainingSeconds($project));
+
+        // At t = 1191s (601s after 5th failure), lockout finally expires
+        $this->travel(2)->seconds();
+        $this->assertSame(0, $service->projectLockoutRemainingSeconds($project));
+    }
 }
