@@ -2,8 +2,10 @@
 
 namespace App\Services\Agent\Tools;
 
+use App\Enums\ActionStatus;
 use App\Models\AgentAction;
 use App\Services\Execution\ApprovalPayload;
+use App\Services\Execution\Exceptions\ApprovalExecutionException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
@@ -20,6 +22,16 @@ class GenerateInvoicePdfTool
 {
     public function generate(AgentAction $action, ApprovalPayload $payload): string
     {
+        if ($action->status !== ActionStatus::APPROVED) {
+            throw ApprovalExecutionException::notExecutable($action->status);
+        }
+
+        if ($payload->finalFee < 1) {
+            throw ApprovalExecutionException::invalid(
+                'Invoice resmi tidak dapat diterbitkan dengan nominal Rp0. Tentukan harga fixed-price valid terlebih dahulu.'
+            );
+        }
+
         $contents = $this->render($action, $payload);
 
         $path = 'invoices/'.$payload->fileSafeInvoiceNumber().'.pdf';

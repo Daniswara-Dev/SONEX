@@ -1,15 +1,16 @@
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="mx-auto max-w-4xl space-y-6">
     <div>
-        <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Profil Freelancer & Agen</p>
-        <h2 class="mt-1 text-2xl font-bold tracking-tight text-zinc-950">Rate Card & Privasi Data</h2>
+        <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Profil Freelancer &amp; Engine Pricing</p>
+        <h2 class="mt-1 text-2xl font-bold tracking-tight text-zinc-950">Pricing &amp; Privasi Data</h2>
         <p class="mt-1 text-sm text-zinc-500">
-            Nilai tarif per jam Anda digunakan langsung oleh tool <code class="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-xs text-zinc-800">calculate_addon_price()</code> saat agen menghitung estimasi scope creep.
+            SONEX menggunakan <strong>Hybrid Task-Based Pricing</strong> untuk menyusun penawaran <strong>fixed-price</strong> berdasarkan jenis tugas, ruang lingkup, kompleksitas teknis, effort, dan konteks proyek — <em>bukan tagihan per jam (argo)</em>.
         </p>
     </div>
 
     <x-toast />
 
     <form wire:submit="save" class="space-y-6 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-2xs">
+        {{-- Profil Dasar --}}
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
                 <label for="name" class="block text-sm font-medium text-zinc-700">Nama Lengkap / Studio</label>
@@ -35,30 +36,186 @@
             </div>
         </div>
 
-        <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4 space-y-3">
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+        {{-- Hybrid Task-Based Pricing Config --}}
+        <div class="space-y-5 rounded-2xl border border-zinc-200/80 bg-zinc-50/70 p-5">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <label for="hourly_rate" class="block text-sm font-medium text-zinc-700">Tarif Per Jam Dasar (IDR)</label>
-                    <input
-                        id="hourly_rate"
-                        type="number"
-                        min="10000"
-                        step="10000"
-                        wire:model.live="hourly_rate"
-                        class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
-                    >
-                    @error('hourly_rate') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                </div>
-
-                <div class="rounded-xl border border-zinc-200 bg-white px-4 py-2.5">
-                    <p class="text-[11px] font-medium text-zinc-500">Simulasi Add-On (4 jam × Kompleksitas Medium {{ (float) config('sonex.pricing.complexity_multipliers.medium', 1.25) }}×)</p>
-                    <p class="mt-0.5 text-lg font-bold text-zinc-950 tabular-nums">
-                        {{ \App\Models\Project::formatRupiah($this->sampleAddonEstimate) }}
+                    <p class="text-sm font-bold text-zinc-950">Konfigurasi Hybrid Task-Based Pricing</p>
+                    <p class="mt-0.5 text-xs leading-relaxed text-zinc-500">
+                        Dipakai secara deterministik oleh <code class="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[11px] text-zinc-800">calculate_addon_price()</code>. Perubahan di sini hanya berlaku untuk analisis baru dan <strong>tidak pernah mengubah</strong> nominal add-on yang sudah disetujui sebelumnya.
                     </p>
                 </div>
+                <span class="inline-flex shrink-0 items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                    Fixed-Price Offer
+                </span>
+            </div>
+
+            {{-- Minimum Add-On Fee & Manual Adjustment --}}
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="minimum_addon_fee" class="block text-xs font-semibold text-zinc-700">Minimum Add-On Fee (IDR)</label>
+                    <input
+                        id="minimum_addon_fee"
+                        type="number"
+                        min="0"
+                        step="50000"
+                        wire:model.live="minimum_addon_fee"
+                        class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
+                    >
+                    <p class="mt-1 text-[11px] text-zinc-500">Batas bawah penawaran pekerjaan tambahan agar tugas kecil tetap layak dikerjakan.</p>
+                    @error('minimum_addon_fee') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                </div>
+
+                <div class="flex items-start justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3.5">
+                    <div>
+                        <p class="text-xs font-semibold text-zinc-900">Izinkan Penyesuaian Manual di Approval Center</p>
+                        <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                            Anda selalu memegang kendali akhir untuk menaikkan atau memberi diskon pada penawaran fixed-price sebelum invoice diterbitkan.
+                        </p>
+                    </div>
+                    <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">
+                        <input type="checkbox" wire:model="allow_manual_adjustment" class="peer sr-only">
+                        <div class="h-6 w-11 rounded-full bg-zinc-300 transition peer-checked:bg-zinc-950 after:absolute after:top-1 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-5"></div>
+                    </label>
+                </div>
+            </div>
+
+            {{-- Nilai Dasar per Kategori Pekerjaan --}}
+            <div>
+                <div class="flex items-center justify-between gap-2">
+                    <label class="block text-xs font-semibold text-zinc-700">Nilai Dasar per Kategori Pekerjaan (IDR)</label>
+                    <span class="text-[11px] text-zinc-500">Kosongkan kategori jika ingin selalu input manual</span>
+                </div>
+                <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    @foreach ($categoryDefinitions as $catKey => $catMeta)
+                        <div class="rounded-xl border border-zinc-200 bg-white p-3.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <label for="cat_{{ $catKey }}" class="text-xs font-semibold text-zinc-900">
+                                    {{ $catMeta['label'] }}
+                                </label>
+                                <span class="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+                                    baseline ≤ {{ rtrim(rtrim(number_format((float) ($catMeta['included_hours'] ?? 4), 1, '.', ''), '0'), '.') }}j
+                                </span>
+                            </div>
+                            <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">{{ $catMeta['description'] ?? '' }}</p>
+                            <input
+                                id="cat_{{ $catKey }}"
+                                type="number"
+                                min="0"
+                                step="50000"
+                                wire:model.live="category_fees.{{ $catKey }}"
+                                placeholder="Kosong = tentukan manual"
+                                class="mt-2 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
+                            >
+                            @error("category_fees.{$catKey}") <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p> @enderror
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+
+            {{-- Complexity Multipliers --}}
+            <div>
+                <label class="block text-xs font-semibold text-zinc-700">Multiplier Kompleksitas Teknis</label>
+                <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="rounded-xl border border-zinc-200 bg-white p-3">
+                        <label for="complexity_low" class="block text-xs font-semibold text-zinc-800">Low (Ringan)</label>
+                        <input
+                            id="complexity_low"
+                            type="number"
+                            step="0.05"
+                            min="0.5"
+                            max="3.0"
+                            wire:model.live="complexity_low"
+                            class="mt-1.5 block w-full rounded-lg border border-zinc-300 px-3 py-2 font-mono text-xs font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
+                        >
+                        @error('complexity_low') <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="rounded-xl border border-zinc-200 bg-white p-3">
+                        <label for="complexity_medium" class="block text-xs font-semibold text-zinc-800">Medium (Menengah)</label>
+                        <input
+                            id="complexity_medium"
+                            type="number"
+                            step="0.05"
+                            min="0.5"
+                            max="3.5"
+                            wire:model.live="complexity_medium"
+                            class="mt-1.5 block w-full rounded-lg border border-zinc-300 px-3 py-2 font-mono text-xs font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
+                        >
+                        @error('complexity_medium') <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="rounded-xl border border-zinc-200 bg-white p-3">
+                        <label for="complexity_high" class="block text-xs font-semibold text-zinc-800">High (Tinggi)</label>
+                        <input
+                            id="complexity_high"
+                            type="number"
+                            step="0.05"
+                            min="0.5"
+                            max="4.0"
+                            wire:model.live="complexity_high"
+                            class="mt-1.5 block w-full rounded-lg border border-zinc-300 px-3 py-2 font-mono text-xs font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
+                        >
+                        @error('complexity_high') <p class="mt-1 text-[11px] text-rose-600">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+            </div>
+
+            {{-- Simulasi Kontekstual Fixed-Price --}}
+            <div class="rounded-xl border border-zinc-200 bg-white p-4 space-y-3">
+                <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-xs font-bold text-zinc-900">Simulasi Penawaran Fixed-Price (Live Engine)</p>
+                        <p class="text-[11px] text-zinc-500">Dua fitur dengan nama mirip bisa menghasilkan estimasi berbeda sesuai scope, kompleksitas, effort, dan konteks proyek.</p>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        @if ($simulation['requires_manual_pricing'] ?? false)
+                            <span class="inline-flex rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800 ring-1 ring-inset ring-amber-600/20">
+                                Perlu Input Manual
+                            </span>
+                        @else
+                            <p class="text-lg font-bold text-zinc-950 tabular-nums">
+                                {{ \App\Models\Project::formatRupiah($this->sampleAddonEstimate) }}
+                            </p>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                    <select wire:model.live="sim_task_type" class="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900">
+                        @foreach ($categoryDefinitions as $catKey => $catMeta)
+                            <option value="{{ $catKey }}">{{ $catMeta['label'] }}</option>
+                        @endforeach
+                    </select>
+                    <select wire:model.live="sim_task_scope" class="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900">
+                        <option value="narrow">Scope: Terbatas (0.85×)</option>
+                        <option value="standard">Scope: Standar (1.0×)</option>
+                        <option value="broad">Scope: Luas (1.35×)</option>
+                    </select>
+                    <select wire:model.live="sim_complexity" class="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900">
+                        <option value="low">Kompleksitas: Low</option>
+                        <option value="medium">Kompleksitas: Medium</option>
+                        <option value="high">Kompleksitas: High</option>
+                    </select>
+                    <select wire:model.live="sim_effort_band" class="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-xs text-zinc-900">
+                        <option value="xs">Effort: Ringan (≤2 jam)</option>
+                        <option value="s">Effort: Kecil (~½ hari)</option>
+                        <option value="m">Effort: Menengah (~1 hari)</option>
+                        <option value="l">Effort: Besar (~2 hari)</option>
+                        <option value="xl">Effort: Multi-hari (4+ hari)</option>
+                    </select>
+                </div>
+
+                <label class="inline-flex items-center gap-2 text-xs text-zinc-600">
+                    <input type="checkbox" wire:model.live="sim_tight_deadline" class="rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950">
+                    <span>Simulasikan konteks tenggat mendesak (+15%)</span>
+                </label>
+
+                <p class="rounded-lg bg-zinc-50 px-3 py-2 font-mono text-[11px] text-zinc-700">
+                    {{ $simulation['formula_summary'] ?? '' }}
+                </p>
             </div>
         </div>
 
+        {{-- Gaya Bahasa Default --}}
         <div>
             <label class="block text-sm font-medium text-zinc-700">Gaya Bahasa Default Negosiasi</label>
             <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -77,6 +234,7 @@
             @error('default_tone') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
         </div>
 
+        {{-- Auto-Masking PII --}}
         <div class="flex items-start justify-between gap-4 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4">
             <div>
                 <p class="text-sm font-semibold text-zinc-900">Auto-Masking Data Sensitif (PII)</p>

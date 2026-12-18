@@ -8,6 +8,7 @@ use App\Models\AgentAction;
 use App\Models\Project;
 use App\Services\Chat\ClientPortalAuthService;
 use App\Services\Execution\ActionExecutionService;
+use App\Services\Execution\ApprovalPayload;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -25,7 +26,7 @@ class InvoiceController extends Controller
         $this->authorizeAction($action);
 
         $validated = $request->validate([
-            'fee' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'fee' => ['nullable', 'integer', 'min:1', 'max:1000000000'],
             'tone' => ['nullable', Rule::enum(EmailTone::class)],
         ]);
 
@@ -38,6 +39,13 @@ class InvoiceController extends Controller
         if (array_key_exists('tone', $validated) && $validated['tone'] !== null) {
             $overrides['selected_tone'] = $validated['tone'];
         }
+
+        $resolvedPayload = ApprovalPayload::fromAction($action, $overrides);
+        abort_if(
+            $resolvedPayload->finalFee < 1,
+            422,
+            'Masukkan nominal fixed-price valid lebih dari Rp0 untuk melihat pratinjau invoice PDF.'
+        );
 
         return $this->execution->previewInvoicePdf($action, $overrides);
     }

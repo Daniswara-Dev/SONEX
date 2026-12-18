@@ -154,14 +154,34 @@
 
                     {{-- Add-on items --}}
                     <section>
-                        <h3 class="text-sm font-semibold text-zinc-950">Rincian Add-On</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-semibold text-zinc-950">Rincian Add-On (Fixed-Price)</h3>
+                            @if ($payload->pricingModel === 'hybrid_task_based' && is_array($payload->pricingBreakdown))
+                                <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700">
+                                    {{ $payload->pricingBreakdown['category_label'] ?? 'Hybrid Task-Based' }}
+                                    · Scope {{ $payload->pricingBreakdown['scope_label'] ?? 'Standar' }}
+                                    · {{ strtoupper((string) ($payload->pricingBreakdown['complexity'] ?? 'medium')) }}
+                                </span>
+                            @endif
+                        </div>
+
+                        @if ($payload->requiresManualPricing)
+                            <div class="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                                <strong>Nominal perlu ditentukan manual:</strong> Kategori pekerjaan ini belum memiliki nilai dasar di <em>Pricing &amp; Privasi</em>. Masukkan nominal fixed-price akhir pada kolom biaya di bawah sebelum menyetujui.
+                            </div>
+                        @elseif ($payload->formulaSummary)
+                            <div class="mt-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50 px-3.5 py-2 font-mono text-[11px] text-zinc-700">
+                                {{ $payload->formulaSummary }}
+                            </div>
+                        @endif
+
                         <div class="mt-3 overflow-x-auto rounded-xl border border-zinc-200/80">
                             <table class="min-w-full divide-y divide-zinc-200/80 text-left text-xs">
                                 <thead class="bg-zinc-50/80">
                                     <tr class="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
                                         <th class="px-3.5 py-2.5">Pekerjaan</th>
-                                        <th class="px-3.5 py-2.5 text-right">Jam</th>
-                                        <th class="px-3.5 py-2.5 text-right">Subtotal</th>
+                                        <th class="px-3.5 py-2.5 text-right">Indikasi Effort</th>
+                                        <th class="px-3.5 py-2.5 text-right">Estimasi Fixed</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-zinc-100">
@@ -352,23 +372,34 @@
                                 <h3 class="text-sm font-semibold text-zinc-950">Live Preview Invoice</h3>
                                 <p class="mt-0.5 text-[11px] text-zinc-500">PDF dirender dari data yang sedang Anda edit.</p>
                             </div>
-                            <a
-                                href="{{ $previewUrl }}"
-                                target="_blank"
-                                rel="noopener"
-                                class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50"
-                            >
-                                Buka PDF
-                            </a>
+                            @if ($hasValidPreviewFee)
+                                <a
+                                    href="{{ $previewUrl }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50"
+                                >
+                                    Buka PDF
+                                </a>
+                            @endif
                         </div>
 
                         <div class="bg-zinc-100/70 p-2">
-                            <iframe
-                                key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
-                                src="{{ $previewUrl }}"
-                                class="h-[540px] w-full rounded-lg border border-zinc-200 bg-white"
-                                title="Preview PDF Invoice"
-                            ></iframe>
+                            @if ($hasValidPreviewFee)
+                                <iframe
+                                    key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
+                                    src="{{ $previewUrl }}"
+                                    class="h-[540px] w-full rounded-lg border border-zinc-200 bg-white"
+                                    title="Preview PDF Invoice"
+                                ></iframe>
+                            @else
+                                <div class="flex h-[540px] flex-col items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/70 p-6 text-center">
+                                    <p class="text-sm font-semibold text-amber-950">Pratinjau Invoice Menunggu Nominal Valid</p>
+                                    <p class="mt-1.5 max-w-xs text-xs leading-relaxed text-amber-800">
+                                        Masukkan nominal fixed-price add-on lebih dari Rp0 pada kolom biaya untuk melihat pratinjau PDF dan mengaktifkan persetujuan.
+                                    </p>
+                                </div>
+                            @endif
                         </div>
                     </section>
 

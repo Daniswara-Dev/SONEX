@@ -399,15 +399,22 @@
         </div>
     @endif
 
-    <div class="section-title">Rincian Pekerjaan Tambahan</div>
+    <div class="section-title">Rincian Pekerjaan Tambahan (Fixed-Price Addendum)</div>
+    @php
+        $isHybridInvoice = $payload->pricingModel === 'hybrid_task_based';
+    @endphp
     <table class="items-table">
         <thead>
             <tr>
                 <th style="width: 5%;">No</th>
-                <th style="width: 43%;">Deskripsi Pekerjaan</th>
+                <th style="width: {{ $isHybridInvoice ? '55%' : '43%' }};">Deskripsi Pekerjaan</th>
                 <th style="width: 9%;" class="center">Qty</th>
-                <th style="width: 12%;" class="right">Estimasi Jam</th>
-                <th style="width: 15%;" class="right">Tarif / Jam</th>
+                @if ($isHybridInvoice)
+                    <th style="width: 15%;" class="right">Skema</th>
+                @else
+                    <th style="width: 12%;" class="right">Estimasi Jam</th>
+                    <th style="width: 15%;" class="right">Tarif / Jam</th>
+                @endif
                 <th style="width: 16%;" class="right">Subtotal</th>
             </tr>
         </thead>
@@ -420,20 +427,30 @@
                         @if ($item['description'] !== '')
                             <div class="item-desc">{{ $item['description'] }}</div>
                         @endif
-                        @if (($item['complexity_multiplier'] ?? 0) > 0)
+                        @if ($isHybridInvoice && is_array($payload->pricingBreakdown))
+                            <div class="item-desc">
+                                {{ $payload->pricingBreakdown['category_label'] ?? 'Add-On Scope' }}
+                                · Scope {{ $payload->pricingBreakdown['scope_label'] ?? 'Standar' }}
+                                · Kompleksitas {{ strtoupper((string) ($payload->pricingBreakdown['complexity'] ?? 'medium')) }}
+                            </div>
+                        @elseif (($item['complexity_multiplier'] ?? 0) > 0)
                             <div class="item-desc">Kompleksitas ×{{ rtrim(rtrim(number_format((float) $item['complexity_multiplier'], 2, ',', '.'), '0'), ',') }}</div>
                         @endif
                     </td>
                     <td class="center">{{ rtrim(rtrim(number_format((float) $item['quantity'], 2, ',', '.'), '0'), ',') }}</td>
-                    <td class="right">{{ $hoursLabel((float) $item['estimated_hours']) }}</td>
-                    <td class="right">
-                        {{ $item['hourly_rate'] > 0 ? \App\Models\Project::formatRupiah((int) $item['hourly_rate']) : '—' }}
-                    </td>
+                    @if ($isHybridInvoice)
+                        <td class="right">Fixed-Price</td>
+                    @else
+                        <td class="right">{{ $hoursLabel((float) $item['estimated_hours']) }}</td>
+                        <td class="right">
+                            {{ $item['hourly_rate'] > 0 ? \App\Models\Project::formatRupiah((int) $item['hourly_rate']) : '—' }}
+                        </td>
+                    @endif
                     <td class="right">{{ \App\Models\Project::formatRupiah((int) $item['subtotal']) }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" class="center">Belum ada rincian item add-on.</td>
+                    <td colspan="{{ $isHybridInvoice ? 5 : 6 }}" class="center">Belum ada rincian item add-on.</td>
                 </tr>
             @endforelse
         </tbody>
