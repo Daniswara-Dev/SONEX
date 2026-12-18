@@ -59,6 +59,10 @@ const IDENTITY_PREFIX = 'sonex_e2ee_id_v1_';
 const ROOM_KEY_PREFIX = 'sonex_e2ee_rk_v1_';
 const PIN_PREFIX = 'sonex_e2ee_pin_v1_';
 
+// In-memory-only plaintext cache per tab & scope (never written to localStorage/server).
+// Survives Livewire morphs or project switching within the same tab without losing decrypted bubbles.
+const memoryDecryptedCache = new Map();
+
 export const SonexE2EE = {
     isSupported() {
         return getCrypto() !== null;
@@ -324,13 +328,28 @@ export const SonexE2EE = {
  * Shared Alpine.js controller factory for Freelancer (/chat) and Client (/c/{token}) E2EE rooms.
  * Exported as a standalone function so Node.js tests can exercise SEC-02 recovery & SEC-03 TOFU pinning.
  */
-export function createE2eeRoomController(initialState, deps = {}) {
+export function createE2eeRoomController(initialState = null, deps = {}) {
     const storage = deps.storage || null;
+    const useMemoryCache = !deps.storage;
+
+    const readCachedMap = (scope) => {
+        if (!useMemoryCache || !scope) {
+            return {};
+        }
+        return { ...(memoryDecryptedCache.get(scope) || {}) };
+    };
+
+    const writeCachedMap = (scope, map) => {
+        if (!useMemoryCache || !scope) {
+            return;
+        }
+        memoryDecryptedCache.set(scope, { ...map });
+    };
 
     return {
-        role: initialState.role, // 'freelancer' | 'client'
-        scope: initialState.scope,
-        projectId: initialState.projectId,
+        role: initialState?.role || null, // 'freelancer' | 'client'
+        scope: initialState?.scope || null,
+        projectId: initialState?.projectId || null,
         e2eeReady: false,
         e2eeError: null,
         e2eeWarning: null,
@@ -340,22 +359,58 @@ export function createE2eeRoomController(initialState, deps = {}) {
         draft: '',
         sending: false,
         resettingE2ee: false,
-        decryptedMap: {},
+        decryptedMap: readCachedMap(initialState?.scope),
         selectedMessageIds: [],
         analyzingAi: false,
         copiedLink: false,
         lastState: initialState,
+        _syncChain: Promise.resolve(),
 
         async init() {
-            await this.syncCryptoAndDecrypt(initialState);
+            const bootState = initialState || this.$wire?.e2eeState || null;
+            if (bootState) {
+                this.role = bootState.role;
+                this.scope = bootState.scope;
+                this.projectId = bootState.projectId;
+                this.decryptedMap = readCachedMap(bootState.scope);
+                await this.queueSync(bootState);
+            }
 
             if (typeof this.$watch === 'function') {
-                this.$watch('$wire.e2eeState', async (nextState) => {
+                this.$watch('$wire.e2eeState', (nextState) => {
                     if (nextState) {
-                        await this.syncCryptoAndDecrypt(nextState);
+                        this.queueSync(nextState);
+                    }
+                });
+                this.$watch('$wire.e2eeState.messages', () => {
+                    if (this.$wire?.e2eeState) {
+                        this.queueSync(this.$wire.e2eeState);
                     }
                 });
             }
+        },
+
+        onStateEvent(nextState) {
+            if (!nextState) {
+                return;
+            }
+            if (this.projectId && nextState.projectId !== this.projectId) {
+                return;
+            }
+            if (this.scope && nextState.scope !== this.scope) {
+                return;
+            }
+            this.queueSync(nextState);
+        },
+
+        queueSync(nextState) {
+            const snapshot = nextState ? { ...nextState, messages: Array.isArray(nextState.messages) ? [...nextState.messages] : [] } : null;
+            this._syncChain = this._syncChain
+                .then(() => this.syncCryptoAndDecrypt(snapshot))
+                .catch((err) => {
+                    this.e2eeError = err?.message || 'Gagal menyinkronkan enkripsi End-to-End.';
+                });
+            return this._syncChain;
         },
 
         async syncCryptoAndDecrypt(state) {
@@ -364,6 +419,7 @@ export function createE2eeRoomController(initialState, deps = {}) {
             }
 
             this.lastState = state;
+            this.role = state.role || this.role;
             this.scope = state.scope;
             this.projectId = state.projectId;
 
@@ -505,7 +561,7 @@ export function createE2eeRoomController(initialState, deps = {}) {
 
                 // 4. Decrypt encrypted messages locally in browser memory (delta-friendly!)
                 if (roomKey && Array.isArray(state.messages)) {
-                    const nextMap = { ...this.decryptedMap };
+                    const nextMap = { ...readCachedMap(this.scope), ...this.decryptedMap };
                     for (const msg of state.messages) {
                         if (!msg || !msg.id || nextMap[msg.id] !== undefined) {
                             continue;
@@ -524,6 +580,7 @@ export function createE2eeRoomController(initialState, deps = {}) {
                         }
                     }
                     this.decryptedMap = nextMap;
+                    writeCachedMap(this.scope, nextMap);
                 }
             } catch (err) {
                 this.e2eeError = err?.message || 'Gagal menyiapkan enkripsi End-to-End.';
@@ -598,6 +655,10 @@ export function createE2eeRoomController(initialState, deps = {}) {
             }
 
             if (!this.e2eeReady) {
+                if (this.role === 'client' && this.lastState?.roomInitialized) {
+                    this.e2eeError = 'Menunggu sinkronisasi kunci E2EE dari freelancer selesai. Tunggu beberapa detik lalu coba kirim lagi.';
+                    return;
+                }
                 if (!SonexE2EE.getRoomKeyBase64(this.scope, storage)) {
                     SonexE2EE.generateRoomKeyBase64(this.scope, storage);
                     this.e2eeReady = true;
@@ -611,7 +672,9 @@ export function createE2eeRoomController(initialState, deps = {}) {
                 const payload = await SonexE2EE.encryptMessage(this.scope, text, storage);
                 const savedId = await this.$wire.sendEncryptedMessage(payload.ciphertext, payload.iv);
                 if (savedId) {
-                    this.decryptedMap = { ...this.decryptedMap, [savedId]: text };
+                    const nextMap = { ...this.decryptedMap, [savedId]: text };
+                    this.decryptedMap = nextMap;
+                    writeCachedMap(this.scope, nextMap);
                 }
                 this.draft = '';
                 if (typeof this.$nextTick === 'function') {
@@ -682,7 +745,7 @@ export function createE2eeRoomController(initialState, deps = {}) {
 
 if (typeof window !== 'undefined') {
     window.SonexE2EE = SonexE2EE;
-    window.sonexE2eeRoom = function (initialState) {
+    window.sonexE2eeRoom = function (initialState = null) {
         return createE2eeRoomController(initialState);
     };
 }

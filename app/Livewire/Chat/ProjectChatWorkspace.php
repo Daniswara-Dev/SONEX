@@ -576,6 +576,8 @@ class ProjectChatWorkspace extends Component
             'freelancerPublicKey' => $project->freelancer_chat_public_key,
             'messages' => $messages,
         ];
+
+        $this->dispatch('sonex-e2ee-state', state: $this->e2eeState);
     }
 
     private function hydrateFromAction(AgentAction $action): void

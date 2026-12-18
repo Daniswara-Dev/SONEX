@@ -101,7 +101,8 @@
                 <section
                     wire:key="e2ee-room-freelancer-{{ $activeProject->id }}"
                     wire:poll.2500ms="pollRoom"
-                    x-data="sonexE2eeRoom(@js($e2eeState))"
+                    x-data="sonexE2eeRoom()"
+                    x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
                     class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-5 xl:h-[740px]"
                 >
@@ -354,7 +355,7 @@
                                             <span class="text-[10px] text-zinc-400">{{ $msg->created_at?->format('H:i') }}</span>
                                         </div>
 
-                                        <div class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                        <div wire:ignore class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
 
                                         <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
                                             <div class="flex items-center gap-1.5">
@@ -387,7 +388,7 @@
                                 {{-- Bubble Pesan Freelancer (Kanan) --}}
                                 <div wire:key="chat-msg-{{ $msg->id }}" class="flex justify-end">
                                     <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
-                                        <div class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                        <div wire:ignore class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                         <div class="mt-1.5 flex items-center justify-end gap-2 text-[10px] text-zinc-400">
                                             <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
                                             <span>· {{ $msg->read_by_client_at ? 'Dibaca klien' : 'Terkirim' }}</span>
