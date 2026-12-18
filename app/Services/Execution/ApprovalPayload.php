@@ -34,6 +34,10 @@ final class ApprovalPayload
         public readonly string $scopeTitle,
         public readonly string $scopeDescription,
         public readonly float $totalHours,
+        public readonly string $pricingModel = 'hybrid_task_based',
+        public readonly ?array $pricingBreakdown = null,
+        public readonly ?string $formulaSummary = null,
+        public readonly bool $requiresManualPricing = false,
     ) {}
 
     public static function fromAction(AgentAction $action, array $edits = []): self
@@ -139,6 +143,16 @@ final class ApprovalPayload
 
         $comparison = self::normalizeComparison($comparison, $action);
 
+        $pricingModel = (string) (data_get($payload, 'pricing_model')
+            ?? (data_get($payload, 'pricing_breakdown') ? 'hybrid_task_based' : 'legacy_effort_fallback'));
+        $pricingBreakdown = is_array(data_get($payload, 'pricing_breakdown'))
+            ? data_get($payload, 'pricing_breakdown')
+            : null;
+        $formulaSummary = is_string(data_get($payload, 'formula_summary'))
+            ? trim((string) data_get($payload, 'formula_summary'))
+            : null;
+        $requiresManualPricing = (bool) data_get($payload, 'requires_manual_pricing', false);
+
         return new self(
             tone: $tone,
             drafts: $drafts,
@@ -152,6 +166,10 @@ final class ApprovalPayload
             scopeTitle: self::scopeTitle($items, $action),
             scopeDescription: self::scopeDescription($items, $action, $notes),
             totalHours: self::totalHours($items),
+            pricingModel: $pricingModel,
+            pricingBreakdown: $pricingBreakdown,
+            formulaSummary: $formulaSummary !== '' ? $formulaSummary : null,
+            requiresManualPricing: $requiresManualPricing,
         );
     }
 
@@ -174,6 +192,10 @@ final class ApprovalPayload
     public function applyToPayload(array $payload): array
     {
         $payload['final_addon_fee'] = $this->finalFee;
+        $payload['requires_manual_pricing'] = false;
+        if (($payload['pricing_status'] ?? null) === 'needs_manual_quote') {
+            $payload['pricing_status'] = 'manual_quote_approved';
+        }
         $payload['execution'] = [
             'selected_tone' => $this->tone->value,
             'email_subject' => $this->subject,
@@ -181,6 +203,9 @@ final class ApprovalPayload
             'final_addon_fee' => $this->finalFee,
             'notes' => $this->notes,
             'invoice_number' => $this->invoiceNumber,
+            'pricing_model' => $this->pricingModel,
+            'pricing_breakdown' => $this->pricingBreakdown,
+            'formula_summary' => $this->formulaSummary,
             'approved_at' => now()->toIso8601String(),
         ];
 
@@ -366,6 +391,18 @@ final class ApprovalPayload
         array $items,
         array $edits,
     ): int {
+        // Guardrail Manual Pricing: jika aksi menunggu input harga manual dan belum ada
+        // nominal eksplisit dari freelancer maupun snapshot eksekusi, kembalikan 0 agar
+        // tidak pernah jatuh ke fallback field lama.
+        if (
+            (bool) data_get($payload, 'requires_manual_pricing', false)
+            && ! array_key_exists('final_addon_fee', $edits)
+            && ! isset($execution['final_addon_fee'])
+            && (int) $action->final_addon_fee <= 0
+        ) {
+            return 0;
+        }
+
         $candidates = [
             array_key_exists('final_addon_fee', $edits) ? $edits['final_addon_fee'] : null,
             $execution['final_addon_fee'] ?? null,

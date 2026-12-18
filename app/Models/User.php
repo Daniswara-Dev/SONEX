@@ -18,6 +18,7 @@ use Illuminate\Notifications\Notifiable;
     'password',
     'profession',
     'hourly_rate',
+    'pricing_config',
     'default_tone',
     'auto_mask_pii',
 ])]
@@ -33,6 +34,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'hourly_rate' => 'integer',
+            'pricing_config' => 'array',
             'default_tone' => EmailTone::class,
             'auto_mask_pii' => 'boolean',
         ];
@@ -66,5 +68,17 @@ class User extends Authenticatable
     public function formattedHourlyRate(): string
     {
         return 'Rp'.number_format((int) $this->hourly_rate, 0, ',', '.');
+    }
+
+    public function pricingProfile(): \App\Services\Pricing\PricingProfile
+    {
+        return \App\Services\Pricing\PricingProfile::fromUser($this);
+    }
+
+    public function formattedMinimumAddonFee(): string
+    {
+        $minimum = $this->pricingProfile()->minimumAddonFee;
+
+        return 'Rp'.number_format($minimum, 0, ',', '.');
     }
 }

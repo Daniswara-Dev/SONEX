@@ -68,9 +68,10 @@ class Phase1FoundationTest extends TestCase
 
         $user = User::factory()->create(['hourly_rate' => 100000]);
 
+        // Default simulation: feature_module (Rp850.000) × standard (1.0) × medium (1.3) = Rp1.105.000 -> Rp1.150.000
         Livewire::actingAs($user)
             ->test(RateCardSettings::class)
-            ->assertSee('Rp550.000');
+            ->assertSee('Rp1.150.000');
     }
 
     public function test_user_can_update_rate_card_and_privacy_settings(): void

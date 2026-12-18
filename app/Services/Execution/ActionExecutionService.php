@@ -73,7 +73,11 @@ class ActionExecutionService
                 throw ApprovalExecutionException::notExecutable($locked->status);
             }
 
+            $this->assertValidExplicitFeeEdit($userEdits);
+
             $payload = ApprovalPayload::fromAction($locked, $userEdits);
+
+            $this->assertValidResolvedFee($payload);
 
             $locked->forceFill([
                 'status' => ActionStatus::APPROVED,
@@ -276,6 +280,64 @@ class ActionExecutionService
 
         if ((int) $action->project?->user_id !== (int) $user->getKey()) {
             throw new AuthorizationException('Anda tidak berhak mengakses aksi agen ini.');
+        }
+    }
+
+    /**
+     * Guardrail Manual Pricing: tolak nilai eksplisit null, kosong, non-integer, negatif, atau Rp0
+     * pada setiap jalur eksekusi (termasuk pemanggilan service langsung di luar Livewire).
+     *
+     * @param  array<string, mixed>  $userEdits
+     */
+    private function assertValidExplicitFeeEdit(array $userEdits): void
+    {
+        if (! array_key_exists('final_addon_fee', $userEdits)) {
+            return;
+        }
+
+        $raw = $userEdits['final_addon_fee'];
+
+        if ($raw === null || is_bool($raw) || is_array($raw) || is_object($raw)) {
+            throw ApprovalExecutionException::invalid(
+                'Nominal fixed-price add-on wajib diisi dengan angka valid lebih dari Rp0.'
+            );
+        }
+
+        if (is_string($raw)) {
+            $trimmed = trim($raw);
+            if ($trimmed === '' || preg_match('/^-?\d+$/', $trimmed) !== 1) {
+                throw ApprovalExecutionException::invalid(
+                    'Nominal fixed-price add-on tidak valid. Masukkan bilangan bulat Rupiah lebih dari Rp0.'
+                );
+            }
+            $value = (int) $trimmed;
+        } elseif (is_int($raw)) {
+            $value = $raw;
+        } else {
+            throw ApprovalExecutionException::invalid(
+                'Nominal fixed-price add-on harus berupa bilangan bulat Rupiah.'
+            );
+        }
+
+        if ($value < 1 || $value > 1_000_000_000) {
+            throw ApprovalExecutionException::invalid(
+                'Nominal fixed-price add-on harus berada antara Rp1 hingga Rp1.000.000.000.'
+            );
+        }
+    }
+
+    private function assertValidResolvedFee(ApprovalPayload $payload): void
+    {
+        if ($payload->finalFee < 1 || $payload->finalFee > 1_000_000_000) {
+            if ($payload->requiresManualPricing) {
+                throw ApprovalExecutionException::invalid(
+                    'Nominal fixed-price add-on wajib diisi lebih dari Rp0 sebelum persetujuan dan penerbitan invoice.'
+                );
+            }
+
+            throw ApprovalExecutionException::invalid(
+                'Nominal biaya add-on final harus lebih dari Rp0 sebelum persetujuan dapat dieksekusi.'
+            );
         }
     }
 

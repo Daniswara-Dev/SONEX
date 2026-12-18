@@ -91,11 +91,17 @@ class ApprovalDetailModal extends Component
     }
 
     #[Computed]
+    public function hasValidPreviewFee(): bool
+    {
+        return is_numeric($this->finalAddonFee) && (int) $this->finalAddonFee >= 1;
+    }
+
+    #[Computed]
     public function previewUrl(): string
     {
         return route('approvals.preview-pdf', [
             'action' => $this->actionId,
-            'fee' => max(0, (int) $this->finalAddonFee),
+            'fee' => max(1, (int) $this->finalAddonFee),
             'tone' => $this->tone,
             'v' => $this->previewVersion,
         ]);
@@ -125,7 +131,9 @@ class ApprovalDetailModal extends Component
 
     public function updatedFinalAddonFee(mixed $value): void
     {
-        $this->finalAddonFee = min(1000000000, max(0, (int) $value));
+        if (is_numeric($value) && (int) $value >= 1) {
+            $this->finalAddonFee = min(1000000000, (int) $value);
+        }
         $this->previewVersion++;
     }
 
@@ -237,6 +245,7 @@ class ApprovalDetailModal extends Component
             'itemsSubtotal' => $itemsSubtotal,
             'adjustment' => max(0, (int) $this->finalAddonFee) - $itemsSubtotal,
             'previewUrl' => $this->previewUrl,
+            'hasValidPreviewFee' => $this->hasValidPreviewFee,
             'isEditable' => $this->isEditable,
         ]);
     }

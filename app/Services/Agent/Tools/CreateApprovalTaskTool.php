@@ -135,7 +135,9 @@ class CreateApprovalTaskTool implements AgentToolInterface
         // Guarantee deterministic pricing even if LLM skipped calculate_addon_price or drifted
         if ($lastCalculation === null) {
             $lastCalculation = $this->priceCalculator->execute([
-                'estimated_hours' => $arguments['estimated_hours'] ?? 2,
+                'task_type' => $arguments['task_type'] ?? 'feature_module',
+                'task_scope' => $arguments['task_scope'] ?? 'standard',
+                'estimated_hours' => $arguments['estimated_hours'] ?? 4,
                 'complexity' => $arguments['complexity'] ?? 'medium',
                 'line_items' => $arguments['out_of_scope_items'] ?? [],
             ], ['project' => $project]);
@@ -202,10 +204,21 @@ class CreateApprovalTaskTool implements AgentToolInterface
                 'estimated_hours' => $item['estimated_hours'],
                 'fee' => $item['fee'],
             ], $normalizedItems),
+            'pricing_model' => $lastCalculation['pricing_model'] ?? 'hybrid_task_based',
+            'pricing_status' => $lastCalculation['pricing_status'] ?? 'calculated',
+            'requires_manual_pricing' => (bool) ($lastCalculation['requires_manual_pricing'] ?? false),
+            'task_type' => $lastCalculation['task_type'] ?? null,
+            'task_type_label' => $lastCalculation['task_type_label'] ?? null,
+            'task_scope' => $lastCalculation['task_scope'] ?? null,
+            'task_scope_label' => $lastCalculation['task_scope_label'] ?? null,
+            'effort_band' => $lastCalculation['effort_band'] ?? null,
             'estimated_hours' => $estimatedHours,
             'hourly_rate' => $hourlyRate,
             'complexity' => $complexity,
             'complexity_multiplier' => $multiplier,
+            'context_multiplier' => $lastCalculation['context_multiplier'] ?? 1.0,
+            'pricing_breakdown' => $lastCalculation['pricing_breakdown'] ?? null,
+            'pricing_snapshot' => $lastCalculation['pricing_snapshot'] ?? null,
             'formula_summary' => $lastCalculation['formula_summary'] ?? null,
             'suggested_fee' => $finalFee,
             'due_date' => now()->addDays(7)->toDateString(),
