@@ -213,15 +213,6 @@
                             Auto-Mask PII: {{ $user->auto_mask_pii ? 'Aktif' : 'Nonaktif' }}
                         </span>
                     @endif
-                    <a
-                        href="{{ route('projects.intake') }}"
-                        class="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 sm:text-sm"
-                    >
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                        </svg>
-                        <span>Audit Brief Baru</span>
-                    </a>
                 </div>
             </header>
 
