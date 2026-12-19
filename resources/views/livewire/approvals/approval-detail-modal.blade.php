@@ -96,9 +96,9 @@
                 </div>
             @enderror
 
-            <div class="grid grid-cols-1 gap-0 lg:grid-cols-[1.02fr_0.98fr]">
+            <div class="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)]">
                 {{-- Left: Context + Email Editor --}}
-                <div class="space-y-6 border-b border-zinc-200/80 px-5 py-5 lg:border-r lg:border-b-0">
+                <div class="min-w-0 space-y-6 border-b border-zinc-200/80 px-5 py-5 lg:border-r lg:border-b-0">
                     {{-- Side-by-side comparison --}}
                     <section>
                         <div class="flex items-center justify-between gap-2">
@@ -111,7 +111,7 @@
                         </div>
 
                         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                            <div class="min-w-0 break-words rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Kesepakatan Awal</p>
                                 <div class="mt-1.5 text-xs leading-relaxed text-zinc-700">
                                     @if (is_array($agreedScope) && $agreedScope !== [])
@@ -128,7 +128,7 @@
                                 </div>
                             </div>
 
-                            <div class="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
+                            <div class="min-w-0 break-words rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-amber-700 uppercase">Permintaan Baru</p>
                                 <div class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-amber-950">
                                     {{ trim($newRequestText) !== '' ? $newRequestText : 'Tidak ada detail permintaan pada payload.' }}
@@ -143,11 +143,11 @@
                         @endif
 
                         @if ($comparison !== [])
-                            <details class="mt-3 rounded-xl border border-zinc-200/80 bg-white">
+                            <details class="mt-3 min-w-0 overflow-hidden rounded-xl border border-zinc-200/80 bg-white">
                                 <summary class="cursor-pointer px-3.5 py-2.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900">
                                     Lihat data perbandingan lengkap
                                 </summary>
-                                <pre class="max-h-56 overflow-auto border-t border-zinc-100 bg-zinc-50/70 px-3.5 py-3 font-mono text-[10px] leading-relaxed text-zinc-600">{{ $payload->comparisonJson() }}</pre>
+                                <pre class="max-h-56 w-full max-w-full overflow-auto whitespace-pre-wrap break-words border-t border-zinc-100 bg-zinc-50/70 px-3.5 py-3 font-mono text-[10px] leading-relaxed text-zinc-600">{{ $payload->comparisonJson() }}</pre>
                             </details>
                         @endif
                     </section>
@@ -354,18 +354,18 @@
                         {{-- Read-only email snapshot --}}
                         <section class="space-y-3">
                             <h3 class="text-sm font-semibold text-zinc-950">Email yang Dikirim</h3>
-                            <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                            <div class="min-w-0 break-words rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Subjek</p>
                                 <p class="mt-1 text-sm font-semibold text-zinc-900">{{ $emailSubject }}</p>
                                 <p class="mt-3 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Isi</p>
-                                <pre class="mt-1 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-700">{{ $emailBody }}</pre>
+                                <pre class="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-zinc-700">{{ $emailBody }}</pre>
                             </div>
                         </section>
                     @endif
                 </div>
 
                 {{-- Right: PDF Preview + Summary + Actions --}}
-                <div class="space-y-5 bg-zinc-50/50 px-5 py-5">
+                <div class="min-w-0 space-y-5 bg-zinc-50/50 px-5 py-5">
                     <section class="rounded-2xl border border-zinc-200/80 bg-white shadow-2xs">
                         <div class="flex items-center justify-between gap-3 border-b border-zinc-200/80 px-4 py-3">
                             <div>

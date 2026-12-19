@@ -136,7 +136,7 @@
                             </span>
                         @endif
 
-                        <div class="rounded-xl border {{ $log->status === 'waiting_hitl' ? 'border-amber-200 bg-amber-50/50' : ($log->status === 'failed' ? 'border-rose-200 bg-rose-50/40' : 'border-zinc-200/70 bg-white') }} p-3">
+                        <div class="min-w-0 rounded-xl border {{ $log->status === 'waiting_hitl' ? 'border-amber-200 bg-amber-50/50' : ($log->status === 'failed' ? 'border-rose-200 bg-rose-50/40' : 'border-zinc-200/70 bg-white') }} p-3">
                             <div class="flex items-start justify-between gap-2">
                                 <p class="text-xs font-semibold leading-snug text-zinc-900">
                                     <span class="mr-1 font-mono text-[11px] text-zinc-400">{{ str_pad((string) $log->step_order, 2, '0', STR_PAD_LEFT) }}</span>
@@ -185,8 +185,8 @@
                             </div>
 
                             @if (! empty($log->detail))
-                                <div x-show="open" style="display: none;" class="mt-2.5 overflow-x-auto rounded-lg bg-zinc-950 p-2.5">
-                                    <pre x-ref="jsonPayload" class="font-mono text-[11px] leading-relaxed text-zinc-200">{{ json_encode($log->detail, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
+                                <div x-show="open" style="display: none;" class="mt-2.5 max-w-full overflow-x-auto rounded-lg bg-zinc-950 p-2.5">
+                                    <pre x-ref="jsonPayload" class="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-zinc-200">{{ json_encode($log->detail, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
                                 </div>
                             @endif
                         </div>
