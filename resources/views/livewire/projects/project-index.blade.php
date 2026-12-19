@@ -18,6 +18,8 @@
         </a>
     </div>
 
+    <x-toast />
+
     <div class="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-2xs">
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div class="lg:col-span-2">
@@ -88,11 +90,14 @@
 
         <div class="divide-y divide-zinc-100">
             @forelse ($projects as $project)
-                <a
-                    href="{{ route('projects.show', $project) }}"
+                <div
+                    wire:key="project-row-{{ $project->id }}"
                     class="flex flex-col gap-4 px-5 py-4 transition hover:bg-zinc-50/70 sm:flex-row sm:items-center sm:justify-between"
                 >
-                    <div class="min-w-0 space-y-1.5">
+                    <a
+                        href="{{ route('projects.show', $project) }}"
+                        class="min-w-0 flex-1 space-y-1.5"
+                    >
                         <div class="flex flex-wrap items-center gap-2">
                             <h4 class="truncate text-sm font-semibold text-zinc-950">{{ $project->title }}</h4>
                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold {{ $project->risk_level->badgeClasses() }}">
@@ -114,9 +119,9 @@
                                 · Tenggat {{ $project->deadline->format('d M Y') }}
                             @endif
                         </p>
-                    </div>
+                    </a>
 
-                    <div class="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+                    <div class="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
                         <div class="text-left sm:text-right">
                             <p class="text-sm font-bold text-zinc-950 tabular-nums">
                                 {{ \App\Models\Project::formatRupiah($project->total_budget) }}
@@ -129,11 +134,27 @@
                                 <p class="text-[11px] text-zinc-400">Belum ada add-on</p>
                             @endif
                         </div>
-                        <span class="rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-700">
-                            Detail →
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <a
+                                href="{{ route('projects.show', $project) }}"
+                                class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
+                            >
+                                Detail →
+                            </a>
+                            <button
+                                type="button"
+                                wire:click="deleteProject({{ $project->id }})"
+                                wire:confirm="Hapus proyek dan brief ini secara permanen beserta seluruh baseline, chat klien, riwayat agen, dan invoice terkait? Tindakan ini tidak dapat dibatalkan."
+                                wire:loading.attr="disabled"
+                                wire:target="deleteProject({{ $project->id }})"
+                                class="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50 disabled:opacity-60"
+                            >
+                                <span wire:loading.remove wire:target="deleteProject({{ $project->id }})">Hapus</span>
+                                <span wire:loading wire:target="deleteProject({{ $project->id }})">Menghapus…</span>
+                            </button>
+                        </div>
                     </div>
-                </a>
+                </div>
             @empty
                 <div class="px-5 py-14 text-center">
                     <p class="text-sm font-semibold text-zinc-900">Tidak ada proyek yang cocok</p>

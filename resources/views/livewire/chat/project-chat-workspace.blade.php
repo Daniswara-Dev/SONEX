@@ -101,7 +101,8 @@
                 <section
                     wire:key="e2ee-room-freelancer-{{ $activeProject->id }}"
                     wire:poll.2500ms="pollRoom"
-                    x-data="sonexE2eeRoom(@js($e2eeState))"
+                    x-data="sonexE2eeRoom()"
+                    x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
                     class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs xl:col-span-5 xl:h-[740px]"
                 >
@@ -140,6 +141,21 @@
                                         </svg>
                                         <span x-text="copiedLink ? 'Tersalin!' : 'Link Klien'"></span>
                                     </button>
+
+                                    <button
+                                        type="button"
+                                        wire:click="sendClientPortalInvitation"
+                                        wire:loading.attr="disabled"
+                                        wire:target="sendClientPortalInvitation"
+                                        class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 transition hover:border-emerald-600 hover:bg-emerald-100 disabled:opacity-60"
+                                        title="Kirim link undangan ke email klien"
+                                    >
+                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                        </svg>
+                                        <span wire:loading.remove wire:target="sendClientPortalInvitation">Kirim Undangan</span>
+                                        <span wire:loading wire:target="sendClientPortalInvitation">Mengirim...</span>
+                                    </button>
                                 @endif
 
                                 <button
@@ -161,14 +177,29 @@
                                     <p class="font-semibold text-zinc-900">Proteksi 1x OTP Gmail + Pengikatan Perangkat</p>
                                     <p class="text-[11px] text-zinc-500">Hanya pemilik inbox <span class="font-mono text-zinc-700">{{ $activeProject->client_email }}</span> yang bisa mendaftarkan perangkat baru.</p>
                                 </div>
-                                <button
-                                    type="button"
-                                    wire:click="resetPortalLink"
-                                    wire:confirm="Reset link portal dan cabut seluruh perangkat klien yang sedang terhubung?"
-                                    class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
-                                >
-                                    Reset Link & Cabut Semua
-                                </button>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="if (window.confirm('Buat kunci sesi E2EE baru? Pesan lama yang memakai kunci sebelumnya tidak bisa dibaca ulang, tetapi chat baru akan langsung aktif.')) resetRoomEncryption()"
+                                        :disabled="resettingE2ee"
+                                        class="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-50 disabled:opacity-60"
+                                    >
+                                        <span x-text="resettingE2ee ? 'Mereset...' : 'Reset Ruang E2EE'"></span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="resetPortalLink"
+                                        wire:confirm="Reset link portal dan cabut seluruh perangkat klien yang sedang terhubung?"
+                                        class="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
+                                    >
+                                        Reset Link & Cabut Semua
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px]">
+                                <span class="text-zinc-500">Fingerprint Kunci E2EE Anda (verifikasi out-of-band):</span>
+                                <span class="font-mono font-semibold text-zinc-900" x-text="myFingerprint || 'Menyiapkan...'"></span>
                             </div>
 
                             @if ($portalUrl)
@@ -212,6 +243,31 @@
 
                     <template x-if="e2eeError">
                         <div class="mx-4 mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                    </template>
+
+                    <template x-if="e2eeWarning">
+                        <div class="mx-4 mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                            <span x-text="e2eeWarning"></span>
+                            <button type="button" @click="e2eeWarning = null" class="shrink-0 font-bold text-amber-700 hover:text-amber-950">✕</button>
+                        </div>
+                    </template>
+
+                    <template x-if="peerKeyAlert">
+                        <div class="mx-4 mt-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+                            <p class="font-bold" x-text="'Peringatan Keamanan TOFU: ' + peerKeyAlert.label"></p>
+                            <p class="mt-1 text-[11px] leading-relaxed">
+                                Fingerprint lama: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.expectedFingerprint"></code>
+                                · Baru: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.receivedFingerprint"></code>.
+                                Konfirmasikan ke klien secara terpisah (mis. WhatsApp/telepon) sebelum mempercayai kunci baru.
+                            </p>
+                            <button
+                                type="button"
+                                @click="confirmPeerKeyChange()"
+                                class="mt-2 rounded-lg bg-rose-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-800"
+                            >
+                                Verifikasi & Percayai Kunci Baru
+                            </button>
+                        </div>
                     </template>
 
                     {{-- Multi-bubble AI Analysis Action Bar --}}
@@ -299,7 +355,7 @@
                                             <span class="text-[10px] text-zinc-400">{{ $msg->created_at?->format('H:i') }}</span>
                                         </div>
 
-                                        <div class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                        <div wire:ignore class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
 
                                         <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
                                             <div class="flex items-center gap-1.5">
@@ -332,7 +388,7 @@
                                 {{-- Bubble Pesan Freelancer (Kanan) --}}
                                 <div wire:key="chat-msg-{{ $msg->id }}" class="flex justify-end">
                                     <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
-                                        <div class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                        <div wire:ignore class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                         <div class="mt-1.5 flex items-center justify-end gap-2 text-[10px] text-zinc-400">
                                             <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
                                             <span>· {{ $msg->read_by_client_at ? 'Dibaca klien' : 'Terkirim' }}</span>

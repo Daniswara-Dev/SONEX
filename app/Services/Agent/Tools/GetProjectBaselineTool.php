@@ -22,14 +22,14 @@ class GetProjectBaselineTool implements AgentToolInterface
 
     public function label(): string
     {
-        return 'Membaca baseline kesepakatan proyek & rate card dari database';
+        return 'Membaca baseline kesepakatan proyek & konfigurasi pricing dari database';
     }
 
     public function declaration(): array
     {
         return [
             'name' => $this->name(),
-            'description' => 'Mengambil data kesepakatan awal proyek dari database MySQL: daftar deliverable baseline, add-on yang sudah disetujui, batas revisi, tenggat waktu, budget awal, ringkasan brief, dan tarif per jam (hourly_rate) freelancer.',
+            'description' => 'Mengambil data kesepakatan awal proyek dari database MySQL: daftar deliverable baseline, add-on yang sudah disetujui, batas revisi, tenggat waktu, budget awal, ringkasan brief, dan profil Hybrid Task-Based Pricing freelancer.',
             'parameters' => [
                 'type' => 'OBJECT',
                 'properties' => [
@@ -71,7 +71,8 @@ class GetProjectBaselineTool implements AgentToolInterface
             $clientEmail = $masker->mask($clientEmail);
         }
 
-        $hourlyRate = (int) ($project->user?->hourly_rate ?: config('sonex.pricing.default_hourly_rate', 150000));
+        $pricingProfile = \App\Services\Pricing\PricingProfile::fromUser($project->user);
+        $hourlyRate = $pricingProfile->legacyHourlyRate;
         $remainingRevisions = max(0, (int) $project->max_revisions - (int) $project->used_revisions);
 
         return [
@@ -106,6 +107,7 @@ class GetProjectBaselineTool implements AgentToolInterface
                 'profession' => $project->user?->profession ?? 'Freelancer Digital',
                 'hourly_rate' => $hourlyRate,
                 'hourly_rate_formatted' => Project::formatRupiah($hourlyRate),
+                'pricing_profile' => $pricingProfile->toToolSummary(),
                 'default_tone' => $project->user?->default_tone?->value ?? 'professional',
             ],
         ];

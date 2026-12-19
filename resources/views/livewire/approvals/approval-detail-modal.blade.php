@@ -96,9 +96,9 @@
                 </div>
             @enderror
 
-            <div class="grid grid-cols-1 gap-0 lg:grid-cols-[1.02fr_0.98fr]">
+            <div class="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)]">
                 {{-- Left: Context + Email Editor --}}
-                <div class="space-y-6 border-b border-zinc-200/80 px-5 py-5 lg:border-r lg:border-b-0">
+                <div class="min-w-0 space-y-6 border-b border-zinc-200/80 px-5 py-5 lg:border-r lg:border-b-0">
                     {{-- Side-by-side comparison --}}
                     <section>
                         <div class="flex items-center justify-between gap-2">
@@ -111,7 +111,7 @@
                         </div>
 
                         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                            <div class="min-w-0 break-words rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Kesepakatan Awal</p>
                                 <div class="mt-1.5 text-xs leading-relaxed text-zinc-700">
                                     @if (is_array($agreedScope) && $agreedScope !== [])
@@ -128,7 +128,7 @@
                                 </div>
                             </div>
 
-                            <div class="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
+                            <div class="min-w-0 break-words rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-amber-700 uppercase">Permintaan Baru</p>
                                 <div class="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-amber-950">
                                     {{ trim($newRequestText) !== '' ? $newRequestText : 'Tidak ada detail permintaan pada payload.' }}
@@ -143,25 +143,45 @@
                         @endif
 
                         @if ($comparison !== [])
-                            <details class="mt-3 rounded-xl border border-zinc-200/80 bg-white">
+                            <details class="mt-3 min-w-0 overflow-hidden rounded-xl border border-zinc-200/80 bg-white">
                                 <summary class="cursor-pointer px-3.5 py-2.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900">
                                     Lihat data perbandingan lengkap
                                 </summary>
-                                <pre class="max-h-56 overflow-auto border-t border-zinc-100 bg-zinc-50/70 px-3.5 py-3 font-mono text-[10px] leading-relaxed text-zinc-600">{{ $payload->comparisonJson() }}</pre>
+                                <pre class="max-h-56 w-full max-w-full overflow-auto whitespace-pre-wrap break-words border-t border-zinc-100 bg-zinc-50/70 px-3.5 py-3 font-mono text-[10px] leading-relaxed text-zinc-600">{{ $payload->comparisonJson() }}</pre>
                             </details>
                         @endif
                     </section>
 
                     {{-- Add-on items --}}
                     <section>
-                        <h3 class="text-sm font-semibold text-zinc-950">Rincian Add-On</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-semibold text-zinc-950">Rincian Add-On (Fixed-Price)</h3>
+                            @if ($payload->pricingModel === 'hybrid_task_based' && is_array($payload->pricingBreakdown))
+                                <span class="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[10px] font-semibold text-zinc-700">
+                                    {{ $payload->pricingBreakdown['category_label'] ?? 'Hybrid Task-Based' }}
+                                    · Scope {{ $payload->pricingBreakdown['scope_label'] ?? 'Standar' }}
+                                    · {{ strtoupper((string) ($payload->pricingBreakdown['complexity'] ?? 'medium')) }}
+                                </span>
+                            @endif
+                        </div>
+
+                        @if ($payload->requiresManualPricing)
+                            <div class="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                                <strong>Nominal perlu ditentukan manual:</strong> Kategori pekerjaan ini belum memiliki nilai dasar di <em>Pricing &amp; Privasi</em>. Masukkan nominal fixed-price akhir pada kolom biaya di bawah sebelum menyetujui.
+                            </div>
+                        @elseif ($payload->formulaSummary)
+                            <div class="mt-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50 px-3.5 py-2 font-mono text-[11px] text-zinc-700">
+                                {{ $payload->formulaSummary }}
+                            </div>
+                        @endif
+
                         <div class="mt-3 overflow-x-auto rounded-xl border border-zinc-200/80">
                             <table class="min-w-full divide-y divide-zinc-200/80 text-left text-xs">
                                 <thead class="bg-zinc-50/80">
                                     <tr class="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
                                         <th class="px-3.5 py-2.5">Pekerjaan</th>
-                                        <th class="px-3.5 py-2.5 text-right">Jam</th>
-                                        <th class="px-3.5 py-2.5 text-right">Subtotal</th>
+                                        <th class="px-3.5 py-2.5 text-right">Indikasi Effort</th>
+                                        <th class="px-3.5 py-2.5 text-right">Estimasi Fixed</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-zinc-100">
@@ -334,41 +354,52 @@
                         {{-- Read-only email snapshot --}}
                         <section class="space-y-3">
                             <h3 class="text-sm font-semibold text-zinc-950">Email yang Dikirim</h3>
-                            <div class="rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
+                            <div class="min-w-0 break-words rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3.5">
                                 <p class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Subjek</p>
                                 <p class="mt-1 text-sm font-semibold text-zinc-900">{{ $emailSubject }}</p>
                                 <p class="mt-3 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Isi</p>
-                                <pre class="mt-1 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-xs leading-relaxed text-zinc-700">{{ $emailBody }}</pre>
+                                <pre class="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-zinc-700">{{ $emailBody }}</pre>
                             </div>
                         </section>
                     @endif
                 </div>
 
                 {{-- Right: PDF Preview + Summary + Actions --}}
-                <div class="space-y-5 bg-zinc-50/50 px-5 py-5">
+                <div class="min-w-0 space-y-5 bg-zinc-50/50 px-5 py-5">
                     <section class="rounded-2xl border border-zinc-200/80 bg-white shadow-2xs">
                         <div class="flex items-center justify-between gap-3 border-b border-zinc-200/80 px-4 py-3">
                             <div>
                                 <h3 class="text-sm font-semibold text-zinc-950">Live Preview Invoice</h3>
                                 <p class="mt-0.5 text-[11px] text-zinc-500">PDF dirender dari data yang sedang Anda edit.</p>
                             </div>
-                            <a
-                                href="{{ $previewUrl }}"
-                                target="_blank"
-                                rel="noopener"
-                                class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50"
-                            >
-                                Buka PDF
-                            </a>
+                            @if ($hasValidPreviewFee)
+                                <a
+                                    href="{{ $previewUrl }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50"
+                                >
+                                    Buka PDF
+                                </a>
+                            @endif
                         </div>
 
                         <div class="bg-zinc-100/70 p-2">
-                            <iframe
-                                key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
-                                src="{{ $previewUrl }}"
-                                class="h-[540px] w-full rounded-lg border border-zinc-200 bg-white"
-                                title="Preview PDF Invoice"
-                            ></iframe>
+                            @if ($hasValidPreviewFee)
+                                <iframe
+                                    key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
+                                    src="{{ $previewUrl }}"
+                                    class="h-[540px] w-full rounded-lg border border-zinc-200 bg-white"
+                                    title="Preview PDF Invoice"
+                                ></iframe>
+                            @else
+                                <div class="flex h-[540px] flex-col items-center justify-center rounded-lg border border-dashed border-amber-300 bg-amber-50/70 p-6 text-center">
+                                    <p class="text-sm font-semibold text-amber-950">Pratinjau Invoice Menunggu Nominal Valid</p>
+                                    <p class="mt-1.5 max-w-xs text-xs leading-relaxed text-amber-800">
+                                        Masukkan nominal fixed-price add-on lebih dari Rp0 pada kolom biaya untuk melihat pratinjau PDF dan mengaktifkan persetujuan.
+                                    </p>
+                                </div>
+                            @endif
                         </div>
                     </section>
 
@@ -416,7 +447,7 @@
 
                     <section class="space-y-2">
                         @if ($isEditable)
-                            @if ($status === \App\Enums\ActionStatus::FAILED)
+                            @if (in_array($status, [\App\Enums\ActionStatus::FAILED, \App\Enums\ActionStatus::APPROVED], true))
                                 <button
                                     type="button"
                                     wire:click="retry"

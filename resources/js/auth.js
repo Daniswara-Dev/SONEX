@@ -33,25 +33,6 @@ const decorationPositions = {
 const prefersReducedMotion = () =>
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let motionAnimatePromise = null;
-
-function loadMotionAnimate() {
-    if (!motionAnimatePromise) {
-        motionAnimatePromise = import(
-            /* @vite-ignore */ 'https://cdn.jsdelivr.net/npm/motion@12.23.24/+esm'
-        )
-            .then((mod) => (typeof mod.animate === 'function' ? mod.animate : null))
-            .catch(() => null);
-    }
-
-    return motionAnimatePromise;
-}
-
-// Preload Motion asynchronously so the first switch between Login & Register is instant.
-if (!prefersReducedMotion()) {
-    loadMotionAnimate();
-}
-
 function buildTransform({ x = 0, y = 0, rotate = 0, scale = 1 }) {
     const parts = [`translate3d(${x}px, ${y}px, 0)`];
     if (rotate !== 0) {
@@ -141,11 +122,6 @@ function fallbackAnimate(element, keyframes, options) {
 }
 
 async function runAnimate(element, keyframes, options) {
-    const motionAnimate = await loadMotionAnimate();
-    if (motionAnimate) {
-        return motionAnimate(element, keyframes, options);
-    }
-
     return fallbackAnimate(element, keyframes, options);
 }
 

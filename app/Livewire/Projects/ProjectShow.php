@@ -7,6 +7,7 @@ use App\Enums\RiskLevel;
 use App\Enums\ScopeItemStatus;
 use App\Models\Project;
 use App\Models\ScopeItem;
+use App\Services\Projects\ProjectDeletionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
@@ -175,6 +176,15 @@ class ProjectShow extends Component
 
         $item->update(['status' => $next]);
         $this->project->refresh();
+    }
+
+    public function deleteProject(ProjectDeletionService $deletionService): void
+    {
+        $deletionService->deleteForUser($this->project, Auth::user());
+
+        session()->flash('status', 'Proyek dan brief berhasil dihapus.');
+
+        $this->redirectRoute('projects.index', navigate: false);
     }
 
     public function render(): View

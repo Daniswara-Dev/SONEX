@@ -1,7 +1,34 @@
 <div class="mx-auto max-w-7xl">
     @if (! $isVerified)
+        @if ($invitationExpired)
+            {{-- LINK UNDANGAN KEDALUWARSA --}}
+            <div class="mx-auto my-8 max-w-md rounded-3xl border border-amber-200 bg-white p-6 shadow-sm sm:p-8">
+                <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+
+                <p class="mt-4 text-[11px] font-bold tracking-wider text-amber-700 uppercase">Link Undangan Kedaluwarsa</p>
+                <h1 class="mt-1 text-xl font-bold tracking-tight text-zinc-950">{{ $project->title }}</h1>
+                <p class="mt-2 text-xs leading-relaxed text-zinc-600">
+                    Link undangan ini sudah melewati masa berlaku. Hubungi
+                    <span class="font-semibold text-zinc-800">{{ $project->user?->name ?? 'freelancer Anda' }}</span>
+                    untuk mengirim ulang undangan portal proyek.
+                </p>
+            </div>
+        @else
         {{-- GERBANG KEAMANAN: VERIFIKASI 1X OTP GMAIL + TRUSTED DEVICE BINDING --}}
-        <div class="mx-auto my-8 max-w-md rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-sm sm:p-8">
+        <div
+            class="mx-auto my-8 max-w-md rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-sm sm:p-8"
+            x-data="sonexClientOtpGate({
+                autoRequest: {{ $otpSent ? 'false' : 'true' }},
+                initialResendIn: {{ (int) $resendAvailableIn }},
+                otpLength: 6,
+            })"
+            x-on:client-portal-otp-sent.window="startCountdown($event.detail.retryAfter)"
+            x-on:client-portal-otp-failed.window="onOtpFailed()"
+        >
             <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-white">
                 <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -16,59 +43,120 @@
             </p>
 
             @if ($authError)
-                <div class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+                <div
+                    class="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+                    role="alert"
+                    x-init="$nextTick(() => $refs.otpInput?.focus())"
+                >
                     {{ $authError }}
                 </div>
             @endif
 
             @if ($authNotice)
-                <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800" role="status">
                     {{ $authNotice }}
                 </div>
             @endif
 
             @if (! $otpSent)
-                <form wire:submit="requestOtp" class="mt-5 space-y-4">
-                    <div>
-                        <label for="client-portal-email" class="block text-xs font-semibold text-zinc-700">
-                            Alamat Email Resmi Klien
-                        </label>
-                        <input
-                            id="client-portal-email"
-                            type="email"
-                            required
-                            wire:model="emailInput"
-                            placeholder="Masukkan email Anda ({{ $maskedEmailHint }})"
-                            class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
-                        >
+                {{-- Status pengiriman otomatis: JS memanggil requestOtpAutomatically() saat halaman dibuka --}}
+                <div class="mt-5 space-y-4">
+                    <div class="flex items-start gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
+                        <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 ring-1 ring-zinc-200">
+                            <svg x-show="autoRequesting" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 109 9" />
+                            </svg>
+                            <svg x-show="! autoRequesting" style="display: none;" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                        </span>
+                        <div class="min-w-0">
+                            <p
+                                class="text-xs font-semibold text-zinc-900"
+                                x-text="autoRequesting ? 'Mengirim kode verifikasi ke email resmi klien...' : 'Kode verifikasi belum terkirim'"
+                            ></p>
+                            <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                                Kode 6 digit dikirim otomatis ke
+                                <span class="font-mono font-semibold text-zinc-700">{{ $maskedEmailHint }}</span>.
+                                Tidak perlu mengetik email lagi.
+                            </p>
+                        </div>
                     </div>
 
                     <button
-                        type="submit"
+                        type="button"
+                        wire:click="requestOtpAutomatically"
                         wire:loading.attr="disabled"
-                        wire:target="requestOtp"
+                        wire:target="requestOtpAutomatically"
                         class="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60"
                     >
-                        <span wire:loading.remove wire:target="requestOtp">Kirim Kode Verifikasi ke Email</span>
-                        <span wire:loading wire:target="requestOtp">Mengirim Kode OTP...</span>
+                        <span wire:loading.remove wire:target="requestOtpAutomatically">Kirim Ulang Kode Verifikasi</span>
+                        <span wire:loading wire:target="requestOtpAutomatically">Mengirim Kode OTP...</span>
                     </button>
-                </form>
+
+                    <button
+                        type="button"
+                        x-on:click="showManualEmail = ! showManualEmail"
+                        class="block w-full text-center text-xs font-semibold text-zinc-500 hover:text-zinc-950"
+                    >
+                        Gunakan email lain (opsional)
+                    </button>
+
+                    <form x-show="showManualEmail" style="display: none;" wire:submit="requestOtp" class="space-y-3">
+                        <div>
+                            <label for="client-portal-email" class="block text-xs font-semibold text-zinc-700">
+                                Alamat Email Resmi Klien
+                            </label>
+                            <input
+                                id="client-portal-email"
+                                type="email"
+                                required
+                                wire:model="emailInput"
+                                placeholder="Masukkan email Anda ({{ $maskedEmailHint }})"
+                                class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                            >
+                            <p class="mt-1 text-[11px] text-zinc-500">
+                                Email harus sama dengan email klien yang terdaftar pada proyek ini.
+                            </p>
+                        </div>
+
+                        <button
+                            type="submit"
+                            wire:loading.attr="disabled"
+                            wire:target="requestOtp"
+                            class="flex w-full items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs font-semibold text-zinc-800 shadow-xs transition hover:bg-zinc-50 disabled:opacity-60"
+                        >
+                            <span wire:loading.remove wire:target="requestOtp">Kirim Kode Verifikasi ke Email</span>
+                            <span wire:loading wire:target="requestOtp">Mengirim Kode OTP...</span>
+                        </button>
+                    </form>
+                </div>
             @else
-                <form wire:submit="verifyOtp" class="mt-5 space-y-4">
+                <form wire:submit="verifyOtp" x-ref="otpForm" class="mt-5 space-y-4">
                     <div>
                         <label for="client-portal-otp" class="block text-xs font-semibold text-zinc-700">
                             6 Digit Kode Verifikasi Email
                         </label>
                         <input
                             id="client-portal-otp"
+                            x-ref="otpInput"
                             type="text"
                             inputmode="numeric"
+                            autocomplete="one-time-code"
+                            pattern="[0-9]*"
                             maxlength="6"
                             required
+                            autofocus
                             wire:model="otpInput"
+                            x-on:input.capture="onOtpInput($event)"
+                            x-on:paste="onOtpPaste($event)"
                             placeholder="Contoh: 482910"
-                            class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-3 text-center font-mono text-lg font-bold tracking-[0.35em] text-zinc-950 placeholder:tracking-normal placeholder:font-sans placeholder:text-sm placeholder:font-normal focus:border-zinc-950 focus:outline-none"
+                            class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-3 text-center font-mono text-lg font-bold tracking-[0.35em] text-zinc-950 placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal focus:border-zinc-950 focus:outline-none"
                         >
+                        <p class="mt-1.5 text-[11px] text-zinc-500">
+                            Kode dikirim ke <span class="font-mono font-semibold text-zinc-700">{{ $maskedEmailHint }}</span>
+                            dan berlaku <strong>{{ $otpExpiryMinutes }} menit</strong>.
+                        </p>
                     </div>
 
                     <button
@@ -77,17 +165,29 @@
                         wire:target="verifyOtp"
                         class="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-3 text-xs font-semibold text-white shadow-xs transition hover:bg-zinc-800 disabled:opacity-60"
                     >
-                        <span wire:loading.remove wire:target="verifyOtp">Verifikasi & Buka Portal Proyek</span>
+                        <span wire:loading.remove wire:target="verifyOtp">Verifikasi &amp; Buka Portal Proyek</span>
                         <span wire:loading wire:target="verifyOtp">Memverifikasi Perangkat...</span>
                     </button>
 
-                    <button
-                        type="button"
-                        wire:click="backToEmailStep"
-                        class="block w-full text-center text-xs font-semibold text-zinc-500 hover:text-zinc-950"
-                    >
-                        ← Ganti email atau kirim ulang kode baru
-                    </button>
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <button
+                            type="button"
+                            wire:click="resendOtp"
+                            wire:loading.attr="disabled"
+                            wire:target="resendOtp"
+                            :disabled="! canResend"
+                            class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 disabled:cursor-not-allowed disabled:text-zinc-400"
+                            x-text="resendLabel"
+                        >Kirim ulang kode OTP</button>
+
+                        <button
+                            type="button"
+                            wire:click="backToEmailStep"
+                            class="text-xs font-semibold text-zinc-500 hover:text-zinc-950"
+                        >
+                            ← Ganti email
+                        </button>
+                    </div>
                 </form>
             @endif
 
@@ -95,6 +195,7 @@
                 <strong class="text-zinc-700">Kenapa perlu verifikasi ini?</strong> Meski seseorang mengetahui link portal ini, mereka tetap tidak bisa masuk atau mendekripsi chat tanpa kode sekali pakai dari inbox email Anda. Setelah diverifikasi, browser ini otomatis dikenali selama 30 hari.
             </div>
         </div>
+        @endif
     @else
         {{-- PORTAL HUB PROYEK KLIEN 2 KOLOM (CHAT E2EE + LIVE PROJECT DASHBOARD) --}}
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -102,7 +203,8 @@
             <section
                 wire:key="client-e2ee-room-{{ $project->id }}-{{ $activeDevice->id }}"
                 wire:poll.2500ms="pollRoom"
-                x-data="sonexE2eeRoom(@js($e2eeState))"
+                x-data="sonexE2eeRoom()"
+                x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                 class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs lg:col-span-7 lg:h-[720px]"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 px-4 py-3.5">
@@ -121,7 +223,15 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            x-show="peerFingerprint"
+                            style="display: none;"
+                            class="hidden rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono text-[10px] text-zinc-600 sm:inline-flex"
+                            title="Fingerprint Kunci E2EE Freelancer (cocokkan dengan freelancer untuk verifikasi)"
+                        >
+                            FP: <span class="ml-1 font-semibold text-zinc-900" x-text="peerFingerprint"></span>
+                        </span>
                         <span
                             class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold"
                             :class="e2eeReady ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20'"
@@ -140,6 +250,28 @@
 
                 <template x-if="e2eeError">
                     <div class="mx-4 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                </template>
+
+                <template x-if="e2eeWarning">
+                    <div class="mx-4 mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" x-text="e2eeWarning"></div>
+                </template>
+
+                <template x-if="peerKeyAlert">
+                    <div class="mx-4 mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+                        <p class="font-bold" x-text="'Peringatan Keamanan TOFU: ' + peerKeyAlert.label"></p>
+                        <p class="mt-1 text-[11px] leading-relaxed">
+                            Fingerprint lama: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.expectedFingerprint"></code>
+                            · Baru: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.receivedFingerprint"></code>.
+                            Pengiriman & pembungkusan kunci ditahan hingga Anda memastikan perubahan kunci ini sah kepada freelancer.
+                        </p>
+                        <button
+                            type="button"
+                            @click="confirmPeerKeyChange()"
+                            class="mt-2 rounded-lg bg-rose-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-800"
+                        >
+                            Saya Sudah Verifikasi · Percayai Kunci Baru
+                        </button>
+                    </div>
                 </template>
 
                 {{-- Stream Pesan Terenkripsi dengan Smart Scroll --}}
@@ -188,14 +320,14 @@
                                         <span class="text-[11px] font-semibold text-zinc-800">{{ $msg->sender_name }}</span>
                                         <span class="text-[10px] text-zinc-400">🔒 {{ $msg->created_at?->format('H:i') }}</span>
                                     </div>
-                                    <div class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                    <div wire:ignore class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                 </div>
                             </div>
                         @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_CLIENT)
                             {{-- Bubble Klien Sendiri (Kanan) --}}
                             <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-end">
                                 <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
-                                    <div class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                    <div wire:ignore class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
                                     <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
                                         <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
                                         <span>· {{ $msg->read_by_freelancer_at ? 'Dibaca' : 'Terkirim' }}</span>

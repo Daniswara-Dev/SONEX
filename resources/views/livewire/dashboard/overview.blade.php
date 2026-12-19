@@ -14,8 +14,8 @@
                 href="{{ route('settings.rate-card') }}"
                 class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 shadow-2xs transition hover:border-zinc-300 hover:bg-zinc-50"
             >
-                <span>Rate Card:</span>
-                <span class="font-mono text-zinc-950">{{ $user->formattedHourlyRate() }}/jam</span>
+                <span>Pricing Fixed Add-On · Min.</span>
+                <span class="font-mono text-zinc-950">{{ $user->formattedMinimumAddonFee() }}</span>
             </a>
             <a
                 href="{{ route('assistant.index') }}"

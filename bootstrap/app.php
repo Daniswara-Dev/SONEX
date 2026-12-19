@@ -12,7 +12,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Trusted proxies dibaca dari config/trustedproxy.php (TRUSTED_PROXIES)
+        // agar tetap bekerja dengan .env maupun php artisan config:cache.
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

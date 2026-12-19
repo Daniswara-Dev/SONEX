@@ -30,7 +30,7 @@ trait CreatesApprovalScenario
             'auto_mask_pii' => true,
         ]);
 
-        $project = Project::query()->create(array_merge([
+        $project = Project::query()->forceCreate(array_merge([
             'user_id' => $user->id,
             'title' => 'Landing Page UMKM — Kopi Nusantara',
             'client_name' => 'Budi Santoso (Kopi Nusantara)',

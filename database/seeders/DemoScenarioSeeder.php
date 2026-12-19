@@ -29,9 +29,8 @@ class DemoScenarioSeeder extends Seeder
         );
 
         // Skenario utama PRD Bagian 10: "Landing Page UMKM"
-        $umkmProject = Project::query()->updateOrCreate(
+        $umkmProject = $freelancer->projects()->updateOrCreate(
             [
-                'user_id' => $freelancer->id,
                 'title' => 'Landing Page UMKM — Kopi Nusantara',
             ],
             [
@@ -47,7 +46,6 @@ Kesepakatan Proyek Landing Page UMKM Kopi Nusantara:
 - Deadline serah terima: 14 hari kalender sejak DP diterima.
 TEXT,
                 'base_budget' => 2000000,
-                'approved_addon_total' => 0,
                 'max_revisions' => 2,
                 'used_revisions' => 1,
                 'deadline' => now()->addDays(5)->toDateString(),
@@ -100,9 +98,8 @@ TEXT,
         }
 
         // Proyek kedua untuk contoh perbandingan status risiko di Dashboard
-        $creatorProject = Project::query()->updateOrCreate(
+        $creatorProject = $freelancer->projects()->updateOrCreate(
             [
-                'user_id' => $freelancer->id,
                 'title' => 'Kampanye 4 Video Reels — GlowSkin ID',
             ],
             [
@@ -116,7 +113,6 @@ Brief Endorse GlowSkin ID:
 - Brand berhak memakai video untuk iklan berbayar (whitelisting) tanpa batas waktu.
 TEXT,
                 'base_budget' => 1600000,
-                'approved_addon_total' => 0,
                 'max_revisions' => 2,
                 'used_revisions' => 0,
                 'deadline' => now()->addDays(10)->toDateString(),

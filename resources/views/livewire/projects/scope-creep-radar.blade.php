@@ -188,15 +188,21 @@
 
                             @if ($isOutOfScope)
                                 <div class="shrink-0 rounded-xl border border-rose-200 bg-white px-4 py-3 text-left sm:text-right">
-                                    <p class="text-[11px] font-medium text-zinc-500">Estimasi Biaya Add-On</p>
-                                    <p class="mt-0.5 text-xl font-bold tracking-tight text-zinc-950 tabular-nums">
-                                        +{{ \App\Models\Project::formatRupiah((int) ($analysisResult['final_addon_fee'] ?? 0)) }}
-                                    </p>
-                                    @if (! empty($toolPayload['estimated_hours']))
-                                        <p class="mt-0.5 font-mono text-[11px] text-zinc-500">
-                                            {{ $toolPayload['estimated_hours'] }} jam · {{ strtoupper((string) ($toolPayload['complexity'] ?? 'medium')) }}
+                                    <p class="text-[11px] font-medium text-zinc-500">Penawaran Add-On (Fixed-Price)</p>
+                                    @if (! empty($toolPayload['requires_manual_pricing']))
+                                        <p class="mt-0.5 text-sm font-bold text-amber-800">Perlu Input Manual</p>
+                                    @else
+                                        <p class="mt-0.5 text-xl font-bold tracking-tight text-zinc-950 tabular-nums">
+                                            +{{ \App\Models\Project::formatRupiah((int) ($analysisResult['final_addon_fee'] ?? 0)) }}
                                         </p>
                                     @endif
+                                    <p class="mt-0.5 font-mono text-[11px] text-zinc-500">
+                                        @if (! empty($toolPayload['task_type_label']))
+                                            {{ $toolPayload['task_type_label'] }} · {{ strtoupper((string) ($toolPayload['complexity'] ?? 'medium')) }}
+                                        @elseif (! empty($toolPayload['estimated_hours']))
+                                            Effort {{ $toolPayload['estimated_hours'] }} jam · {{ strtoupper((string) ($toolPayload['complexity'] ?? 'medium')) }}
+                                        @endif
+                                    </p>
                                 </div>
                             @endif
                         </div>
@@ -291,7 +297,7 @@
                                         @endif
                                         @if (! empty($req['estimated_hours']))
                                             <p class="mt-1 font-mono text-[11px] text-zinc-500">
-                                                Estimasi: {{ $req['estimated_hours'] }} jam
+                                                Estimasi effort: {{ $req['estimated_hours'] }} jam (indikator usaha, bukan tagihan argo)
                                             </p>
                                         @endif
                                     </li>
@@ -301,9 +307,19 @@
                             </ul>
 
                             @if (! empty($toolPayload['formula_summary']))
-                                <div class="mt-4 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3">
-                                    <p class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">Kalkulasi Tarif Deterministik (PHP)</p>
-                                    <p class="mt-1 font-mono text-xs text-zinc-800">{{ $toolPayload['formula_summary'] }}</p>
+                                <div class="mt-4 rounded-xl border border-zinc-200/80 bg-zinc-50 p-3 space-y-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">Kalkulasi Hybrid Task-Based (Deterministik PHP)</p>
+                                        <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Fixed-Price</span>
+                                    </div>
+                                    <p class="font-mono text-xs text-zinc-800">{{ $toolPayload['formula_summary'] }}</p>
+                                    @if (! empty($toolPayload['pricing_breakdown']['anti_double_count_notes']))
+                                        <ul class="list-disc space-y-0.5 pl-4 text-[11px] text-zinc-500">
+                                            @foreach ($toolPayload['pricing_breakdown']['anti_double_count_notes'] as $note)
+                                                <li>{{ $note }}</li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
                                 </div>
                             @endif
                         </div>

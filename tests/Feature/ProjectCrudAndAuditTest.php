@@ -2,12 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ActionStatus;
+use App\Enums\ActionType;
+use App\Enums\EmailTone;
 use App\Enums\ProjectStatus;
 use App\Enums\RiskLevel;
 use App\Livewire\Projects\ProjectIndex;
 use App\Livewire\Projects\ProjectIntake;
 use App\Livewire\Projects\ProjectShow;
+use App\Models\AgentAction;
 use App\Models\AgentLog;
+use App\Models\ChatMessage;
 use App\Models\Project;
 use App\Models\ScopeItem;
 use App\Models\User;
@@ -19,6 +24,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -472,6 +478,173 @@ class ProjectCrudAndAuditTest extends TestCase
         );
     }
 
+    public function test_owner_can_delete_project_from_index_and_cleans_up_files_and_relations(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $targetBriefPath = 'briefs/target-brief.pdf';
+        $targetInvoicePath = 'invoices/target-invoice.pdf';
+        $otherBriefPath = 'briefs/other-brief.pdf';
+
+        Storage::disk('local')->put($targetBriefPath, 'pdf-brief-target');
+        Storage::disk('local')->put($targetInvoicePath, 'pdf-invoice-target');
+        Storage::disk('local')->put($otherBriefPath, 'pdf-brief-other');
+
+        $targetProject = $this->makeProject($user, [
+            'title' => 'Proyek Target Dihapus',
+            'brief_file_path' => $targetBriefPath,
+        ]);
+
+        $otherProject = $this->makeProject($user, [
+            'title' => 'Proyek Lain Tetap Aman',
+            'brief_file_path' => $otherBriefPath,
+        ]);
+
+        $runId = (string) Str::uuid();
+        $action = AgentAction::query()->create([
+            'project_id' => $targetProject->id,
+            'run_id' => $runId,
+            'trigger_message' => 'Tambah dashboard admin',
+            'action_type' => ActionType::SCOPE_CREEP_ADDON,
+            'is_out_of_scope' => true,
+            'ai_reasoning' => 'Di luar kesepakatan awal.',
+            'tool_payload' => ['pricing' => ['total' => 500000]],
+            'selected_tone' => EmailTone::PROFESSIONAL,
+            'final_addon_fee' => 500000,
+            'invoice_number' => 'INV-DEL-001',
+            'invoice_pdf_path' => $targetInvoicePath,
+            'status' => ActionStatus::EXECUTED,
+        ]);
+
+        ScopeItem::query()->create([
+            'project_id' => $targetProject->id,
+            'agent_action_id' => $action->id,
+            'title' => 'Baseline Landing Page',
+            'is_addon' => false,
+        ]);
+
+        AgentLog::query()->create([
+            'project_id' => $targetProject->id,
+            'agent_action_id' => $action->id,
+            'run_id' => $runId,
+            'step_order' => 1,
+            'step_name' => 'get_project_baseline',
+            'status' => 'completed',
+        ]);
+
+        ChatMessage::query()->create([
+            'project_id' => $targetProject->id,
+            'sender_role' => ChatMessage::SENDER_CLIENT,
+            'sender_name' => 'Klien Uji',
+            'ciphertext' => 'cipher',
+            'iv' => 'iv-value',
+            'flagged_action_id' => $action->id,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ProjectIndex::class)
+            ->call('deleteProject', $targetProject->id)
+            ->assertHasNoErrors()
+            ->assertDontSee('Proyek Target Dihapus')
+            ->assertSee('Proyek Lain Tetap Aman');
+
+        $this->assertDatabaseMissing('projects', ['id' => $targetProject->id]);
+        $this->assertDatabaseMissing('scope_items', ['project_id' => $targetProject->id]);
+        $this->assertDatabaseMissing('agent_actions', ['project_id' => $targetProject->id]);
+        $this->assertDatabaseMissing('agent_logs', ['project_id' => $targetProject->id]);
+        $this->assertDatabaseMissing('chat_messages', ['project_id' => $targetProject->id]);
+        $this->assertDatabaseHas('projects', ['id' => $otherProject->id]);
+
+        Storage::disk('local')->assertMissing($targetBriefPath);
+        Storage::disk('local')->assertMissing($targetInvoicePath);
+        Storage::disk('local')->assertExists($otherBriefPath);
+    }
+
+    public function test_owner_can_delete_project_from_show_and_redirects_to_index(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $briefPath = 'briefs/show-delete.pdf';
+        Storage::disk('local')->put($briefPath, 'brief-show');
+
+        $project = $this->makeProject($user, [
+            'title' => 'Proyek Hapus Dari Detail',
+            'brief_file_path' => $briefPath,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ProjectShow::class, ['project' => $project])
+            ->call('deleteProject')
+            ->assertRedirect(route('projects.index'));
+
+        $this->assertDatabaseMissing('projects', ['id' => $project->id]);
+        Storage::disk('local')->assertMissing($briefPath);
+    }
+
+    public function test_other_user_cannot_delete_another_users_project(): void
+    {
+        Storage::fake('local');
+
+        $owner = User::factory()->create();
+        $attacker = User::factory()->create();
+        $briefPath = 'briefs/owner-only.pdf';
+        Storage::disk('local')->put($briefPath, 'owner-secret-pdf');
+
+        $project = $this->makeProject($owner, [
+            'title' => 'Proyek Milik Owner',
+            'brief_file_path' => $briefPath,
+        ]);
+
+        Livewire::actingAs($attacker)
+            ->test(ProjectIndex::class)
+            ->call('deleteProject', $project->id)
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('projects', ['id' => $project->id]);
+        Storage::disk('local')->assertExists($briefPath);
+    }
+
+    public function test_project_deletion_ignores_out_of_scope_file_paths(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $sensitivePath = 'private/keep-me.txt';
+        $traversalPath = 'briefs/../private/keep-me.txt';
+
+        Storage::disk('local')->put($sensitivePath, 'do-not-delete');
+
+        $project = $this->makeProject($user, [
+            'title' => 'Proyek Traversal Guard',
+            'brief_file_path' => $traversalPath,
+        ]);
+
+        AgentAction::query()->create([
+            'project_id' => $project->id,
+            'run_id' => (string) Str::uuid(),
+            'trigger_message' => 'Permintaan luar lingkup',
+            'action_type' => ActionType::SCOPE_CREEP_ADDON,
+            'is_out_of_scope' => true,
+            'ai_reasoning' => 'Test traversal',
+            'tool_payload' => ['pricing' => ['total' => 250000]],
+            'selected_tone' => EmailTone::PROFESSIONAL,
+            'final_addon_fee' => 250000,
+            'invoice_number' => 'INV-TRAV-001',
+            'invoice_pdf_path' => '/private/keep-me.txt',
+            'status' => ActionStatus::EXECUTED,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ProjectIndex::class)
+            ->call('deleteProject', $project->id)
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('projects', ['id' => $project->id]);
+        Storage::disk('local')->assertExists($sensitivePath);
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -533,7 +706,7 @@ class ProjectCrudAndAuditTest extends TestCase
      */
     private function makeProject(User $user, array $overrides = []): Project
     {
-        return Project::query()->create(array_merge([
+        return Project::query()->forceCreate(array_merge([
             'user_id' => $user->id,
             'title' => 'Proyek Uji',
             'client_name' => 'Klien Uji',

@@ -1,7 +1,7 @@
 @component('layouts.guest', ['title' => 'Daftar Akun', 'authPage' => 'register'])
     <h1 class="auth-heading" tabindex="-1">Buat akun freelancer</h1>
     <p class="auth-description">
-        Atur tarif dasar Anda untuk membantu agen menghitung biaya add-on secara akurat.
+        Atur minimum biaya add-on fixed-price Anda; detail kategori pricing bisa disesuaikan kapan saja di Pricing &amp; Privasi.
     </p>
 
     <form method="POST" action="{{ route('register.store') }}">
@@ -67,23 +67,22 @@
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="hourly_rate">Rate / Jam (Rp)</label>
+                <label class="form-label" for="minimum_addon_fee">Minimum Add-On (Rp)</label>
                 <input
-                    class="form-input is-numeric @error('hourly_rate') is-invalid @enderror"
-                    id="hourly_rate"
-                    name="hourly_rate"
+                    class="form-input is-numeric @error('minimum_addon_fee') is-invalid @enderror"
+                    id="minimum_addon_fee"
+                    name="minimum_addon_fee"
                     type="number"
                     inputmode="numeric"
-                    min="10000"
+                    min="0"
                     max="50000000"
-                    step="10000"
-                    value="{{ old('hourly_rate', 150000) }}"
+                    step="50000"
+                    value="{{ old('minimum_addon_fee', 250000) }}"
                     enterkeyhint="next"
-                    required
-                    @error('hourly_rate') aria-invalid="true" aria-describedby="hourly-rate-error" @enderror
+                    @error('minimum_addon_fee') aria-invalid="true" aria-describedby="minimum-addon-fee-error" @enderror
                 >
-                @error('hourly_rate')
-                    <p id="hourly-rate-error" class="form-error">{{ $message }}</p>
+                @error('minimum_addon_fee')
+                    <p id="minimum-addon-fee-error" class="form-error">{{ $message }}</p>
                 @enderror
             </div>
         </div>

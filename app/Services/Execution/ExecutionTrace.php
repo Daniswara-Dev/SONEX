@@ -13,6 +13,9 @@ use App\Models\AgentLog;
  */
 class ExecutionTrace
 {
+    /** @var array<string, int> */
+    private array $runStepCounters = [];
+
     /**
      * @param  array<string, mixed>  $detail
      */
@@ -24,9 +27,15 @@ class ExecutionTrace
         array $detail = [],
         ?int $durationMs = null,
     ): AgentLog {
-        $nextStep = (int) AgentLog::query()
-            ->where('run_id', $action->run_id)
-            ->max('step_order') + 1;
+        $runId = (string) $action->run_id;
+
+        if (! array_key_exists($runId, $this->runStepCounters)) {
+            $this->runStepCounters[$runId] = (int) AgentLog::query()
+                ->where('run_id', $runId)
+                ->max('step_order');
+        }
+
+        $nextStep = ++$this->runStepCounters[$runId];
 
         return AgentLog::query()->create([
             'project_id' => $action->project_id,

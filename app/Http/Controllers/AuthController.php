@@ -46,15 +46,25 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:180', 'unique:users,email'],
             'profession' => ['nullable', 'string', 'max:120'],
-            'hourly_rate' => ['required', 'integer', 'min:10000', 'max:50000000'],
+            'minimum_addon_fee' => ['nullable', 'integer', 'min:0', 'max:50000000'],
+            'hourly_rate' => ['nullable', 'integer', 'min:10000', 'max:50000000'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
+
+        $minimumAddonFee = isset($validated['minimum_addon_fee'])
+            ? (int) $validated['minimum_addon_fee']
+            : (int) config('sonex.pricing.default_minimum_addon_fee', 250000);
+
+        $defaultHourlyRate = (int) config('sonex.pricing.default_hourly_rate', 150000);
 
         $user = User::query()->create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'profession' => $validated['profession'] ?: 'Freelancer Digital',
-            'hourly_rate' => (int) $validated['hourly_rate'],
+            'hourly_rate' => isset($validated['hourly_rate']) ? (int) $validated['hourly_rate'] : $defaultHourlyRate,
+            'pricing_config' => [
+                'minimum_addon_fee' => $minimumAddonFee,
+            ],
             'default_tone' => EmailTone::PROFESSIONAL,
             'auto_mask_pii' => true,
             'password' => Hash::make($validated['password']),

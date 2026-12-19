@@ -3,10 +3,18 @@
 namespace App\Services\Agent\Tools;
 
 use App\Models\Project;
+use App\Models\User;
 use App\Services\Agent\Contracts\AgentToolInterface;
+use App\Services\Pricing\HybridPricingEngine;
 
 class CalculateAddonPriceTool implements AgentToolInterface
 {
+    public function __construct(
+        private ?HybridPricingEngine $engine = null,
+    ) {
+        $this->engine ??= new HybridPricingEngine;
+    }
+
     public function name(): string
     {
         return 'calculate_addon_price';
@@ -14,33 +22,72 @@ class CalculateAddonPriceTool implements AgentToolInterface
 
     public function label(): string
     {
-        return 'Menghitung estimasi biaya add-on secara deterministik';
+        return 'Menghitung estimasi biaya add-on fixed-price secara deterministik (Hybrid Task-Based)';
     }
 
     public function declaration(): array
     {
         return [
             'name' => $this->name(),
-            'description' => 'Menghitung biaya tambahan (add-on fee) dalam Rupiah secara deterministik berdasarkan estimasi jam kerja, tarif per jam freelancer, dan tingkat kompleksitas (low, medium, high). Wajib dipanggil sebelum create_approval_task ketika permintaan terdeteksi Out-of-Scope.',
+            'description' => 'Menghitung estimasi biaya tambahan fixed-price (Rupiah) secara deterministik menggunakan Hybrid Task-Based Pricing berdasarkan kategori pekerjaan (task_type), cakupan ruang lingkup (task_scope), kompleksitas teknis (complexity), estimasi effort (effort_band/estimated_hours), dan konteks proyek (project_context). Wajib dipanggil sebelum create_approval_task ketika permintaan terdeteksi Out-of-Scope.',
             'parameters' => [
                 'type' => 'OBJECT',
                 'properties' => [
-                    'estimated_hours' => [
-                        'type' => 'NUMBER',
-                        'description' => 'Total estimasi jam pengerjaan tambahan (contoh: 4 atau 5.5).',
+                    'task_type' => [
+                        'type' => 'STRING',
+                        'enum' => [
+                            'minor_adjustment',
+                            'content_asset',
+                            'ui_page_component',
+                            'feature_module',
+                            'integration_architecture',
+                        ],
+                        'description' => 'Kategori pekerjaan tambahan: minor_adjustment (revisi ekstra/penyesuaian), content_asset (aset visual/ilustrasi/konten), ui_page_component (halaman/komponen UI baru), feature_module (modul/fitur fungsional seperti dashboard admin/CRUD), atau integration_architecture (integrasi API/payment gateway/arsitektur database).',
                     ],
-                    'hourly_rate' => [
-                        'type' => 'INTEGER',
-                        'description' => 'Tarif per jam freelancer dalam Rupiah penuh (contoh: 150000).',
+                    'task_scope' => [
+                        'type' => 'STRING',
+                        'enum' => ['narrow', 'standard', 'broad'],
+                        'description' => 'Luas cakupan perubahan: narrow (terbatas pada satu bagian kecil), standard (cakupan umum kategori), atau broad (luas/lintas banyak halaman atau alur).',
                     ],
                     'complexity' => [
                         'type' => 'STRING',
                         'enum' => ['low', 'medium', 'high'],
-                        'description' => 'Tingkat kompleksitas pekerjaan tambahan: low (1.0x), medium (1.25x), atau high (1.5x).',
+                        'description' => 'Tingkat kompleksitas teknis: low (1.0x), medium (1.25x), atau high (1.5x).',
+                    ],
+                    'effort_band' => [
+                        'type' => 'STRING',
+                        'enum' => ['xs', 's', 'm', 'l', 'xl'],
+                        'description' => 'Skala usaha pengerjaan: xs (<=2 jam), s (~0.5 hari), m (~1 hari), l (~2 hari), xl (>=4 hari / multi-hari). Effort bukan tagihan argo, hanya faktor skala bila melebihi baseline kategori.',
+                    ],
+                    'estimated_hours' => [
+                        'type' => 'NUMBER',
+                        'description' => 'Perkiraan total jam usaha (contoh: 4, 8, atau 24 untuk fitur multi-hari) sebagai referensi effort di atas baseline kategori.',
+                    ],
+                    'project_context' => [
+                        'type' => 'OBJECT',
+                        'description' => 'Faktor konteks proyek eksisting untuk penilaian kontekstual (backend mencegah double counting).',
+                        'properties' => [
+                            'tight_deadline' => [
+                                'type' => 'BOOLEAN',
+                                'description' => 'True jika klien meminta percepatan atau deadline sangat mepet (<= 2 hari).',
+                            ],
+                            'modifies_existing_architecture' => [
+                                'type' => 'BOOLEAN',
+                                'description' => 'True jika permintaan mengubah struktur/alur sistem yang sudah dibangun.',
+                            ],
+                            'has_external_integration' => [
+                                'type' => 'BOOLEAN',
+                                'description' => 'True jika ada dependensi layanan/API pihak ketiga di luar kategori integration_architecture.',
+                            ],
+                        ],
+                    ],
+                    'hourly_rate' => [
+                        'type' => 'INTEGER',
+                        'description' => 'Opsional (legacy fallback): referensi tarif lama dalam Rupiah jika profil hybrid belum digunakan.',
                     ],
                     'line_items' => [
                         'type' => 'ARRAY',
-                        'description' => 'Opsional: rincian per pekerjaan tambahan untuk pemecahan biaya pada invoice.',
+                        'description' => 'Opsional: rincian per pekerjaan tambahan untuk pemecahan biaya fixed-price pada invoice.',
                         'items' => [
                             'type' => 'OBJECT',
                             'properties' => [
@@ -48,127 +95,44 @@ class CalculateAddonPriceTool implements AgentToolInterface
                                     'type' => 'STRING',
                                     'description' => 'Nama pekerjaan tambahan.',
                                 ],
+                                'task_type' => [
+                                    'type' => 'STRING',
+                                    'enum' => [
+                                        'minor_adjustment',
+                                        'content_asset',
+                                        'ui_page_component',
+                                        'feature_module',
+                                        'integration_architecture',
+                                    ],
+                                    'description' => 'Opsional: kategori khusus item ini.',
+                                ],
+                                'task_scope' => [
+                                    'type' => 'STRING',
+                                    'enum' => ['narrow', 'standard', 'broad'],
+                                    'description' => 'Opsional: cakupan item ini.',
+                                ],
                                 'estimated_hours' => [
                                     'type' => 'NUMBER',
-                                    'description' => 'Estimasi jam kerja khusus item ini.',
+                                    'description' => 'Estimasi effort (jam) item ini untuk alokasi proporsional.',
                                 ],
                             ],
-                            'required' => ['title', 'estimated_hours'],
+                            'required' => ['title'],
                         ],
                     ],
                 ],
-                'required' => ['estimated_hours', 'complexity'],
+                'required' => ['complexity'],
             ],
         ];
     }
 
     public function execute(array $arguments, array $context = []): array
     {
-        $estimatedHours = round(max(0.5, min(500.0, (float) ($arguments['estimated_hours'] ?? 1))), 2);
-
         /** @var Project|null $project */
         $project = $context['project'] ?? null;
-        $userHourlyRate = (int) ($project?->user?->hourly_rate ?? 0);
-        $argHourlyRate = (int) ($arguments['hourly_rate'] ?? 0);
 
-        // Ground hourly rate in authenticated freelancer's DB rate card when available
-        $hourlyRate = $userHourlyRate > 0
-            ? $userHourlyRate
-            : ($argHourlyRate > 0 ? $argHourlyRate : (int) config('sonex.pricing.default_hourly_rate', 150000));
+        /** @var User|null $user */
+        $user = $context['user'] ?? $project?->user;
 
-        $complexity = strtolower((string) ($arguments['complexity'] ?? 'medium'));
-        $multipliers = config('sonex.pricing.complexity_multipliers', [
-            'low' => 1.0,
-            'medium' => 1.25,
-            'high' => 1.5,
-        ]);
-
-        if (! array_key_exists($complexity, $multipliers)) {
-            $complexity = 'medium';
-        }
-
-        $multiplier = (float) $multipliers[$complexity];
-        $rawAmount = (int) round($estimatedHours * $hourlyRate * $multiplier);
-        $roundingIncrement = max(1, (int) config('sonex.pricing.rounding_increment', 50000));
-        $recommendedFee = (int) (ceil($rawAmount / $roundingIncrement) * $roundingIncrement);
-
-        $lineItems = $this->calculateLineItems(
-            is_array($arguments['line_items'] ?? null) ? $arguments['line_items'] : [],
-            $recommendedFee,
-            $roundingIncrement
-        );
-
-        return [
-            'estimated_hours' => $estimatedHours,
-            'hourly_rate' => $hourlyRate,
-            'hourly_rate_formatted' => Project::formatRupiah($hourlyRate),
-            'complexity' => $complexity,
-            'complexity_multiplier' => $multiplier,
-            'raw_amount' => $rawAmount,
-            'rounding_increment' => $roundingIncrement,
-            'recommended_addon_fee' => $recommendedFee,
-            'recommended_addon_fee_formatted' => Project::formatRupiah($recommendedFee),
-            'formula_summary' => sprintf(
-                '%s jam × %s × %sx = %s (dibulatkan ke %s)',
-                rtrim(rtrim(number_format($estimatedHours, 2, '.', ''), '0'), '.'),
-                Project::formatRupiah($hourlyRate),
-                rtrim(rtrim(number_format($multiplier, 2, '.', ''), '0'), '.'),
-                Project::formatRupiah($rawAmount),
-                Project::formatRupiah($recommendedFee),
-            ),
-            'line_items' => $lineItems,
-        ];
-    }
-
-    /**
-     * Proportionally allocate the deterministic total fee across line items so the sum always matches.
-     *
-     * @param  array<int, mixed>  $rawItems
-     * @return array<int, array{title: string, estimated_hours: float, fee: int, fee_formatted: string}>
-     */
-    private function calculateLineItems(array $rawItems, int $totalFee, int $roundingIncrement): array
-    {
-        $validItems = [];
-
-        foreach ($rawItems as $item) {
-            if (! is_array($item) || blank($item['title'] ?? null)) {
-                continue;
-            }
-
-            $validItems[] = [
-                'title' => trim((string) $item['title']),
-                'estimated_hours' => max(0.5, (float) ($item['estimated_hours'] ?? 1)),
-            ];
-        }
-
-        if ($validItems === []) {
-            return [];
-        }
-
-        $totalItemHours = array_sum(array_column($validItems, 'estimated_hours'));
-        $allocatedSum = 0;
-        $result = [];
-        $lastIndex = count($validItems) - 1;
-
-        foreach ($validItems as $index => $item) {
-            if ($index === $lastIndex) {
-                $fee = max(0, $totalFee - $allocatedSum);
-            } else {
-                $proportion = $totalItemHours > 0 ? ($item['estimated_hours'] / $totalItemHours) : (1 / count($validItems));
-                $rawShare = $totalFee * $proportion;
-                $fee = (int) (round($rawShare / $roundingIncrement) * $roundingIncrement);
-                $fee = min($fee, max(0, $totalFee - $allocatedSum));
-                $allocatedSum += $fee;
-            }
-
-            $result[] = [
-                'title' => $item['title'],
-                'estimated_hours' => round($item['estimated_hours'], 2),
-                'fee' => $fee,
-                'fee_formatted' => Project::formatRupiah($fee),
-            ];
-        }
-
-        return $result;
+        return $this->engine->calculate($arguments, $project, $user);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Livewire\Chat;
 
 use App\Enums\EmailTone;
 use App\Enums\ScopeItemStatus;
+use App\Mail\ClientPortalInvitationMail;
 use App\Models\AgentAction;
 use App\Models\AgentLog;
 use App\Models\ChatMessage;
@@ -12,6 +13,7 @@ use App\Services\Agent\AgentService;
 use App\Services\Agent\Exceptions\GeminiApiException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
@@ -44,6 +46,8 @@ class ProjectChatWorkspace extends Component
 
     /** @var array<string, mixed> */
     public array $e2eeState = [];
+
+    public int $lastSeenMessageId = 0;
 
     public function mount(): void
     {
@@ -99,7 +103,7 @@ class ProjectChatWorkspace extends Component
         }
 
         $this->markClientMessagesAsRead($project);
-        $this->syncE2eeState($project);
+        $this->syncE2eeState($project, deltaOnly: true);
     }
 
     public function publishPublicKey(string $publicKeyJson): void
@@ -120,6 +124,37 @@ class ProjectChatWorkspace extends Component
             'freelancer_chat_public_key' => $publicKeyJson,
         ])->save();
 
+        $this->syncE2eeState($project->fresh());
+    }
+
+    public function resetE2eeRoomKeys(string $newPublicKeyJson): void
+    {
+        $project = $this->resolveAuthorizedProject();
+        abort_if($project === null, 403);
+
+        if (strlen($newPublicKeyJson) > 2048) {
+            return;
+        }
+
+        $decoded = json_decode($newPublicKeyJson, true);
+        if (! is_array($decoded) || ($decoded['kty'] ?? null) !== 'EC' || ($decoded['crv'] ?? null) !== 'P-256') {
+            return;
+        }
+
+        $project->forceFill([
+            'freelancer_chat_public_key' => $newPublicKeyJson,
+            'freelancer_encrypted_room_key' => null,
+            'freelancer_key_wrap_iv' => null,
+            'freelancer_key_wrapped_by_public_key' => null,
+        ])->save();
+
+        $project->activeClientDevices()->update([
+            'encrypted_room_key' => null,
+            'key_wrap_iv' => null,
+            'key_wrapped_by_public_key' => null,
+        ]);
+
+        $this->statusBanner = 'Kunci ruang E2EE di-reset. Sesi baru akan disinkronkan otomatis ke perangkat klien aktif.';
         $this->syncE2eeState($project->fresh());
     }
 
@@ -339,7 +374,62 @@ class ProjectChatWorkspace extends Component
 
         $project->rotateChatRoomToken(revokeDevices: true);
 
-        $this->statusBanner = 'Link Portal Klien berhasil di-reset dan seluruh perangkat lama telah diputus.';
+        $ttlDays = (int) config('sonex.client_portal.invitation_ttl_days', 14);
+        $project->forceFill([
+            'client_portal_invitation_expires_at' => now()->addDays($ttlDays),
+        ])->save();
+
+        $this->statusBanner = "Link Portal Klien berhasil di-reset (berlaku {$ttlDays} hari) dan seluruh perangkat lama telah diputus.";
+        $this->syncE2eeState($project->fresh());
+    }
+
+    public function sendClientPortalInvitation(): void
+    {
+        $project = $this->resolveAuthorizedProject();
+        abort_if($project === null, 403);
+
+        $this->errorMessage = null;
+        $this->statusBanner = null;
+
+        if (blank($project->client_email)) {
+            $this->errorMessage = 'Proyek ini belum memiliki email klien resmi. Lengkapi data klien terlebih dahulu.';
+
+            return;
+        }
+
+        $throttleKey = 'client-invitation-send:'.$project->id;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            $this->errorMessage = 'Terlalu banyak pengiriman undangan. Tunggu beberapa menit lalu coba lagi.';
+
+            return;
+        }
+
+        RateLimiter::hit($throttleKey, 300);
+
+        $token = $project->ensureChatRoomToken();
+        $ttlDays = (int) config('sonex.client_portal.invitation_ttl_days', 14);
+
+        $project->forceFill([
+            'client_portal_invitation_expires_at' => now()->addDays($ttlDays),
+        ])->save();
+
+        try {
+            // Guardrail: email tujuan selalu diambil dari database proyek.
+            Mail::to($project->client_email)->send(new ClientPortalInvitationMail(
+                portalUrl: route('client.portal', ['token' => $token]),
+                projectTitle: $project->title,
+                clientName: $project->client_name,
+                freelancerName: Auth::user()?->name ?? 'Freelancer SONEX',
+                expiresInDays: $ttlDays,
+            ));
+
+            $this->statusBanner = "Undangan portal berhasil dikirim ke {$project->client_email} (berlaku {$ttlDays} hari).";
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->errorMessage = 'Undangan portal gagal dikirim. Periksa konfigurasi email server lalu coba lagi.';
+        }
+
         $this->syncE2eeState($project->fresh());
     }
 
@@ -403,6 +493,7 @@ class ProjectChatWorkspace extends Component
 
     private function initializeActiveProjectState(Project $project): void
     {
+        $this->lastSeenMessageId = 0;
         $project->ensureChatRoomToken();
         $this->markClientMessagesAsRead($project);
 
@@ -429,11 +520,16 @@ class ProjectChatWorkspace extends Component
             ->update(['read_by_freelancer_at' => now()]);
     }
 
-    private function syncE2eeState(Project $project): void
+    private function syncE2eeState(Project $project, bool $deltaOnly = false): void
     {
         $project->loadMissing(['activeClientDevices']);
 
-        $messages = $project->chatMessages()
+        $query = $project->chatMessages();
+        if ($deltaOnly && $this->lastSeenMessageId > 0) {
+            $query->where('id', '>', $this->lastSeenMessageId);
+        }
+
+        $messages = $query
             ->get(['id', 'sender_role', 'ciphertext', 'iv'])
             ->map(fn (ChatMessage $msg): array => [
                 'id' => $msg->id,
@@ -444,6 +540,11 @@ class ProjectChatWorkspace extends Component
             ->values()
             ->all();
 
+        $maxFetchedId = (int) collect($messages)->max('id');
+        if ($maxFetchedId > $this->lastSeenMessageId) {
+            $this->lastSeenMessageId = $maxFetchedId;
+        }
+
         $pendingDevices = $project->activeClientDevices
             ->filter(fn ($dev) => filled($dev->public_key) && blank($dev->encrypted_room_key))
             ->map(fn ($dev): array => [
@@ -453,9 +554,9 @@ class ProjectChatWorkspace extends Component
             ->values()
             ->all();
 
-        $hasEncryptedMessages = collect($messages)->contains(
-            fn (array $m) => in_array($m['sender_role'], [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT], true)
-        );
+        $hasEncryptedMessages = $project->chatMessages()
+            ->whereIn('sender_role', [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT])
+            ->exists();
 
         $roomInitialized = filled($project->freelancer_encrypted_room_key)
             || $project->clientDevices()->whereNotNull('encrypted_room_key')->exists()
@@ -475,6 +576,8 @@ class ProjectChatWorkspace extends Component
             'freelancerPublicKey' => $project->freelancer_chat_public_key,
             'messages' => $messages,
         ];
+
+        $this->dispatch('sonex-e2ee-state', state: $this->e2eeState);
     }
 
     private function hydrateFromAction(AgentAction $action): void

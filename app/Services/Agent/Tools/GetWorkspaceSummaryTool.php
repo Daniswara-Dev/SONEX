@@ -24,7 +24,7 @@ class GetWorkspaceSummaryTool implements AgentToolInterface
     {
         return [
             'name' => $this->name(),
-            'description' => 'Mengambil daftar seluruh proyek milik freelancer yang sedang login beserta nilai kontrak, add-on disetujui, kuota revisi, deadline, skor risiko, jumlah red flags, tarif per jam (rate card), dan jumlah antrean pending approval.',
+            'description' => 'Mengambil daftar seluruh proyek milik freelancer yang sedang login beserta nilai kontrak, add-on disetujui, kuota revisi, deadline, skor risiko, jumlah red flags, profil Hybrid Task-Based Pricing, dan jumlah antrean pending approval.',
             'parameters' => [
                 'type' => 'OBJECT',
                 'properties' => [
@@ -62,7 +62,10 @@ class GetWorkspaceSummaryTool implements AgentToolInterface
             ->where('agent_actions.status', ActionStatus::PENDING_APPROVAL->value)
             ->count();
 
-        $hourlyRate = (int) ($user->hourly_rate ?: config('sonex.pricing.default_hourly_rate', 150000));
+        $pricingProfile = \App\Services\Pricing\PricingProfile::fromUser($user);
+        $hourlyRate = $pricingProfile->legacyHourlyRate;
+        $totalContractValue = (int) $projects->sum(fn (Project $p) => $p->total_budget);
+        $protectedRevenue = (int) $projects->sum('approved_addon_total');
 
         return [
             'freelancer' => [
@@ -70,14 +73,15 @@ class GetWorkspaceSummaryTool implements AgentToolInterface
                 'profession' => $user->profession ?? 'Freelancer Digital',
                 'hourly_rate' => $hourlyRate,
                 'hourly_rate_formatted' => Project::formatRupiah($hourlyRate),
+                'pricing_profile' => $pricingProfile->toToolSummary(),
                 'default_tone' => $user->default_tone?->value ?? 'professional',
             ],
             'totals' => [
                 'projects_count' => $projects->count(),
-                'total_contract_value' => (int) $projects->sum(fn (Project $p) => $p->total_budget),
-                'total_contract_value_formatted' => Project::formatRupiah((int) $projects->sum(fn (Project $p) => $p->total_budget)),
-                'protected_revenue' => (int) $projects->sum('approved_addon_total'),
-                'protected_revenue_formatted' => Project::formatRupiah((int) $projects->sum('approved_addon_total')),
+                'total_contract_value' => $totalContractValue,
+                'total_contract_value_formatted' => Project::formatRupiah($totalContractValue),
+                'protected_revenue' => $protectedRevenue,
+                'protected_revenue_formatted' => Project::formatRupiah($protectedRevenue),
                 'pending_approvals_count' => $pendingApprovals,
             ],
             'projects' => $projects->map(fn (Project $project) => [

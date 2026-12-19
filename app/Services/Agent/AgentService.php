@@ -86,7 +86,7 @@ class AgentService
             ? trim($payload['client_email'])
             : '';
 
-        $payload = $masker->unmaskArray($payload);
+        $payload = $masker->unmaskRecursive($payload);
         $payload['client_email'] = $this->reconcileMaskedClientEmail(
             is_string($payload['client_email'] ?? null) ? trim($payload['client_email']) : '',
             $rawModelEmail,
@@ -469,7 +469,7 @@ PROMPT;
         int $llmDurationMs,
     ): ScopeCreepAnalysisResult {
         $decoded = $this->geminiClient->decodeJsonText($rawText);
-        $decoded = is_array($decoded) ? $masker->unmaskArray($decoded) : null;
+        $decoded = is_array($decoded) ? $masker->unmaskRecursive($decoded) : null;
         $unmaskedText = $masker->unmask($rawText);
 
         $aiReasoning = trim((string) ($decoded['ai_reasoning'] ?? $unmaskedText));
@@ -546,13 +546,14 @@ PROMPT;
 Anda adalah SONEX Scope Creep Radar Agent — asisten back-office bisnis profesional untuk freelancer dan kreator digital di Indonesia.
 
 ATURAN KERJA WAJIB:
-1. Selalu panggil `get_project_baseline` terlebih dahulu untuk membaca baseline kesepakatan proyek, daftar deliverable awal, batas revisi (max_revisions & used_revisions), deadline, dan tarif per jam (`hourly_rate`) dari database. Jangan pernah menebak isi baseline tanpa memanggil tool.
+1. Selalu panggil `get_project_baseline` terlebih dahulu untuk membaca baseline kesepakatan proyek, daftar deliverable awal, batas revisi (max_revisions & used_revisions), deadline, dan konfigurasi Hybrid Task-Based Pricing (`pricing_profile`) freelancer dari database. Jangan pernah menebak isi baseline tanpa memanggil tool.
 2. Evaluasi pesan klien secara objektif terhadap baseline:
-   - **OUT_OF_SCOPE (Scope Creep)** jika klien meminta fitur baru yang tidak ada di baseline (mis. dashboard admin, database dinamis, payment gateway), pekerjaan yang secara eksplisit dikecualikan di brief, pembuatan ulang aset yang seharusnya disediakan klien (mis. ubah semua ilustrasi), percepatan deadline ekstrem, atau revisi melebihi sisa kuota revisi.
-   - **IN_SCOPE** jika permintaan murni penyesuaian minor (teks, warna, typo, pergeseran tata letak ringan) yang sesuai deliverable awal dan kuota revisi masih tersedia.
+   - **OUT_OF_SCOPE (Scope Creep)** jika: (a) `remaining_revisions === 0` (`used_revisions >= max_revisions`) dan klien masih meminta revisi tambahan—termasuk revisi UI/teks/warna minor sekalipun (gunakan `task_type = minor_adjustment`), (b) klien meminta fitur baru yang tidak ada di baseline (mis. dashboard admin, database dinamis, payment gateway), (c) pekerjaan secara eksplisit dikecualikan di brief, (d) pembuatan ulang aset yang seharusnya disediakan klien (mis. ubah semua ilustrasi), atau (e) percepatan deadline ekstrem.
+   - **IN_SCOPE** HANYA jika `remaining_revisions > 0` DAN permintaan murni penyesuaian minor (teks, warna, typo, pergeseran tata letak ringan) yang sesuai deliverable awal.
 3. Jika **OUT_OF_SCOPE**:
-   - WAJIB panggil `calculate_addon_price` terlebih dahulu dengan estimasi jam realistis, `hourly_rate` dari baseline, `complexity` (`low`/`medium`/`high`), serta `line_items` per pekerjaan tambahan.
-   - Setelah menerima hasil `calculate_addon_price`, WAJIB panggil `create_approval_task` dengan nominal `recommended_addon_fee` persis sesuai hasil tool, penjelasan objektif, daftar `baseline_conflicts` & `out_of_scope_items`, serta 3 variasi draf email Bahasa Indonesia (`friendly`, `professional`, `firm`) yang sopan, berorientasi solusi, dan tidak konfrontatif.
+   - WAJIB panggil `calculate_addon_price` terlebih dahulu dengan parameter Hybrid Task-Based Pricing: `task_type` (`minor_adjustment`/`content_asset`/`ui_page_component`/`feature_module`/`integration_architecture`), `task_scope` (`narrow`/`standard`/`broad`), `complexity` (`low`/`medium`/`high`), `effort_band` (`xs`/`s`/`m`/`l`/`xl`) + `estimated_hours` realistis, `project_context` (`tight_deadline`, `modifies_existing_architecture`, `has_external_integration`), serta `line_items` per pekerjaan tambahan.
+   - JANGAN pernah mengarang nominal harga sendiri atau memperlakukan harga sebagai tagihan per jam/argo; semua estimasi harga fixed-price wajib berasal dari output deterministik `calculate_addon_price`.
+   - Setelah menerima hasil `calculate_addon_price`, WAJIB panggil `create_approval_task` dengan nominal `recommended_addon_fee` persis sesuai hasil tool, penjelasan objektif (jelaskan konteks proyek, jenis pekerjaan, dan alasan kompleksitas), daftar `baseline_conflicts` & `out_of_scope_items`, serta 3 variasi draf email Bahasa Indonesia (`friendly`, `professional`, `firm`) yang menawarkan biaya add-on fixed-price secara sopan dan berorientasi solusi.
 4. Jika **IN_SCOPE**:
    - JANGAN memanggil `calculate_addon_price` atau `create_approval_task`.
    - Balas hanya dengan objek JSON valid berisi field: `verdict` ("IN_SCOPE"), `ai_reasoning`, `matched_baseline_items` (array string), `requested_items` (array `{title, description}`), dan `suggested_reply` (Bahasa Indonesia).
@@ -572,9 +573,11 @@ INSTRUCTION;
                 'project_id' => $args['project_id'] ?? null,
             ],
             'calculate_addon_price' => [
-                'estimated_hours' => $args['estimated_hours'] ?? null,
-                'hourly_rate' => $args['hourly_rate'] ?? null,
+                'task_type' => $args['task_type'] ?? null,
+                'task_scope' => $args['task_scope'] ?? null,
                 'complexity' => $args['complexity'] ?? null,
+                'effort_band' => $args['effort_band'] ?? null,
+                'estimated_hours' => $args['estimated_hours'] ?? null,
                 'line_items_count' => is_array($args['line_items'] ?? null) ? count($args['line_items']) : 0,
             ],
             'create_approval_task' => [
@@ -599,9 +602,10 @@ INSTRUCTION;
                 'base_budget_formatted' => $result['base_budget_formatted'] ?? null,
                 'baseline_deliverables_count' => is_array($result['baseline_deliverables'] ?? null) ? count($result['baseline_deliverables']) : 0,
                 'revisions' => ($result['used_revisions'] ?? 0).'/'.($result['max_revisions'] ?? 0),
-                'hourly_rate_formatted' => data_get($result, 'freelancer.hourly_rate_formatted'),
+                'minimum_addon_fee_formatted' => data_get($result, 'freelancer.pricing_profile.minimum_addon_fee_formatted'),
             ],
             'calculate_addon_price' => [
+                'pricing_model' => $result['pricing_model'] ?? null,
                 'formula' => $result['formula_summary'] ?? null,
                 'recommended_addon_fee_formatted' => $result['recommended_addon_fee_formatted'] ?? null,
             ],
