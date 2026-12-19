@@ -4,6 +4,8 @@ namespace App\Livewire\Projects;
 
 use App\Enums\ProjectStatus;
 use App\Enums\RiskLevel;
+use App\Models\Project;
+use App\Services\Projects\ProjectDeletionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +26,15 @@ class ProjectIndex extends Component
         $this->search = '';
         $this->status = '';
         $this->riskLevel = '';
+    }
+
+    public function deleteProject(int $projectId, ProjectDeletionService $deletionService): void
+    {
+        $project = Project::query()->whereKey($projectId)->firstOrFail();
+
+        $deletionService->deleteForUser($project, Auth::user());
+
+        session()->flash('status', 'Proyek dan brief berhasil dihapus.');
     }
 
     public function render(): View

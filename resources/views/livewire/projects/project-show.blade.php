@@ -290,6 +290,25 @@
                     @endforelse
                 </div>
             </section>
+
+            {{-- Hapus Proyek & Brief --}}
+            <section class="rounded-2xl border border-rose-200/80 bg-rose-50/30 p-5 shadow-2xs">
+                <h3 class="text-sm font-semibold text-rose-950">Hapus Proyek &amp; Brief</h3>
+                <p class="mt-1 text-xs leading-relaxed text-rose-800/90">
+                    Menghapus proyek ini bersifat permanen dan ikut menghapus file brief PDF, baseline, chat E2EE klien, riwayat agen, serta invoice PDF terkait.
+                </p>
+                <button
+                    type="button"
+                    wire:click="deleteProject"
+                    wire:confirm="Hapus proyek dan brief ini secara permanen beserta seluruh baseline, chat klien, riwayat agen, dan invoice terkait? Tindakan ini tidak dapat dibatalkan."
+                    wire:loading.attr="disabled"
+                    wire:target="deleteProject"
+                    class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-60"
+                >
+                    <span wire:loading.remove wire:target="deleteProject">Hapus Proyek &amp; Brief</span>
+                    <span wire:loading wire:target="deleteProject">Menghapus...</span>
+                </button>
+            </section>
         </aside>
     </div>
 </div>
