@@ -101,7 +101,98 @@ export function sonexChatScroll() {
     };
 }
 
+export function sonexCopilotChat() {
+    const scroller = sonexChatScroll();
+
+    return {
+        ...scroller,
+        draft: '',
+        pendingPrompt: null,
+        pendingTime: '',
+        sending: false,
+
+        init() {
+            scroller.init.call(this);
+
+            const runNextTick = (cb) => (typeof this.$nextTick === 'function' ? this.$nextTick(cb) : cb());
+
+            if (this.$wire && typeof this.$wire.prompt === 'string' && this.$wire.prompt !== '') {
+                this.draft = this.$wire.prompt;
+                runNextTick(() => this.resizeInput());
+            }
+
+            if (typeof this.$watch === 'function') {
+                this.$watch('$wire.prompt', (val) => {
+                    if (!this.sending && typeof val === 'string' && val !== '' && val !== this.draft) {
+                        this.draft = val;
+                        runNextTick(() => this.resizeInput());
+                    }
+                });
+            }
+        },
+
+        destroy() {
+            scroller.destroy.call(this);
+        },
+
+        resizeInput() {
+            if (this.$refs?.copilotInput) {
+                sonexAutoResize(this.$refs.copilotInput);
+            }
+        },
+
+        formatNowTime() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        },
+
+        async submitPrompt() {
+            const text = String(this.draft ?? '').trim();
+            if (!text || this.sending) {
+                return;
+            }
+
+            const runNextTick = (cb) => (typeof this.$nextTick === 'function' ? this.$nextTick(cb) : cb());
+
+            this.pendingPrompt = text;
+            this.pendingTime = this.formatNowTime();
+            this.sending = true;
+            this.draft = '';
+
+            runNextTick(() => {
+                this.resizeInput();
+                this.jumpToLatest();
+            });
+
+            let requestFailed = false;
+            try {
+                if (this.$wire && typeof this.$wire.send === 'function') {
+                    await this.$wire.send(text);
+                }
+            } catch (_) {
+                requestFailed = true;
+                this.draft = text;
+            } finally {
+                this.pendingPrompt = null;
+                this.sending = false;
+
+                if (!requestFailed && this.$wire?.errorMessage && !this.draft) {
+                    this.draft = typeof this.$wire.prompt === 'string' && this.$wire.prompt !== ''
+                        ? this.$wire.prompt
+                        : text;
+                }
+
+                runNextTick(() => {
+                    this.resizeInput();
+                    this.jumpToLatest();
+                });
+            }
+        },
+    };
+}
+
 if (typeof window !== 'undefined') {
     window.sonexAutoResize = sonexAutoResize;
     window.sonexChatScroll = sonexChatScroll;
+    window.sonexCopilotChat = sonexCopilotChat;
 }

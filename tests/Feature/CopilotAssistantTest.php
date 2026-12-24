@@ -189,4 +189,86 @@ class CopilotAssistantTest extends TestCase
             ->assertSeeHtml('<li>Item satu</li>')
             ->assertDontSeeHtml('<script>');
     }
+
+    public function test_copilot_accepts_direct_submitted_prompt_argument_and_clears_prompt(): void
+    {
+        config(['sonex.gemini.api_key' => 'test-gemini-key']);
+
+        $user = User::factory()->create();
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'role' => 'model',
+                        'parts' => [[
+                            'text' => 'Berikut ringkasan proyek Anda saat ini.',
+                        ]],
+                    ],
+                    'finishReason' => 'STOP',
+                ]],
+            ], 200),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->call('send', 'Ringkas proyek saya')
+            ->assertHasNoErrors()
+            ->assertSet('errorMessage', null)
+            ->assertSet('prompt', '')
+            ->assertDispatched('copilot-message-sent')
+            ->assertSee('Ringkas proyek saya')
+            ->assertSee('Berikut ringkasan proyek Anda saat ini.');
+
+        $messages = CopilotMessage::query()->where('user_id', $user->id)->orderBy('id')->get();
+        $this->assertCount(2, $messages);
+        $this->assertSame('Ringkas proyek saya', $messages[0]->content);
+        $this->assertSame('Berikut ringkasan proyek Anda saat ini.', $messages[1]->content);
+    }
+
+    public function test_owner_can_switch_project_context_filter_without_mutating_reactive_prop(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::query()->forceCreate([
+            'user_id' => $user->id,
+            'title' => 'Landing Page UMKM',
+            'client_name' => 'Budi',
+            'client_email' => 'budi@example.com',
+            'raw_brief' => 'Brief proyek.',
+            'base_budget' => 1500000,
+            'approved_addon_total' => 0,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+        ]);
+
+        CopilotMessage::query()->create([
+            'user_id' => $user->id,
+            'project_id' => null,
+            'role' => 'assistant',
+            'content' => 'Pesan konteks global.',
+            'created_at' => now(),
+        ]);
+
+        CopilotMessage::query()->create([
+            'user_id' => $user->id,
+            'project_id' => $project->id,
+            'role' => 'assistant',
+            'content' => 'Pesan konteks khusus Landing Page UMKM.',
+            'created_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->assertSee('Pesan konteks global.')
+            ->assertDontSee('Pesan konteks khusus Landing Page UMKM.')
+            ->set('selectedProjectFilter', (string) $project->id)
+            ->assertSet('projectId', null)
+            ->assertSet('selectedProjectFilter', (string) $project->id)
+            ->assertSee('Pesan konteks khusus Landing Page UMKM.')
+            ->assertDontSee('Pesan konteks global.')
+            ->set('selectedProjectFilter', '')
+            ->assertSet('projectId', null)
+            ->assertSee('Pesan konteks global.')
+            ->assertDontSee('Pesan konteks khusus Landing Page UMKM.');
+    }
 }
