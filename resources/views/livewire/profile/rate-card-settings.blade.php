@@ -56,10 +56,15 @@
                     <label for="minimum_addon_fee" class="block text-xs font-semibold text-zinc-700">Minimum Add-On Fee (IDR)</label>
                     <input
                         id="minimum_addon_fee"
-                        type="number"
-                        min="0"
-                        step="50000"
-                        wire:model.live="minimum_addon_fee"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        wire:ignore.self
+                        x-data="sonexCurrencyInput({ model: 'minimum_addon_fee', live: true, debounce: 250, allowEmpty: false, max: 50000000 })"
+                        :value="display"
+                        @input="onInput($event)"
+                        @focus="onFocus()"
+                        @blur="onBlur()"
                         class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
                     >
                     <p class="mt-1 text-[11px] text-zinc-500">Batas bawah penawaran pekerjaan tambahan agar tugas kecil tetap layak dikerjakan.</p>
@@ -100,10 +105,15 @@
                             <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">{{ $catMeta['description'] ?? '' }}</p>
                             <input
                                 id="cat_{{ $catKey }}"
-                                type="number"
-                                min="0"
-                                step="50000"
-                                wire:model.live="category_fees.{{ $catKey }}"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                wire:ignore.self
+                                x-data="sonexCurrencyInput({ model: 'category_fees.{{ $catKey }}', live: true, debounce: 250, allowEmpty: true, max: 50000000 })"
+                                :value="display"
+                                @input="onInput($event)"
+                                @focus="onFocus()"
+                                @blur="onBlur()"
                                 placeholder="Kosong = tentukan manual"
                                 class="mt-2 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
                             >

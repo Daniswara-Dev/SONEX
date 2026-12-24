@@ -35,9 +35,8 @@
     @endif
 
     <div
-        x-data="sonexChatScroll()"
-        x-init="$watch('$wire.prompt', () => $nextTick(() => { if ($refs.copilotInput && window.sonexAutoResize) window.sonexAutoResize($refs.copilotInput); }))"
-        x-on:copilot-message-sent.window="jumpToLatest(); $nextTick(() => { if ($refs.copilotInput && window.sonexAutoResize) window.sonexAutoResize($refs.copilotInput); })"
+        x-data="sonexCopilotChat()"
+        x-on:copilot-message-sent.window="jumpToLatest(); $nextTick(() => resizeInput())"
         class="{{ $embedded ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex h-[calc(100vh-14.5rem)] min-h-[540px] max-h-[760px] flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xs' }}"
     >
         @if ($embedded)
@@ -118,7 +117,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 p-5 text-center">
+                    <div x-show="!sending && !pendingPrompt" class="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 p-5 text-center">
                         <p class="text-xs font-semibold text-zinc-900">
                             {{ $activeProject ? 'Tanya apa saja soal proyek "'.$activeProject->title.'"' : 'Tanya SONEX AI tentang seluruh proyek Anda' }}
                         </p>
@@ -175,6 +174,32 @@
                         </div>
                     </div>
                 @endforelse
+
+                {{-- Optimistic User Bubble saat menunggu respons AI --}}
+                <template x-if="pendingPrompt">
+                    <div class="flex justify-end">
+                        <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-xs leading-relaxed text-white">
+                            <div class="whitespace-pre-line break-words" x-text="pendingPrompt"></div>
+                            <div class="mt-2 flex items-center justify-end gap-1.5">
+                                <span class="text-[10px] text-zinc-400" x-text="pendingTime"></span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                {{-- Animasi Thinking / Loading AI saat Gemini memproses --}}
+                <template x-if="sending">
+                    <div class="flex justify-start" role="status" aria-live="polite">
+                        <div class="inline-flex max-w-[92%] items-center gap-2.5 rounded-2xl rounded-tl-sm border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-600 shadow-2xs">
+                            <span class="inline-flex items-center gap-1" aria-hidden="true">
+                                <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500" style="animation-delay: -0.3s"></span>
+                                <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500" style="animation-delay: -0.15s"></span>
+                                <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500"></span>
+                            </span>
+                            <span class="font-medium text-zinc-600">SONEX AI sedang menyiapkan jawaban…</span>
+                        </div>
+                    </div>
+                </template>
             </div>
 
             {{-- Floating Jump-to-Latest Pill (appears only when user scrolled up & new content arrived) --}}
@@ -191,25 +216,30 @@
         </div>
 
         {{-- Stable Bottom Composer with Auto-Resize --}}
-        <form wire:submit="send" class="shrink-0 border-t border-zinc-200/80 bg-zinc-50/80 p-3">
+        <form @submit.prevent="submitPrompt()" class="shrink-0 border-t border-zinc-200/80 bg-zinc-50/80 p-3">
             <div class="flex items-end gap-2">
                 <textarea
                     x-ref="copilotInput"
-                    wire:model="prompt"
+                    x-model="draft"
                     x-on:input="window.sonexAutoResize && window.sonexAutoResize($el)"
-                    x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $wire.send(); }"
+                    x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); submitPrompt(); }"
                     rows="1"
                     placeholder="Tanya strategi balas klien, simulasi tarif, atau ringkasan proyek..."
                     class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                 ></textarea>
                 <button
                     type="submit"
-                    wire:loading.attr="disabled"
-                    wire:target="send"
-                    class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+                    :disabled="sending || !draft.trim()"
+                    class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                    <span wire:loading.remove wire:target="send">Tanya</span>
-                    <span wire:loading wire:target="send">...</span>
+                    <span x-show="!sending">Tanya</span>
+                    <span x-show="sending" style="display: none;" class="inline-flex items-center gap-1.5">
+                        <svg class="h-3.5 w-3.5 animate-spin text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                        </svg>
+                        <span class="sr-only">Mengirim…</span>
+                    </span>
                 </button>
             </div>
             <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-zinc-500">

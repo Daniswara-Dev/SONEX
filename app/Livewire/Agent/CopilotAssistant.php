@@ -50,13 +50,11 @@ class CopilotAssistant extends Component
         $this->errorMessage = null;
 
         if ($value === '') {
-            $this->projectId = null;
-
             return;
         }
 
         $project = Auth::user()->projects()->whereKey((int) $value)->first();
-        $this->projectId = $project?->id;
+        $this->selectedProjectFilter = $project !== null ? (string) $project->id : '';
     }
 
     public function useQuickPrompt(string $text): void
@@ -64,9 +62,13 @@ class CopilotAssistant extends Component
         $this->prompt = $text;
     }
 
-    public function send(CopilotService $copilotService): void
+    public function send(CopilotService $copilotService, ?string $submittedPrompt = null): void
     {
         $this->errorMessage = null;
+
+        if ($submittedPrompt !== null) {
+            $this->prompt = $submittedPrompt;
+        }
 
         $validated = $this->validate([
             'prompt' => ['required', 'string', 'min:1', 'max:3000'],
@@ -152,7 +154,7 @@ class CopilotAssistant extends Component
     {
         $targetId = $this->embedded
             ? $this->projectId
-            : ($this->selectedProjectFilter !== '' ? (int) $this->selectedProjectFilter : $this->projectId);
+            : ($this->selectedProjectFilter !== '' ? (int) $this->selectedProjectFilter : null);
 
         if (! $targetId) {
             return null;

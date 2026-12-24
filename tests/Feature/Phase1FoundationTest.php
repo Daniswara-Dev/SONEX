@@ -100,4 +100,46 @@ class Phase1FoundationTest extends TestCase
         $this->assertSame(EmailTone::FIRM, $user->default_tone);
         $this->assertFalse($user->auto_mask_pii);
     }
+
+    public function test_register_accepts_dot_formatted_minimum_addon_fee_and_rejects_invalid_values(): void
+    {
+        $response = $this->post('/register', [
+            'name' => 'Raka Studio',
+            'email' => 'raka@sonex.test',
+            'profession' => 'UI Designer',
+            'minimum_addon_fee' => '350.000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+        $response->assertRedirect(route('dashboard'));
+
+        $user = User::query()->where('email', 'raka@sonex.test')->firstOrFail();
+        $this->assertSame(350000, data_get($user->pricing_config, 'minimum_addon_fee'));
+
+        $this->post('/logout');
+
+        $this->from('/register')
+            ->post('/register', [
+                'name' => 'Invalid Alpha',
+                'email' => 'alpha@sonex.test',
+                'minimum_addon_fee' => 'abc',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ])
+            ->assertSessionHasErrors('minimum_addon_fee');
+
+        $this->from('/register')
+            ->post('/register', [
+                'name' => 'Invalid Negative',
+                'email' => 'negative@sonex.test',
+                'minimum_addon_fee' => '-50000',
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+            ])
+            ->assertSessionHasErrors('minimum_addon_fee');
+
+        $this->assertDatabaseMissing('users', ['email' => 'alpha@sonex.test']);
+        $this->assertDatabaseMissing('users', ['email' => 'negative@sonex.test']);
+    }
 }
