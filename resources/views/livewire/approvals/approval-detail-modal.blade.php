@@ -302,11 +302,15 @@
                                     <span class="text-sm font-semibold text-zinc-500">Rp</span>
                                     <input
                                         id="final-addon-fee"
-                                        type="number"
-                                        min="1"
-                                        max="1000000000"
-                                        step="1000"
-                                        wire:model.live.debounce.500ms="finalAddonFee"
+                                        type="text"
+                                        inputmode="numeric"
+                                        autocomplete="off"
+                                        wire:ignore.self
+                                        x-data="sonexCurrencyInput({ model: 'finalAddonFee', live: true, debounce: 500, allowEmpty: false, max: 1000000000 })"
+                                        :value="display"
+                                        @input="onInput($event)"
+                                        @focus="onFocus()"
+                                        @blur="onBlur()"
                                         class="block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-bold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
                                     >
                                 </div>

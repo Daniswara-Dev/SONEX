@@ -1,3 +1,7 @@
+import { attachDelegatedIdrFormatter } from './currency-input';
+
+attachDelegatedIdrFormatter();
+
 const authPage = document.getElementById('authPage');
 const authCard = document.getElementById('authCard');
 const authContent = document.getElementById('authContent');

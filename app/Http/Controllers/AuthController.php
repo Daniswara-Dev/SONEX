@@ -42,6 +42,16 @@ class AuthController extends Controller
 
     public function register(Request $request): RedirectResponse
     {
+        if ($request->has('minimum_addon_fee')) {
+            $rawMinimum = trim((string) $request->input('minimum_addon_fee', ''));
+
+            if ($rawMinimum === '') {
+                $request->merge(['minimum_addon_fee' => null]);
+            } elseif (preg_match('/^\d{1,3}(?:\.\d{3})+$/', $rawMinimum) === 1) {
+                $request->merge(['minimum_addon_fee' => str_replace('.', '', $rawMinimum)]);
+            }
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:180', 'unique:users,email'],
