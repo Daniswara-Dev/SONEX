@@ -3,7 +3,11 @@
 namespace Tests\Feature;
 
 use App\Enums\EmailTone;
+use App\Enums\ProjectStatus;
+use App\Enums\RiskLevel;
+use App\Livewire\Dashboard\Overview;
 use App\Livewire\Profile\RateCardSettings;
+use App\Models\Project;
 use App\Models\User;
 use Database\Seeders\DemoScenarioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -141,5 +145,107 @@ class Phase1FoundationTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'alpha@sonex.test']);
         $this->assertDatabaseMissing('users', ['email' => 'negative@sonex.test']);
+    }
+
+    public function test_dashboard_overview_orders_projects_filters_and_reconciles_totals(): void
+    {
+        $user = User::factory()->create();
+
+        Project::query()->forceCreate([
+            'user_id' => $user->id,
+            'title' => 'Proyek Arsip Lama',
+            'client_name' => 'Klien Arsip',
+            'client_email' => 'arsip@sonex.test',
+            'raw_brief' => 'Brief arsip.',
+            'base_budget' => 2500000,
+            'approved_addon_total' => 0,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+            'deadline' => now()->addDay()->toDateString(),
+            'risk_score' => 5,
+            'risk_level' => RiskLevel::SAFE,
+            'status' => ProjectStatus::ARCHIVED,
+        ]);
+
+        Project::query()->forceCreate([
+            'user_id' => $user->id,
+            'title' => 'Proyek Aktif Risiko Tinggi',
+            'client_name' => 'Klien Risiko',
+            'client_email' => 'risiko@sonex.test',
+            'raw_brief' => 'Brief risiko.',
+            'base_budget' => 1600000,
+            'approved_addon_total' => 0,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+            'deadline' => now()->addDays(10)->toDateString(),
+            'risk_score' => 78,
+            'risk_level' => RiskLevel::HIGH_RISK,
+            'status' => ProjectStatus::ACTIVE,
+        ]);
+
+        Project::query()->forceCreate([
+            'user_id' => $user->id,
+            'title' => 'Proyek Aktif Dekat',
+            'client_name' => 'Klien Dekat',
+            'client_email' => 'dekat@sonex.test',
+            'raw_brief' => 'Brief dekat.',
+            'base_budget' => 2000000,
+            'approved_addon_total' => 750000,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+            'deadline' => now()->addDays(3)->toDateString(),
+            'risk_score' => 22,
+            'risk_level' => RiskLevel::SAFE,
+            'status' => ProjectStatus::ACTIVE,
+        ]);
+
+        $component = Livewire::actingAs($user)
+            ->test(Overview::class)
+            ->assertSeeInOrder([
+                'Proyek Aktif Dekat',
+                'Proyek Aktif Risiko Tinggi',
+                'Proyek Arsip Lama',
+            ])
+            ->assertSee('78/100')
+            ->assertSee('Menampilkan 3 dari 3 proyek')
+            ->assertSee('Rp6.850.000');
+
+        $component
+            ->call('setFilter', 'active')
+            ->assertSet('filter', 'active')
+            ->assertSee('Menampilkan 2 dari 3 proyek')
+            ->assertSee('Rp4.350.000')
+            ->assertDontSee('Proyek Arsip Lama');
+
+        $this->assertSame(
+            ['Proyek Aktif Dekat', 'Proyek Aktif Risiko Tinggi'],
+            $component->viewData('filteredProjects')->pluck('title')->all()
+        );
+
+        $component
+            ->call('setFilter', 'high_risk')
+            ->assertSet('filter', 'high_risk')
+            ->assertSee('Menampilkan 1 dari 3 proyek')
+            ->assertSee('Rp1.600.000');
+
+        $this->assertSame(
+            ['Proyek Aktif Risiko Tinggi'],
+            $component->viewData('filteredProjects')->pluck('title')->all()
+        );
+
+        $component
+            ->call('setFilter', 'closed')
+            ->assertSet('filter', 'closed')
+            ->assertSee('Menampilkan 1 dari 3 proyek')
+            ->assertSee('Proyek Arsip Lama');
+
+        $this->assertSame(
+            ['Proyek Arsip Lama'],
+            $component->viewData('filteredProjects')->pluck('title')->all()
+        );
+
+        $component
+            ->call('setFilter', 'unknown')
+            ->assertSet('filter', 'closed');
     }
 }
