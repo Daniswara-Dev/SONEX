@@ -54,7 +54,7 @@ class CopilotService
         $trimmedQuestion = trim($question);
 
         if ($trimmedQuestion === '') {
-            throw new InvalidArgumentException('Tulis pertanyaan atau instruksi untuk SONEX AI terlebih dahulu.');
+            throw new InvalidArgumentException('Tulis pertanyaan atau instruksi untuk Solve terlebih dahulu.');
         }
 
         if ($project !== null && (int) $project->user_id !== (int) $user->id) {
@@ -158,7 +158,7 @@ class CopilotService
                 if (! $registry->has($toolName)) {
                     $errPayload = [
                         'name' => $toolName,
-                        'response' => ['error' => "Tool [{$toolName}] tidak diizinkan dalam mode diskusi Copilot."],
+                        'response' => ['error' => "Tool [{$toolName}] tidak diizinkan dalam mode diskusi Solve."],
                     ];
                     if (is_string($callId) && $callId !== '') {
                         $errPayload['id'] = $callId;
@@ -209,7 +209,7 @@ class CopilotService
             : 'Saat ini Anda berada di mode Workspace Global. Panggil `get_workspace_summary` bila user bertanya tentang daftar proyek, deadline, risiko, atau pendapatan.';
 
         return <<<INSTRUCTION
-Anda adalah SONEX AI Copilot — asisten manajer bisnis interaktif pribadi untuk freelancer & kreator digital Indonesia ({$user->name}).
+Anda adalah Solve — asisten AI manajer bisnis interaktif di dalam platform SONEX untuk freelancer & kreator digital Indonesia ({$user->name}).
 
 {$projectNote}
 

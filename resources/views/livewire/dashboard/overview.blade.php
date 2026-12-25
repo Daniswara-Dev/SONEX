@@ -37,7 +37,7 @@
     @if (! $geminiConfigured)
         <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
             <strong class="font-semibold">Konfigurasi Diperlukan:</strong>
-            Isi <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> pada file <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code> untuk mengaktifkan Audit Brief, Scope Creep Radar, dan Asisten AI.
+            Layanan AI belum dikonfigurasi pada server. Lengkapi kunci API pada pengaturan environment untuk mengaktifkan Audit Brief, Scope Creep Radar, dan Solve.
         </div>
     @endif
 
@@ -431,8 +431,8 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                         </svg>
                         <div class="min-w-0">
-                            <p class="truncate text-xs font-semibold text-zinc-950">Asisten AI SONEX</p>
-                            <p class="truncate text-[11px] text-zinc-500">Diskusi kontrak & simulasi harga</p>
+                            <p class="truncate text-xs font-semibold text-zinc-950">Solve</p>
+                            <p class="truncate text-[11px] text-zinc-500">Asisten AI · Diskusi kontrak & simulasi harga</p>
                         </div>
                     </div>
                     <span class="text-xs font-semibold text-zinc-400" aria-hidden="true">→</span>

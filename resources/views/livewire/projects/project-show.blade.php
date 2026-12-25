@@ -215,7 +215,7 @@
                         href="{{ route('chat.index', ['project' => $project->id]) }}"
                         class="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800"
                     >
-                        <span>Buka Ruang Chat & Copilot →</span>
+                        <span>Buka Ruang Chat &amp; Solve →</span>
                     </a>
 
                     @if ($project->chat_room_token)

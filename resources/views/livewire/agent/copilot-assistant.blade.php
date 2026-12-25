@@ -2,10 +2,10 @@
     @if (! $embedded)
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Interactive Business Manager</p>
-                <h2 class="mt-1 text-2xl font-bold tracking-tight text-zinc-950">Asisten AI SONEX</h2>
+                <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Asisten AI Interaktif</p>
+                <h2 class="mt-1 text-2xl font-bold tracking-tight text-zinc-950">Solve</h2>
                 <p class="mt-1 text-sm text-zinc-500">
-                    Diskusi strategi negosiasi, cek tenggat & risiko proyek, atau hitung simulasi biaya add-on. AI hanya berjalan saat Anda mengirim pesan (hemat token).
+                    Diskusi strategi negosiasi, cek tenggat & risiko proyek, atau hitung simulasi biaya add-on.
                 </p>
             </div>
 
@@ -43,7 +43,7 @@
             <div class="flex shrink-0 items-center justify-between border-b border-zinc-100 px-4 py-2.5">
                 <div class="min-w-0">
                     <p class="truncate text-xs font-semibold text-zinc-900">
-                        Diskusi Privat dengan SONEX AI
+                        Diskusi Privat dengan Solve
                     </p>
                     <p class="truncate text-[11px] text-zinc-500">
                         Klien tidak pernah melihat obrolan ini · On-demand (0 auto-scan)
@@ -63,7 +63,7 @@
 
         @if (! $geminiConfigured)
             <div class="mx-4 mt-3 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
-                Isi <code class="rounded bg-amber-100 px-1 font-mono">GEMINI_API_KEY</code> di <code class="rounded bg-amber-100 px-1 font-mono">.env</code> untuk mengaktifkan Asisten AI.
+                Layanan AI belum dikonfigurasi pada server untuk mengaktifkan Solve.
             </div>
         @endif
 
@@ -119,10 +119,10 @@
                 @empty
                     <div x-show="!sending && !pendingPrompt" class="rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 p-5 text-center">
                         <p class="text-xs font-semibold text-zinc-900">
-                            {{ $activeProject ? 'Tanya apa saja soal proyek "'.$activeProject->title.'"' : 'Tanya SONEX AI tentang seluruh proyek Anda' }}
+                            {{ $activeProject ? 'Tanya Solve soal proyek "'.$activeProject->title.'"' : 'Tanya Solve tentang seluruh proyek Anda' }}
                         </p>
                         <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                            SONEX AI membaca data nyata dari database proyek & kalkulator tarif Anda saat diminta.
+                            Solve membaca data nyata dari database proyek & kalkulator tarif Anda saat diminta.
                         </p>
 
                         <div class="mt-3.5 flex flex-wrap justify-center gap-1.5">
@@ -187,7 +187,7 @@
                     </div>
                 </template>
 
-                {{-- Animasi Thinking / Loading AI saat Gemini memproses --}}
+                {{-- Animasi Thinking / Loading AI saat Solve memproses --}}
                 <template x-if="sending">
                     <div class="flex justify-start" role="status" aria-live="polite">
                         <div class="inline-flex max-w-[92%] items-center gap-2.5 rounded-2xl rounded-tl-sm border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-600 shadow-2xs">
@@ -196,7 +196,7 @@
                                 <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500" style="animation-delay: -0.15s"></span>
                                 <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500"></span>
                             </span>
-                            <span class="font-medium text-zinc-600">SONEX AI sedang menyiapkan jawaban…</span>
+                            <span class="font-medium text-zinc-600">Solve sedang menyiapkan jawaban…</span>
                         </div>
                     </div>
                 </template>
@@ -224,7 +224,7 @@
                     x-on:input="window.sonexAutoResize && window.sonexAutoResize($el)"
                     x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); submitPrompt(); }"
                     rows="1"
-                    placeholder="Tanya strategi balas klien, simulasi tarif, atau ringkasan proyek..."
+                    placeholder="Tanya Solve soal strategi balas klien, simulasi harga, atau ringkasan proyek..."
                     class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                 ></textarea>
                 <button
