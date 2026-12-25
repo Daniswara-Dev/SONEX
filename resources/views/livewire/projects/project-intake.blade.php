@@ -3,7 +3,7 @@
         <p class="text-xs font-semibold tracking-wider text-zinc-400 uppercase">Modul 1 · Smart Brief Audit</p>
         <h2 class="mt-1 text-2xl font-bold tracking-tight text-zinc-950">Project Intake & Red-Flag Auditor</h2>
         <p class="mt-1 text-sm text-zinc-500">
-            Paste chat kesepakatan atau unggah PDF brief. Gemini akan mengekstrak struktur proyek, mendeteksi red flags,
+            Paste chat kesepakatan atau unggah PDF brief. AI SONEX akan mengekstrak struktur proyek, mendeteksi red flags,
             dan menghitung skor risiko. Kamu tetap bisa mengedit semua hasil sebelum menyimpan baseline.
         </p>
     </div>
@@ -98,7 +98,7 @@
 
             <div class="flex items-start justify-between gap-4 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-4">
                 <div>
-                    <p class="text-sm font-semibold text-zinc-900">Auto-Masking PII sebelum dikirim ke Gemini</p>
+                    <p class="text-sm font-semibold text-zinc-900">Auto-Masking PII sebelum diproses oleh AI</p>
                     <p class="mt-1 text-xs leading-relaxed text-zinc-500">
                         Menyamarkan email, nomor HP/WA, NIK, dan nomor rekening menjadi token, lalu dipulihkan kembali secara lokal
                         saat hasil audit ditampilkan. Teks asli tetap tersimpan utuh di database proyek.

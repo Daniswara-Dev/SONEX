@@ -16,7 +16,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Throwable;
 
-#[Title('Asisten AI SONEX')]
+#[Title('Asisten AI')]
 class CopilotAssistant extends Component
 {
     #[Reactive]
@@ -74,14 +74,14 @@ class CopilotAssistant extends Component
             'prompt' => ['required', 'string', 'min:1', 'max:3000'],
             'maskPii' => ['boolean'],
         ], [
-            'prompt.required' => 'Ketik pesan atau pertanyaan untuk SONEX AI.',
+            'prompt.required' => 'Ketik pesan atau pertanyaan untuk Solve.',
         ]);
 
         $user = Auth::user();
         $throttleKey = 'copilot-chat:'.$user->id;
 
         if (RateLimiter::tooManyAttempts($throttleKey, 15)) {
-            $this->errorMessage = 'Terlalu banyak pesan ke Asisten AI dalam satu menit. Tunggu sebentar lalu coba lagi.';
+            $this->errorMessage = 'Terlalu banyak pesan ke Solve dalam satu menit. Tunggu sebentar lalu coba lagi.';
 
             return;
         }
@@ -104,7 +104,7 @@ class CopilotAssistant extends Component
             $this->errorMessage = $exception->getMessage();
         } catch (Throwable $exception) {
             report($exception);
-            $this->errorMessage = 'Gagal menghubungi SONEX AI Copilot. Coba lagi beberapa saat.';
+            $this->errorMessage = 'Gagal menghubungi Solve. Coba lagi beberapa saat.';
         }
     }
 

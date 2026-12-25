@@ -150,7 +150,7 @@
             <div class="border-t border-zinc-200/80 p-4 space-y-3">
                 <div class="rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2.5">
                     <div class="flex items-center justify-between text-xs">
-                        <span class="font-medium text-zinc-700">Gemini Agent Engine</span>
+                        <span class="font-medium text-zinc-700">Solve AI Engine</span>
                         @if ($geminiConfigured)
                             <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
                                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
@@ -163,7 +163,7 @@
                             </span>
                         @endif
                     </div>
-                    <p class="mt-1 font-mono text-[11px] text-zinc-500 truncate">{{ config('sonex.gemini.model') }}</p>
+                    <p class="mt-1 font-mono text-[11px] text-zinc-500 truncate">Solve · Active Agent</p>
                 </div>
 
                 @if ($user)

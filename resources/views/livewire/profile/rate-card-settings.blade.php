@@ -249,7 +249,7 @@
             <div>
                 <p class="text-sm font-semibold text-zinc-900">Auto-Masking Data Sensitif (PII)</p>
                 <p class="mt-1 text-xs leading-relaxed text-zinc-500">
-                    Menyamarkan nomor telepon/WA, alamat email, dan nomor rekening sebelum teks brief atau chat dikirim ke Gemini API, lalu memulihkannya secara lokal saat menyusun draf email.
+                    Menyamarkan nomor telepon/WA, alamat email, dan nomor rekening sebelum teks brief atau chat diproses oleh layanan AI, lalu memulihkannya secara lokal saat menyusun draf email.
                 </p>
             </div>
             <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">

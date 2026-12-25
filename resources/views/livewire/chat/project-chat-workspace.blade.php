@@ -473,7 +473,7 @@
                             wire:click="setRightTab('copilot')"
                             class="rounded-xl px-2.5 py-2 text-xs font-semibold transition {{ $rightTab === 'copilot' ? 'bg-zinc-950 text-white shadow-2xs' : 'text-zinc-600 hover:bg-white hover:text-zinc-950' }}"
                         >
-                            Tanya AI
+                            Tanya Solve
                         </button>
                         <button
                             type="button"

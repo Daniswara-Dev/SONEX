@@ -105,11 +105,13 @@ class CopilotAssistantTest extends TestCase
                 ], 200),
         ]);
 
-        // Halaman penuh /assistant dapat diakses freelancer
+        // Halaman penuh /assistant dapat diakses freelancer (sidebar tetap Asisten AI, asisten bernama Solve, tanpa teks Gemini)
         $this->actingAs($user)
             ->get(route('assistant.index'))
             ->assertOk()
-            ->assertSee('Asisten AI SONEX');
+            ->assertSee('Asisten AI')
+            ->assertSee('Solve')
+            ->assertDontSee('Gemini');
 
         Livewire::actingAs($user)
             ->test(CopilotAssistant::class, ['projectId' => $project->id, 'embedded' => true])
@@ -131,6 +133,7 @@ class CopilotAssistantTest extends TestCase
 
         // Nomor WA mentah harus sudah disamarkan menjadi [PHONE_1] sebelum keluar ke Gemini API
         $this->assertNotNull($capturedFirstRequestBody);
+        $this->assertStringContainsString('Anda adalah Solve', $capturedFirstRequestBody);
         $this->assertStringNotContainsString('0812-3344-5566', $capturedFirstRequestBody);
         $this->assertStringContainsString('[PHONE_1]', $capturedFirstRequestBody);
 
