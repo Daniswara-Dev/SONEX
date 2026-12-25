@@ -17,6 +17,7 @@ use App\Services\Execution\ActionExecutionService;
 use App\Services\Execution\ApprovalPayload;
 use App\Services\Execution\Exceptions\ApprovalExecutionException;
 use App\Services\Pricing\HybridPricingEngine;
+use App\Services\Pricing\PricingProfile;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -530,5 +531,81 @@ class HybridTaskBasedPricingTest extends TestCase
         // Cross-user approval authorization still strictly blocks User B on User A's action
         $this->expectException(AuthorizationException::class);
         app(ActionExecutionService::class)->approveAndExecute($actionA, $userB, ['final_addon_fee' => 750000]);
+    }
+
+    public function test_profession_presets_update_labels_without_overwriting_custom_fees_and_propagate_to_engine(): void
+    {
+        $creator = User::factory()->create([
+            'pricing_config' => [
+                'preset' => 'developer',
+                'minimum_addon_fee' => 333000,
+                'task_categories' => [
+                    'minor_adjustment' => ['base_fee' => 222000],
+                    'content_asset' => ['base_fee' => 333000],
+                    'ui_page_component' => ['base_fee' => 555000],
+                    'feature_module' => ['base_fee' => 999000],
+                    'integration_architecture' => ['base_fee' => 1444000],
+                ],
+            ],
+        ]);
+
+        // Opsi A: switching to creative preset changes labels/descriptions ONLY — custom fees stay untouched
+        $component = Livewire::actingAs($creator)
+            ->test(RateCardSettings::class)
+            ->assertSet('pricing_preset', 'developer')
+            ->assertSee('Modul & Fitur Fungsional Baru')
+            ->call('selectPreset', 'creative')
+            ->assertSet('pricing_preset', 'creative')
+            ->assertSet('minimum_addon_fee', 333000)
+            ->assertSet('category_fees.ui_page_component', 555000)
+            ->assertSet('category_fees.feature_module', 999000)
+            ->assertSee('Paket Konten, Video Reels & Layout Baru')
+            ->assertSee('Konsep Visual & Redesign Menyeluruh')
+            ->call('selectPreset', 'nonexistent_preset')
+            ->assertSet('pricing_preset', 'creative')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $creator->refresh();
+        $profile = PricingProfile::fromUser($creator);
+
+        $this->assertSame('creative', $profile->preset);
+        $this->assertSame('Desainer & Kreator', $profile->presetLabel);
+        $this->assertSame(333000, $profile->minimumAddonFee);
+        $this->assertSame(555000, $profile->taskCategories['ui_page_component']['base_fee']);
+        $this->assertSame('Paket Konten, Video Reels & Layout Baru', $profile->taskCategories['ui_page_component']['label']);
+
+        // Propagates into HybridPricingEngine breakdown & AI tool summary
+        $calc = app(HybridPricingEngine::class)->calculate([
+            'task_type' => 'ui_page_component',
+            'task_scope' => 'standard',
+            'complexity' => 'low',
+            'effort_band' => 's',
+        ], null, $creator);
+
+        $this->assertSame('Paket Konten, Video Reels & Layout Baru', data_get($calc, 'pricing_breakdown.category_label'));
+        $this->assertSame('creative', $profile->toToolSummary()['preset']);
+        $this->assertSame('Desainer & Kreator', $profile->toSnapshot()['preset_label']);
+
+        // Explicit opt-in button fills preset recommended fees cleanly
+        $component
+            ->call('applyPresetRecommendedFees')
+            ->assertSet('minimum_addon_fee', 200000)
+            ->assertSet('category_fees.minor_adjustment', 150000)
+            ->assertSet('category_fees.content_asset', 300000)
+            ->assertSet('category_fees.ui_page_component', 450000)
+            ->assertSet('category_fees.feature_module', 750000)
+            ->assertSet('category_fees.integration_architecture', 1100000)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $creator->refresh();
+        $this->assertSame(200000, $creator->pricingProfile()->minimumAddonFee);
+        $this->assertSame(450000, $creator->pricingProfile()->taskCategories['ui_page_component']['base_fee']);
+
+        // Other users default cleanly to developer preset
+        $defaultDev = User::factory()->create();
+        $this->assertSame('developer', $defaultDev->pricingProfile()->preset);
+        $this->assertSame('Halaman & Komponen UI Baru', $defaultDev->pricingProfile()->taskCategories['ui_page_component']['label']);
     }
 }

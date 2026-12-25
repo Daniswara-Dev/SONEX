@@ -22,6 +22,10 @@ class RateCardSettings extends Component
     /** Backward-compatible fallback column; no longer the primary pricing input. */
     public int $hourly_rate = 150000;
 
+    public string $pricing_preset = 'developer';
+
+    public ?string $presetNotice = null;
+
     public int $minimum_addon_fee = 250000;
 
     /** @var array<string, int|string|null> */
@@ -58,6 +62,7 @@ class RateCardSettings extends Component
         $this->name = (string) $user->name;
         $this->profession = (string) ($user->profession ?? '');
         $this->hourly_rate = $profile->legacyHourlyRate;
+        $this->pricing_preset = $profile->preset;
         $this->minimum_addon_fee = $profile->minimumAddonFee;
         $this->complexity_low = $profile->complexityMultipliers['low'];
         $this->complexity_medium = $profile->complexityMultipliers['medium'];
@@ -72,12 +77,45 @@ class RateCardSettings extends Component
         $this->auto_mask_pii = (bool) $user->auto_mask_pii;
     }
 
+    public function selectPreset(string $preset): void
+    {
+        $presets = PricingProfile::availablePresets();
+        if (! array_key_exists($preset, $presets)) {
+            return;
+        }
+
+        // Opsi A: hanya mengubah label & deskripsi kategori; nominal milik user tetap aman.
+        $this->pricing_preset = $preset;
+        $this->presetNotice = null;
+    }
+
+    public function applyPresetRecommendedFees(): void
+    {
+        $presets = PricingProfile::availablePresets();
+        $resolvedPreset = PricingProfile::resolvePresetKey($this->pricing_preset);
+        $presetMeta = $presets[$resolvedPreset] ?? [];
+        $categories = PricingProfile::categoriesForPreset($resolvedPreset);
+
+        if (isset($presetMeta['recommended_minimum_fee'])) {
+            $this->minimum_addon_fee = max(0, (int) $presetMeta['recommended_minimum_fee']);
+        }
+
+        foreach ($categories as $key => $meta) {
+            $this->category_fees[$key] = $meta['base_fee'];
+        }
+
+        $presetLabel = (string) ($presetMeta['label'] ?? $resolvedPreset);
+        $this->presetNotice = "Nominal saran untuk preset {$presetLabel} diterapkan. Tekan Simpan Pengaturan untuk menyimpan perubahan.";
+    }
+
     public function save(): void
     {
-        $categoryKeys = array_keys((array) config('sonex.pricing.task_categories', []));
+        $categoryKeys = array_keys(PricingProfile::categoriesForPreset($this->pricing_preset));
+        $presetKeys = array_keys(PricingProfile::availablePresets());
         $rules = [
             'name' => ['required', 'string', 'max:120'],
             'profession' => ['nullable', 'string', 'max:120'],
+            'pricing_preset' => ['required', Rule::in($presetKeys)],
             'hourly_rate' => ['required', 'integer', 'min:10000', 'max:50000000'],
             'minimum_addon_fee' => ['required', 'integer', 'min:0', 'max:50000000'],
             'complexity_low' => ['required', 'numeric', 'min:0.5', 'max:3.0'],
@@ -110,6 +148,7 @@ class RateCardSettings extends Component
         }
 
         $pricingConfig = [
+            'preset' => $validated['pricing_preset'],
             'minimum_addon_fee' => (int) $validated['minimum_addon_fee'],
             'complexity_multipliers' => [
                 'low' => round((float) $validated['complexity_low'], 2),
@@ -129,6 +168,7 @@ class RateCardSettings extends Component
             'auto_mask_pii' => (bool) $validated['auto_mask_pii'],
         ]);
 
+        $this->presetNotice = null;
         session()->flash('status', 'Pengaturan Pricing & Privasi berhasil disimpan.');
     }
 
@@ -139,7 +179,7 @@ class RateCardSettings extends Component
      */
     public function getSampleSimulationProperty(): array
     {
-        $categoryKeys = array_keys((array) config('sonex.pricing.task_categories', []));
+        $categoryKeys = array_keys(PricingProfile::categoriesForPreset($this->pricing_preset));
         $previewCategories = [];
 
         foreach ($categoryKeys as $key) {
@@ -152,6 +192,7 @@ class RateCardSettings extends Component
         $previewUser = new User([
             'hourly_rate' => max(10000, (int) $this->hourly_rate),
             'pricing_config' => [
+                'preset' => PricingProfile::resolvePresetKey($this->pricing_preset),
                 'minimum_addon_fee' => max(0, (int) $this->minimum_addon_fee),
                 'complexity_multipliers' => [
                     'low' => max(0.5, (float) $this->complexity_low),
@@ -183,9 +224,13 @@ class RateCardSettings extends Component
 
     public function render(): View
     {
+        $resolvedPreset = PricingProfile::resolvePresetKey($this->pricing_preset);
+
         return view('livewire.profile.rate-card-settings', [
             'tones' => EmailTone::cases(),
-            'categoryDefinitions' => (array) config('sonex.pricing.task_categories', []),
+            'presetDefinitions' => PricingProfile::availablePresets(),
+            'activePreset' => $resolvedPreset,
+            'categoryDefinitions' => PricingProfile::categoriesForPreset($resolvedPreset),
             'simulation' => $this->sampleSimulation,
         ]);
     }
