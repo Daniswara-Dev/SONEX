@@ -1,6 +1,12 @@
-# SONEX — Agentic AI Virtual Back-Office untuk Freelancer & Kreator
+# SONEX
+
+**Agentic AI Virtual Back-Office untuk Freelancer & Kreator Digital Indonesia**
+
+Aplikasi web berbasis *Agentic AI* yang membantu *freelancer* dan kreator digital mengaudit brief awal, mendeteksi *scope creep* secara otomatis melalui *Function Calling* nyata, menghitung estimasi add-on *fixed-price* secara deterministik, serta mengunci penerbitan PDF invoice dan pengiriman email klien di bawah kendali penuh manusia (*Human-in-the-Loop*).
 
 > **Tim:** **Sonion**
+>
+> **Repositori:** `Daniswara-Dev/SONEX` (`https://github.com/Daniswara-Dev/SONEX`)
 >
 > **Kompetisi:** Tech League 2026 – GDGoC IPB University (Cabang *Software Development*)
 >
@@ -8,8 +14,8 @@
 
 | Akses Cepat | Tautan / Status |
 | :--- | :--- |
-| **Live Deployment** | *Segera diperbarui setelah deployment selesai (aktif minimal hingga 19 Januari 2027)* |
-| **Video Demonstrasi** | *Segera diperbarui setelah perekaman selesai (YouTube Unlisted / Google Drive)* |
+| **Live Deployment** | `[BELUM TERSEDIA — ISI URL LIVE DEPLOYMENT]` *(wajib aktif minimal hingga 19 Januari 2027)* |
+| **Video Demonstrasi** | `[BELUM TERSEDIA — ISI URL VIDEO DEMO]` *(YouTube Unlisted / Google Drive, 90 detik – 3 menit)* |
 | **Repositori Kode** | https://github.com/Daniswara-Dev/SONEX |
 | **Automated Tests** | `134` PHPUnit tests (`898` assertions) & `14` Node.js tests — **PASS** |
 | **Lisensi** | [MIT License](LICENSE) |
@@ -34,8 +40,8 @@ Banyak *freelancer* kehilangan waktu dan pendapatan akibat brief awal yang ambig
 ## 2. Key Features (Fitur Utama)
 
 ### 1) Dashboard Operasional (`/dashboard`)
-- Menampilkan ringkasan **Proyek Aktif**, **Total Nilai Proyek** (kontrak awal + add-on disetujui), **Pendapatan Terlindungi (*Protected Revenue*)**, dan **Antrean Menunggu Persetujuan (HITL)**.
-- Dilengkapi visualisasi komposisi portofolio, sortir proyek aktif di urutan teratas, tab filter status *inline*, indikator skor risiko brief (contoh: `78/100`), kuota revisi, dan status kesiapan layanan sistem.
+- Menampilkan ringkasan **Total Nilai Portofolio** (beserta komposisi kontrak awal vs add-on terlindungi), **Pendapatan Terlindungi (*Protected Revenue*)**, **Persetujuan HITL**, dan **Proyek Aktif** (termasuk jumlah proyek berisiko tinggi dan perangkat klien aktif).
+- Dilengkapi sortir proyek aktif di urutan teratas, tab filter status *inline*, indikator skor risiko brief (contoh: `78/100`), kuota revisi, peringatan otomatis jika kunci API AI belum terkonfigurasi, serta indikator status **Solve AI Engine** di sidebar.
 
 ### 2) Smart Brief Audit & Manajemen Proyek (`/projects/intake`, `/projects`, `/projects/{id}`)
 - Mendukung input tempel (*paste*) percakapan kesepakatan awal (WhatsApp/DM/Email) maupun unggah file **PDF brief/kontrak** (`smalot/pdfparser`).
@@ -158,16 +164,18 @@ Salin `.env.example` menjadi `.env`, lalu sesuaikan variabel berikut:
 | `SESSION_DRIVER` | Ya | `database` | Penyimpanan sesi Laravel |
 | `SESSION_SECURE_COOKIE` | Ya | `false` *(wajib `true` di HTTPS)* | Flag `Secure` untuk cookie sesi & Trusted Device |
 | `CACHE_STORE` | Ya | `database` | Backend cache & *atomic lock* lockout OTP |
-| `GEMINI_API_KEY` | Ya | `AIza...` | Kunci API asli Google AI Studio (tanpa *mock*) |
+| `GEMINI_API_KEY` | Ya | `<your_gemini_api_key>` | Kunci API asli Google AI Studio (tanpa *mock*; jangan pernah di-commit) |
 | `GEMINI_MODEL` | Opsional | `gemini-3.5-flash-lite` | Model utama untuk *Function Calling* & analisis |
 | `GEMINI_FALLBACK_MODEL` | Opsional | `gemini-3.1-flash-lite` | Model cadangan otomatis saat retry |
+| `GEMINI_BASE_URL` | Opsional | `https://generativelanguage.googleapis.com/v1beta` | Endpoint dasar Google Gemini REST API |
 | `GEMINI_TIMEOUT` | Opsional | `45` | Timeout HTTP ke Gemini API (detik) |
 | `GEMINI_MAX_ITERATIONS` | Opsional | `6` | Batas iterasi loop *tool calling* agen |
 | `MAIL_MAILER` | Ya | `log` *(atau `smtp`)* | Mode `log` untuk uji lokal; `smtp` untuk email nyata |
 | `MAIL_HOST` / `MAIL_PORT` | Jika SMTP | `smtp.gmail.com` / `587` | Server & port SMTP |
-| `MAIL_USERNAME` / `MAIL_PASSWORD` | Jika SMTP | `email@gmail.com` / *App Password* | Kredensial SMTP (Gmail wajib 2FA + App Password) |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | Jika SMTP | `<smtp_email>` / `<smtp_app_password>` | Kredensial SMTP (Gmail wajib 2FA + App Password; jangan pernah di-commit) |
 | `MAIL_TIMEOUT` | Opsional | `10` | Timeout koneksi SMTP eksplisit (detik) |
 | `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` | Ya | `billing@sonex.local` / `SONEX` | Identitas pengirim email & OTP |
+| `SONEX_CLIENT_PORTAL_INVITATION_TTL_DAYS` | Opsional | `14` | Masa berlaku tautan undangan Portal Klien (hari) |
 | `TRUSTED_PROXIES` | Jika proxy | `127.0.0.1,::1` | IP *reverse proxy* HTTPS (Nginx / Cloudflare Tunnel) |
 
 <details>
@@ -248,6 +256,7 @@ npm run build
 > **Catatan Keamanan Deploy Publik:**
 > - Arahkan `DocumentRoot` web server **ke folder `public/`** (bukan root proyek) dan pastikan `GET /.env` serta `GET /storage/app/private` mengembalikan `404` / `403`.
 > - Gunakan `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, dan isi `TRUSTED_PROXIES` bila berada di belakang *reverse proxy* HTTPS.
+> - `DatabaseSeeder` secara sengaja hanya mengisi data demo pada `APP_ENV=local` / `testing`; pada server publik, buat akun demo penjurian secara terpisah dengan kredensial khusus.
 
 ---
 
@@ -272,18 +281,20 @@ npm run build
 
 Seluruh data pada skenario demo menggunakan **data sintetis/fiktif**.
 
-### Lingkungan Lokal (hasil `php artisan migrate:fresh --seed`)
-- **URL:** `http://127.0.0.1:8000/login`
+### Lingkungan Lokal (hasil `php artisan migrate:fresh --seed` pada `APP_ENV=local`)
+- **URL Login:** `http://127.0.0.1:8000/login`
+- **Nama Akun:** `Raka Pratama` (*Web Developer & UI Designer*)
 - **Email Freelancer:** `demo@sonex.app`
 - **Password:** `password`
-- **Proyek Demo Tersedia:**
-  - *Landing Page UMKM — Kopi Nusantara* (klien fiktif: Budi Santoso — kontrak Rp2.000.000, maks. 2 revisi, tanpa dashboard admin)
-  - *Kampanye 4 Video Reels — GlowSkin ID* (klien fiktif: Nadia Putri — skor risiko tinggi `78/100`)
+- **Proyek Demo Tersedia (`DemoScenarioSeeder`):**
+  - *Landing Page UMKM — Kopi Nusantara* — klien fiktif: `Budi Santoso (Kopi Nusantara)` (`budi.kopinusantara@example.com`), kontrak `Rp2.000.000`, maks. 2 revisi (terpakai 1), skor risiko `22/100` (*Aman*), tanpa dashboard admin.
+  - *Kampanye 4 Video Reels — GlowSkin ID* — klien fiktif: `Nadia Putri (GlowSkin ID)` (`nadia.brand@example.com`), kontrak `Rp1.600.000`, skor risiko `78/100` (*Berisiko Tinggi*).
 
 ### Lingkungan Live Deployment (untuk *Smoke Test* Dewan Juri)
-- **URL Aplikasi:** *(Akan diisi segera setelah deployment aktif)*
-- **Akun Demo Juri:** *(Akan dicantumkan kredensial akun demo sintetis khusus penjurian setelah deployment aktif, aktif minimal hingga 19 Januari 2027)*
-- **Catatan Uji Portal Klien (`/c/{token}`):** Tautan portal klien dapat disalin langsung dari menu **Chat Klien** pada proyek aktif. Verifikasi OTP menggunakan alamat `client_email` proyek terkait (dapat diubah ke email penguji sendiri pada halaman Detail Proyek untuk menerima OTP nyata saat SMTP aktif).
+- **URL Aplikasi:** `[BELUM TERSEDIA — ISI URL LIVE DEPLOYMENT]` *(wajib aktif minimal hingga 19 Januari 2027)*
+- **Email Demo Juri:** `[BELUM TERSEDIA — ISI EMAIL AKUN DEMO JURI]`
+- **Password Demo Juri:** `[BELUM TERSEDIA — ISI PASSWORD AKUN DEMO JURI]`
+- **Catatan Uji Portal Klien (`/c/{token}`):** Tautan portal klien dapat disalin langsung dari menu **Chat Klien** pada proyek aktif. Verifikasi OTP 6 digit menggunakan alamat `client_email` proyek terkait (dapat diubah sementara ke email penguji pada halaman Detail Proyek untuk menerima OTP nyata saat SMTP aktif).
 
 ---
 
