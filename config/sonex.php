@@ -15,6 +15,7 @@ return [
     'pricing' => [
         'currency' => 'IDR',
         'model' => 'hybrid_task_based',
+        'default_preset' => 'developer',
         'default_hourly_rate' => 150000,
         'default_minimum_addon_fee' => 250000,
         'rounding_increment' => 50000,
@@ -71,6 +72,119 @@ return [
                 'description' => 'Integrasi payment gateway, API pihak ketiga, webhook, atau perubahan arsitektur data.',
                 'base_fee' => 1200000,
                 'included_hours' => 12.0,
+            ],
+        ],
+        'profession_presets' => [
+            'developer' => [
+                'label' => 'Developer / Tech',
+                'short_description' => 'Web, aplikasi, UI, fitur dinamis & integrasi API',
+                'recommended_minimum_fee' => 250000,
+                'categories' => [
+                    'minor_adjustment' => [
+                        'label' => 'Revisi & Penyesuaian Tambahan',
+                        'description' => 'Revisi ekstra di luar kuota atau perubahan konten/layout lintas bagian.',
+                        'base_fee' => 200000,
+                        'included_hours' => 2.0,
+                    ],
+                    'content_asset' => [
+                        'label' => 'Aset Visual, Konten & Redesign',
+                        'description' => 'Pembuatan aset grafis, ilustrasi kustom, video/reels tambahan, atau copywriting baru.',
+                        'base_fee' => 350000,
+                        'included_hours' => 3.0,
+                    ],
+                    'ui_page_component' => [
+                        'label' => 'Halaman & Komponen UI Baru',
+                        'description' => 'Penambahan halaman baru, alur tampilan, atau komponen antarmuka interaktif.',
+                        'base_fee' => 500000,
+                        'included_hours' => 4.0,
+                    ],
+                    'feature_module' => [
+                        'label' => 'Modul & Fitur Fungsional Baru',
+                        'description' => 'Fitur dinamis seperti dashboard admin, CRUD, autentikasi, filter, atau laporan.',
+                        'base_fee' => 850000,
+                        'included_hours' => 8.0,
+                    ],
+                    'integration_architecture' => [
+                        'label' => 'Integrasi Sistem, Database & API',
+                        'description' => 'Integrasi payment gateway, API pihak ketiga, webhook, atau perubahan arsitektur data.',
+                        'base_fee' => 1200000,
+                        'included_hours' => 12.0,
+                    ],
+                ],
+            ],
+            'creative' => [
+                'label' => 'Desainer & Kreator',
+                'short_description' => 'Desain grafis, video/reels, konten & lisensi iklan',
+                'recommended_minimum_fee' => 200000,
+                'categories' => [
+                    'minor_adjustment' => [
+                        'label' => 'Revisi Ekstra & Penyesuaian Minor',
+                        'description' => 'Revisi ekstra di luar kuota, perbaikan warna/tipografi, atau penyesuaian potongan ringan.',
+                        'base_fee' => 150000,
+                        'included_hours' => 2.0,
+                    ],
+                    'content_asset' => [
+                        'label' => 'Aset Grafis, Ilustrasi & Copy Tambahan',
+                        'description' => 'Pembuatan aset grafis ekstra, thumbnail, ilustrasi kustom, atau copywriting tambahan.',
+                        'base_fee' => 300000,
+                        'included_hours' => 3.0,
+                    ],
+                    'ui_page_component' => [
+                        'label' => 'Paket Konten, Video Reels & Layout Baru',
+                        'description' => 'Penambahan video Reels/TikTok baru, deck presentasi, atau seri layout desain baru.',
+                        'base_fee' => 450000,
+                        'included_hours' => 4.0,
+                    ],
+                    'feature_module' => [
+                        'label' => 'Konsep Visual & Redesign Menyeluruh',
+                        'description' => 'Perombakan arah visual, panduan brand tambahan, atau produksi seri kampanye baru.',
+                        'base_fee' => 750000,
+                        'included_hours' => 8.0,
+                    ],
+                    'integration_architecture' => [
+                        'label' => 'Produksi Skala Besar & Lisensi Iklan',
+                        'description' => 'Penggunaan komersial lintas kanal, hak iklan berbayar (whitelisting), atau produksi besar.',
+                        'base_fee' => 1100000,
+                        'included_hours' => 12.0,
+                    ],
+                ],
+            ],
+            'general' => [
+                'label' => 'Freelancer Umum & Konsultan',
+                'short_description' => 'Riset, penulisan, strategi, administrasi & konsultasi',
+                'recommended_minimum_fee' => 200000,
+                'categories' => [
+                    'minor_adjustment' => [
+                        'label' => 'Penyesuaian & Revisi Tambahan',
+                        'description' => 'Revisi ekstra di luar kesepakatan, pembaruan data ringan, atau perbaikan format dokumen.',
+                        'base_fee' => 150000,
+                        'included_hours' => 2.0,
+                    ],
+                    'content_asset' => [
+                        'label' => 'Deliverable & Materi Pendukung',
+                        'description' => 'Penyusunan ringkasan, materi pendukung, presentasi singkat, atau lampiran tambahan.',
+                        'base_fee' => 300000,
+                        'included_hours' => 3.0,
+                    ],
+                    'ui_page_component' => [
+                        'label' => 'Paket Pekerjaan & Dokumen Baru',
+                        'description' => 'Penambahan dokumen baru, sesi konsultasi ekstra, atau paket deliverable di luar brief.',
+                        'base_fee' => 450000,
+                        'included_hours' => 4.0,
+                    ],
+                    'feature_module' => [
+                        'label' => 'Modul Kerja, Riset & Analisis Utama',
+                        'description' => 'Riset mendalam, penyusunan strategi lengkap, audit operasional, atau laporan menyeluruh.',
+                        'base_fee' => 800000,
+                        'included_hours' => 8.0,
+                    ],
+                    'integration_architecture' => [
+                        'label' => 'Kebutuhan Khusus & Pekerjaan Kompleks',
+                        'description' => 'Pendampingan intensif lintas divisi, koordinasi vendor eksternal, atau proyek khusus berisiko tinggi.',
+                        'base_fee' => 1100000,
+                        'included_hours' => 12.0,
+                    ],
+                ],
             ],
         ],
     ],
