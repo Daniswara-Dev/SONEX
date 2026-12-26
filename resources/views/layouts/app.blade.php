@@ -7,6 +7,8 @@
         ? $user->chatMessages()
             ->where('chat_messages.sender_role', \App\Models\ChatMessage::SENDER_CLIENT)
             ->whereNull('chat_messages.read_by_freelancer_at')
+            ->whereNull('chat_messages.deleted_for_everyone_at')
+            ->whereNull('chat_messages.hidden_for_freelancer_at')
             ->count()
         : 0;
     $geminiConfigured = filled(config('sonex.gemini.api_key'));
@@ -16,6 +18,14 @@
         ? $routeProjectParam
         : null;
     $globalSolveProjectId = $globalSolveProject?->id;
+
+    $userInitials = 'SN';
+    if ($user && filled($user->name)) {
+        $parts = preg_split('/\s+/', trim($user->name)) ?: [];
+        $userInitials = mb_strtoupper(
+            mb_substr($parts[0] ?? 'S', 0, 1).mb_substr($parts[1] ?? ($parts[0] ?? 'N'), isset($parts[1]) ? 0 : 1, 1)
+        );
+    }
 @endphp
 <!DOCTYPE html>
 <html lang="id" class="h-full">
@@ -26,200 +36,380 @@
     <title>{{ $title ?? 'Dashboard' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
 <body
-    class="h-full bg-zinc-50 text-zinc-900"
-    x-data="{ mobileMenuOpen: false, solveDrawerOpen: false }"
-    @keydown.escape.window="solveDrawerOpen = false"
+    class="h-full bg-[#FFFBF4] text-[#1C1B1B]"
+    x-data="{
+        mobileMenuOpen: false,
+        solveDrawerOpen: false,
+        userPopoverOpen: false,
+        sidebarExpanded: (() => {
+            try { return localStorage.getItem('sonex_sidebar_expanded') === '1'; } catch (_) { return false; }
+        })(),
+        toggleSidebar() {
+            this.sidebarExpanded = !this.sidebarExpanded;
+            this.userPopoverOpen = false;
+            try { localStorage.setItem('sonex_sidebar_expanded', this.sidebarExpanded ? '1' : '0'); } catch (_) {}
+        }
+    }"
+    @keydown.escape.window="solveDrawerOpen = false; userPopoverOpen = false; mobileMenuOpen = false;"
 >
-    <div class="min-h-full lg:flex">
+    <div class="min-h-full overflow-x-clip lg:flex">
         {{-- Mobile Sidebar Overlay --}}
         <div
             x-show="mobileMenuOpen"
             x-transition.opacity
             @click="mobileMenuOpen = false"
-            class="fixed inset-0 z-40 bg-zinc-950/40 backdrop-blur-xs lg:hidden"
+            class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
             style="display: none;"
         ></div>
 
-        {{-- Sidebar --}}
-        <aside
-            data-mobile-sidebar
-            :data-open="mobileMenuOpen"
-            class="fixed inset-y-0 left-0 z-50 flex w-68 max-w-[85vw] flex-col border-r border-zinc-200/80 bg-white transition-transform duration-200 ease-out lg:static lg:inset-auto lg:w-68 lg:shrink-0"
-        >
-            <div class="flex h-16 items-center justify-between border-b border-zinc-200/80 px-5">
-                <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-950 text-white">
-                        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
-                        </svg>
-                    </span>
-                    <div>
-                        <span class="block text-sm font-bold tracking-tight text-zinc-950">{{ config('sonex.product_name', 'SONEX') }}</span>
-                        <span class="block text-[11px] font-medium text-zinc-500">Virtual Back-Office AI</span>
-                    </div>
-                </a>
-                <button
-                    type="button"
-                    @click="mobileMenuOpen = false"
-                    class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 lg:hidden"
-                    aria-label="Tutup menu"
+        {{-- Floating Icon Rail Sidebar (Default 70px ramping, bisa di-expand ke 240px) --}}
+        <div class="lg:shrink-0 lg:p-3.5 lg:pr-0">
+            <aside
+                data-mobile-sidebar
+                :data-open="mobileMenuOpen"
+                :class="sidebarExpanded ? 'lg:w-[240px]' : 'lg:w-[70px]'"
+                class="neo-rail fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-3.5 lg:z-30 lg:h-[calc(100vh-1.75rem)] lg:rounded-3xl"
+            >
+                {{-- Brand Logo Header --}}
+                <div
+                    class="flex h-16 shrink-0 items-center border-b-2 border-[#1C1B1B]/10 px-3"
+                    :class="sidebarExpanded ? 'justify-between lg:px-4' : 'justify-between lg:justify-center'"
                 >
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-
-            <nav class="flex-1 space-y-1 px-3 py-4">
-                <p class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Workspace</p>
-
-                <a
-                    href="{{ route('dashboard') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('dashboard') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
-                >
-                    <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
-                    </svg>
-                    <span>Dashboard</span>
-                </a>
-
-                <a
-                    href="{{ route('projects.index') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('projects.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
-                >
-                    <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
-                    </svg>
-                    <span>Proyek & Brief</span>
-                </a>
-
-                <a
-                    href="{{ route('chat.index') }}"
-                    class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('chat.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
-                >
-                    <span class="flex items-center gap-3">
-                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-9 6l3.5-2H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2v2z" />
-                        </svg>
-                        <span>Chat Klien</span>
-                    </span>
-                    @if ($unreadChatCount > 0)
-                        <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
-                            {{ $unreadChatCount }}
+                    <a
+                        href="{{ route('dashboard') }}"
+                        aria-label="SONEX Dashboard"
+                        class="group flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B] rounded-xl"
+                    >
+                        <span class="neo-brand-badge flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
+                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
+                            </svg>
                         </span>
-                    @endif
-                </a>
+                        <div :class="sidebarExpanded ? 'block' : 'block lg:hidden'">
+                            <span class="block text-base font-black tracking-tight text-[#1C1B1B]">{{ config('sonex.product_name', 'SONEX') }}</span>
+                            <span class="block text-[10px] font-bold text-[#77716C]">Virtual Back-Office AI</span>
+                        </div>
+                    </a>
 
-                <a
-                    href="{{ route('assistant.index') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('assistant.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
-                >
-                    <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.25 18L17.8 19.75 16.05 20.2l1.75.45.45 1.75.45-1.75 1.75-.45-1.75-.45L18.25 18z" />
-                    </svg>
-                    <span>Asisten AI</span>
-                </a>
-
-                <a
-                    href="{{ route('approvals.index') }}"
-                    class="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('approvals.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
-                >
-                    <span class="flex items-center gap-3">
-                        <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    <button
+                        type="button"
+                        @click="mobileMenuOpen = false"
+                        class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFFBF4] text-[#1C1B1B] hover:bg-[#FFD56C] lg:hidden"
+                        aria-label="Tutup menu"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                         </svg>
-                        <span>Approval Center</span>
-                    </span>
-                    @if ($pendingApprovalsCount > 0)
-                        <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 py-0.5 text-[11px] font-semibold text-white tabular-nums">
-                            {{ $pendingApprovalsCount }}
-                        </span>
-                    @endif
-                </a>
-
-                <p class="px-3 pt-5 pb-1 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">Pengaturan</p>
-
-                <a
-                    href="{{ route('settings.rate-card') }}"
-                    class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition {{ request()->routeIs('settings.*') ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950' }}"
-                >
-                    <svg class="h-4.5 w-4.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Pricing &amp; Privasi</span>
-                </a>
-            </nav>
-
-            {{-- AI Engine Status + User Profile --}}
-            <div class="border-t border-zinc-200/80 p-4 space-y-3">
-                <div class="rounded-xl border border-zinc-200/80 bg-zinc-50 px-3 py-2.5">
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="font-medium text-zinc-700">Solve AI Engine</span>
-                        @if ($geminiConfigured)
-                            <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
-                                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                                Siap
-                            </span>
-                        @else
-                            <span class="inline-flex items-center gap-1.5 font-medium text-amber-700">
-                                <span class="h-2 w-2 rounded-full bg-amber-500"></span>
-                                Perlu Key
-                            </span>
-                        @endif
-                    </div>
-                    <p class="mt-1 font-mono text-[11px] text-zinc-500 truncate">Solve · Active Agent</p>
+                    </button>
                 </div>
 
-                @if ($user)
-                    <div class="flex items-center justify-between gap-2 pt-1">
-                        <div class="min-w-0">
-                            <p class="truncate text-sm font-semibold text-zinc-900">{{ $user->name }}</p>
-                            <p class="truncate text-xs text-zinc-500">{{ $user->profession ?: 'Freelancer Digital' }}</p>
-                        </div>
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-                            <button
-                                type="submit"
-                                class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-950"
-                                title="Keluar"
-                            >
-                                Keluar
-                            </button>
-                        </form>
-                    </div>
-                @endif
-            </div>
-        </aside>
+                {{-- Navigation Links --}}
+                <nav
+                    aria-label="Navigasi utama SONEX"
+                    class="flex flex-1 flex-col gap-1.5 px-2.5 py-4"
+                    :class="sidebarExpanded ? 'lg:px-3' : 'lg:items-center lg:px-2'"
+                >
+                    @php
+                        $navItems = [
+                            [
+                                'route' => 'dashboard',
+                                'active' => request()->routeIs('dashboard'),
+                                'label' => 'Dashboard',
+                                'badge' => 0,
+                                'badgeBg' => '',
+                                'icon' => 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
+                            ],
+                            [
+                                'route' => 'projects.index',
+                                'active' => request()->routeIs('projects.*'),
+                                'label' => 'Proyek & Brief',
+                                'badge' => 0,
+                                'badgeBg' => '',
+                                'icon' => 'M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z',
+                            ],
+                            [
+                                'route' => 'chat.index',
+                                'active' => request()->routeIs('chat.*'),
+                                'label' => 'Chat Klien',
+                                'badge' => $unreadChatCount,
+                                'badgeBg' => 'bg-[#60B2AB] text-[#1C1B1B]',
+                                'icon' => 'M8 10h8m-8 4h5m-9 6l3.5-2H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2v2z',
+                            ],
+                            [
+                                'route' => 'assistant.index',
+                                'active' => request()->routeIs('assistant.*'),
+                                'label' => 'Asisten AI',
+                                'badge' => 0,
+                                'badgeBg' => '',
+                                'icon' => 'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.25 18L17.8 19.75 16.05 20.2l1.75.45.45 1.75.45-1.75 1.75-.45-1.75-.45L18.25 18z',
+                            ],
+                            [
+                                'route' => 'approvals.index',
+                                'active' => request()->routeIs('approvals.*'),
+                                'label' => 'Approval Center',
+                                'badge' => $pendingApprovalsCount,
+                                'badgeBg' => 'bg-[#FF7E67] text-[#1C1B1B]',
+                                'icon' => 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
+                            ],
+                        ];
+                    @endphp
 
-        {{-- Main Area --}}
+                    <p
+                        class="px-2.5 pb-0.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
+                        :class="sidebarExpanded ? 'block' : 'block lg:hidden'"
+                    >
+                        Workspace
+                    </p>
+
+                    @foreach ($navItems as $item)
+                        <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'">
+                            <a
+                                href="{{ route($item['route']) }}"
+                                aria-label="{{ $item['label'] }}"
+                                @if ($item['active']) aria-current="page" @endif
+                                :class="sidebarExpanded ? 'w-full justify-between px-3 py-2.5' : 'w-full justify-between px-3 py-2.5 lg:h-11 lg:w-11 lg:justify-center lg:p-0'"
+                                class="relative flex items-center rounded-2xl text-sm font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ $item['active']
+                                    ? 'border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]'
+                                    : 'border-2 border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
+                            >
+                                <span class="flex items-center gap-3">
+                                    <svg
+                                        class="h-5 w-5 shrink-0 transition-transform duration-150 group-hover/nav:scale-105 {{ $item['active'] ? 'text-[#FFD56C]' : '' }}"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
+                                        aria-hidden="true"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
+                                    </svg>
+                                    <span :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">{{ $item['label'] }}</span>
+                                </span>
+
+                                @if ($item['badge'] > 0)
+                                    <span
+                                        :class="sidebarExpanded ? 'static' : 'static lg:absolute lg:-top-1 lg:-right-1'"
+                                        class="inline-flex min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums {{ $item['badgeBg'] }}"
+                                    >
+                                        {{ $item['badge'] }}
+                                    </span>
+                                @endif
+                            </a>
+
+                            {{-- Tooltip kanan saat mode icon-rail ramping (hover & keyboard focus) --}}
+                            <span
+                                x-show="!sidebarExpanded"
+                                class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-focus-within/nav:translate-x-0 group-focus-within/nav:opacity-100 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-flex lg:items-center lg:gap-1.5"
+                            >
+                                <span>{{ $item['label'] }}</span>
+                                @if ($item['badge'] > 0)
+                                    <span class="rounded-md bg-[#FFD56C] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums">{{ $item['badge'] }}</span>
+                                @endif
+                            </span>
+                        </div>
+                    @endforeach
+
+                    {{-- Divider tipis antara Workspace & Pengaturan --}}
+                    <div class="my-1.5 w-full border-t-2 border-dashed border-[#1C1B1B]/12"></div>
+
+                    <p
+                        class="px-2.5 pb-0.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
+                        :class="sidebarExpanded ? 'block' : 'block lg:hidden'"
+                    >
+                        Pengaturan
+                    </p>
+
+                    <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'">
+                        <a
+                            href="{{ route('settings.rate-card') }}"
+                            aria-label="Pricing & Privasi"
+                            @if (request()->routeIs('settings.*')) aria-current="page" @endif
+                            :class="sidebarExpanded ? 'w-full justify-start px-3 py-2.5' : 'w-full justify-start px-3 py-2.5 lg:h-11 lg:w-11 lg:justify-center lg:p-0'"
+                            class="relative flex items-center gap-3 rounded-2xl text-sm font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ request()->routeIs('settings.*')
+                                ? 'border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]'
+                                : 'border-2 border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
+                        >
+                            <svg
+                                class="h-5 w-5 shrink-0 transition-transform duration-150 group-hover/nav:scale-105 {{ request()->routeIs('settings.*') ? 'text-[#FFD56C]' : '' }}"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                aria-hidden="true"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">Pricing &amp; Privasi</span>
+                        </a>
+
+                        <span
+                            x-show="!sidebarExpanded"
+                            class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-focus-within/nav:translate-x-0 group-focus-within/nav:opacity-100 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-block"
+                        >
+                            Pricing &amp; Privasi
+                        </span>
+                    </div>
+
+                    {{-- Spacer + Tombol Expand / Collapse Desktop --}}
+                    <div class="mt-auto hidden w-full pt-2 lg:flex" :class="sidebarExpanded ? 'justify-start' : 'justify-center'">
+                        <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : ''">
+                            <button
+                                type="button"
+                                @click="toggleSidebar()"
+                                :aria-label="sidebarExpanded ? 'Perkecil sidebar ke mode ikon' : 'Perluas sidebar untuk lihat nama menu'"
+                                :aria-expanded="sidebarExpanded"
+                                :class="sidebarExpanded ? 'w-full justify-start px-3 py-2' : 'h-9 w-9 justify-center'"
+                                class="flex items-center gap-2 rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] text-xs font-bold text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
+                            >
+                                <svg
+                                    class="h-4 w-4 shrink-0 transition-transform duration-200"
+                                    :class="sidebarExpanded ? 'rotate-180' : ''"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2.2"
+                                    aria-hidden="true"
+                                >
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                                </svg>
+                                <span x-show="sidebarExpanded" style="display: none;">Perkecil menu</span>
+                            </button>
+
+                            <span
+                                x-show="!sidebarExpanded"
+                                class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-block"
+                            >
+                                Perluas menu
+                            </span>
+                        </div>
+                    </div>
+                </nav>
+
+                {{-- Footer Rail: Status Solve AI + Avatar Profil --}}
+                <div class="shrink-0 space-y-2.5 border-t-2 border-[#1C1B1B]/10 p-2.5" :class="sidebarExpanded ? 'lg:p-3' : 'lg:flex lg:flex-col lg:items-center lg:p-2.5'">
+                    {{-- Status Solve AI --}}
+                    <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'">
+                        <div
+                            :class="sidebarExpanded ? 'px-3 py-2' : 'px-3 py-2 lg:flex lg:h-9 lg:w-9 lg:items-center lg:justify-center lg:p-0'"
+                            class="rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4]"
+                        >
+                            <div class="flex items-center justify-between gap-2 text-xs" :class="sidebarExpanded ? '' : 'lg:justify-center'">
+                                <span class="font-bold text-[#1C1B1B]" :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">Solve AI Engine</span>
+                                <span class="inline-flex items-center gap-1.5 font-bold {{ $geminiConfigured ? 'text-[#2C7A74]' : 'text-[#B45309]' }}">
+                                    <span class="h-2.5 w-2.5 rounded-full border border-[#1C1B1B] {{ $geminiConfigured ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]' }}"></span>
+                                    <span :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">{{ $geminiConfigured ? 'Siap' : 'Perlu Key' }}</span>
+                                </span>
+                            </div>
+                        </div>
+                        <span
+                            x-show="!sidebarExpanded"
+                            class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-block"
+                        >
+                            Solve AI Engine · {{ $geminiConfigured ? 'Siap' : 'Perlu Key' }}
+                        </span>
+                    </div>
+
+                    {{-- User Avatar / Profile --}}
+                    @if ($user)
+                        <div class="relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'" @click.outside="userPopoverOpen = false">
+                            {{-- Mode Expanded & Mobile --}}
+                            <div :class="sidebarExpanded ? 'flex' : 'flex lg:hidden'" class="items-center justify-between gap-2 pt-0.5">
+                                <div class="flex min-w-0 items-center gap-2.5">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                                        {{ $userInitials }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
+                                        <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
+                                    </div>
+                                </div>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button
+                                        type="submit"
+                                        class="neo-btn rounded-xl bg-[#FFFBF4] px-2.5 py-1 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFE8E3]"
+                                        title="Keluar"
+                                    >
+                                        Keluar
+                                    </button>
+                                </form>
+                            </div>
+
+                            {{-- Mode Collapsed Desktop: Avatar Bulat + Popover Profil/Logout --}}
+                            <div :class="sidebarExpanded ? 'hidden' : 'hidden lg:block'">
+                                <button
+                                    type="button"
+                                    @click="userPopoverOpen = !userPopoverOpen"
+                                    aria-label="Profil {{ $user->name }}"
+                                    :aria-expanded="userPopoverOpen"
+                                    class="neo-btn flex h-10 w-10 items-center justify-center rounded-full bg-[#FFD56C] text-xs font-black text-[#1C1B1B]"
+                                >
+                                    {{ $userInitials }}
+                                </button>
+
+                                <div
+                                    x-show="userPopoverOpen"
+                                    x-transition.origin.bottom.left
+                                    style="display: none;"
+                                    class="neo-card absolute bottom-0 left-full z-50 ml-3 w-56 rounded-2xl p-3.5"
+                                >
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B]">
+                                            {{ $userInitials }}
+                                        </span>
+                                        <div class="min-w-0">
+                                            <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
+                                            <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 border-t-2 border-dashed border-[#1C1B1B]/12 pt-3">
+                                        <form method="POST" action="{{ route('logout') }}">
+                                            @csrf
+                                            <button
+                                                type="submit"
+                                                class="neo-btn w-full rounded-xl bg-[#FFE8E3] px-3 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FF7E67]"
+                                            >
+                                                Keluar dari Akun
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </aside>
+        </div>
+
+        {{-- Main Content Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-zinc-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+            <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
                 <div class="flex items-center gap-3">
                     <button
                         type="button"
                         @click="mobileMenuOpen = true"
-                        class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950 lg:hidden"
+                        class="neo-btn inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-white p-2 text-[#1C1B1B] lg:hidden"
                         aria-label="Buka menu"
                     >
-                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
                     </button>
                     <div>
-                        <h1 class="text-base font-semibold tracking-tight text-zinc-950 sm:text-lg">{{ $title ?? 'Dashboard' }}</h1>
+                        <h1 class="text-base font-black tracking-tight text-[#1C1B1B] sm:text-lg">{{ $title ?? 'Dashboard' }}</h1>
                     </div>
                 </div>
 
                 <div class="flex items-center gap-2.5">
                     @if ($user)
-                        <span class="hidden items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 sm:inline-flex">
-                            <span class="h-1.5 w-1.5 rounded-full {{ $user->auto_mask_pii ? 'bg-emerald-500' : 'bg-zinc-400' }}"></span>
+                        <span class="hidden items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] bg-white px-2.5 py-1 text-xs font-bold text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] sm:inline-flex">
+                            <span class="h-2 w-2 rounded-full border border-[#1C1B1B] {{ $user->auto_mask_pii ? 'bg-[#60B2AB]' : 'bg-[#D6D0C8]' }}"></span>
                             Auto-Mask PII: {{ $user->auto_mask_pii ? 'Aktif' : 'Nonaktif' }}
                         </span>
                     @endif
@@ -231,13 +421,13 @@
             </main>
 
             {{-- NFR Legal & Financial Disclaimer --}}
-            <footer class="border-t border-zinc-200/80 bg-white px-4 py-3.5 sm:px-6 lg:px-8">
-                <div class="flex flex-col gap-1 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+            <footer class="border-t-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4 py-3.5 sm:px-6 lg:px-8">
+                <div class="flex flex-col gap-1 text-xs text-[#77716C] sm:flex-row sm:items-center sm:justify-between">
                     <p>
-                        <span class="font-semibold text-zinc-700">Disclaimer:</span>
+                        <span class="font-extrabold text-[#1C1B1B]">Disclaimer:</span>
                         Analisis kontrak, audit risiko brief, dan estimasi biaya oleh AI SONEX bersifat bantuan awal dan bukan nasihat hukum atau finansial resmi.
                     </p>
-                    <p class="shrink-0 font-mono text-[11px] text-zinc-400">SONEX · Human-in-the-Loop Back-Office</p>
+                    <p class="shrink-0 font-mono text-[11px] font-medium text-[#77716C]">SONEX · Human-in-the-Loop Back-Office</p>
                 </div>
             </footer>
         </div>
@@ -246,84 +436,93 @@
             {{-- Backdrop Drawer Solve untuk Layar < xl --}}
             <div
                 x-show="solveDrawerOpen"
-                x-transition.opacity
+                x-transition:enter="transition ease-out duration-250"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="transition ease-in duration-200"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
                 @click="solveDrawerOpen = false"
-                class="fixed inset-0 z-40 bg-zinc-950/35 backdrop-blur-xs xl:hidden"
+                class="fixed inset-0 z-40 bg-[#1C1B1B]/40 backdrop-blur-xs xl:hidden"
                 style="display: none;"
             ></div>
 
-            {{-- Global Side Panel Solve (Push di Desktop >= 1280px, Slide-Over di < 1280px) --}}
+            {{-- Global Side Panel Solve (Glide halus menggeser konten di >= 1280px seperti video referensi!) --}}
             <aside
-                x-show="solveDrawerOpen"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 translate-x-6"
-                x-transition:enter-end="opacity-100 translate-x-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 translate-x-0"
-                x-transition:leave-end="opacity-0 translate-x-6"
                 aria-label="Panel Asisten AI Solve"
-                style="display: none;"
-                class="fixed inset-y-0 right-0 z-50 flex w-[390px] max-w-[92vw] flex-col border-l border-zinc-200/80 bg-white shadow-xl xl:sticky xl:top-0 xl:z-30 xl:h-screen xl:w-[390px] xl:shrink-0 xl:shadow-none"
+                :aria-hidden="!solveDrawerOpen"
+                :inert="!solveDrawerOpen"
+                :class="solveDrawerOpen
+                    ? 'translate-x-0 opacity-100 pointer-events-auto xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
+                    : 'translate-x-full opacity-0 pointer-events-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:border-0 xl:shadow-none'"
+                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex w-[396px] max-w-[92vw] flex-col overflow-hidden border-l-2 border-[#1C1B1B] bg-white shadow-2xl xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem)] xl:shrink-0 xl:rounded-3xl"
             >
-                <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 px-4">
-                    <div class="flex min-w-0 items-center gap-2.5">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-white">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                            </svg>
-                        </span>
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-1.5">
-                                <span class="text-sm font-bold tracking-tight text-zinc-950">Solve</span>
-                                <span class="h-1.5 w-1.5 rounded-full {{ $geminiConfigured ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                <div class="flex h-full w-[396px] max-w-[92vw] flex-col">
+                    <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
+                        <div class="flex min-w-0 items-center gap-2.5">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-sm font-black tracking-tight text-[#1C1B1B]">Solve</span>
+                                    <span class="h-2 w-2 rounded-full border border-[#1C1B1B] {{ $geminiConfigured ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]' }}"></span>
+                                </div>
+                                <p class="truncate text-[11px] font-medium text-[#77716C]">
+                                    {{ $globalSolveProject ? 'Proyek: '.$globalSolveProject->title : 'Konteks: Semua Proyek' }}
+                                </p>
                             </div>
-                            <p class="truncate text-[11px] text-zinc-500">
-                                {{ $globalSolveProject ? 'Proyek: '.$globalSolveProject->title : 'Konteks: Semua Proyek' }}
-                            </p>
+                        </div>
+
+                        <div class="flex shrink-0 items-center gap-1.5">
+                            <a
+                                href="{{ route('assistant.index') }}"
+                                title="Buka halaman penuh Asisten AI"
+                                class="inline-flex h-8 items-center rounded-xl border-2 border-transparent px-2 text-[11px] font-bold text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B]"
+                            >
+                                Penuh ↗
+                            </a>
+                            <button
+                                type="button"
+                                @click="solveDrawerOpen = false"
+                                aria-label="Tutup panel Solve"
+                                title="Tutup panel Solve (Esc)"
+                                class="neo-btn inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFE8E3]"
+                            >
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
                         </div>
                     </div>
 
-                    <div class="flex shrink-0 items-center gap-1">
-                        <a
-                            href="{{ route('assistant.index') }}"
-                            title="Buka halaman penuh Asisten AI"
-                            class="inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950"
-                        >
-                            Penuh ↗
-                        </a>
-                        <button
-                            type="button"
-                            @click="solveDrawerOpen = false"
-                            aria-label="Tutup panel Solve"
-                            title="Tutup panel Solve (Esc)"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950"
-                        >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
+                    <div class="min-h-0 flex-1 overflow-hidden">
+                        <livewire:agent.copilot-assistant
+                            :project-id="$globalSolveProjectId"
+                            :embedded="true"
+                            :key="'global-solve-drawer-'.($globalSolveProjectId ?? 'all')"
+                        />
                     </div>
-                </div>
-
-                <div class="min-h-0 flex-1 overflow-hidden">
-                    <livewire:agent.copilot-assistant
-                        :project-id="$globalSolveProjectId"
-                        :embedded="true"
-                        :key="'global-solve-drawer-'.($globalSolveProjectId ?? 'all')"
-                    />
                 </div>
             </aside>
 
-            {{-- Floating Pill Trigger "Tanya Solve" di Pojok Kanan Bawah --}}
+            {{-- Satu-satunya Tombol Mengambang "Tanya Solve" di Pojok Kanan Bawah --}}
             <button
                 type="button"
                 x-show="!solveDrawerOpen"
-                x-transition.opacity
+                x-transition:enter="transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+                x-transition:enter-start="opacity-0 scale-90 translate-y-3"
+                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                x-transition:leave="transition duration-150 ease-in"
+                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                x-transition:leave-end="opacity-0 scale-90 translate-y-3"
                 @click="solveDrawerOpen = true"
                 aria-label="Buka panel Asisten AI Solve"
-                class="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white shadow-lg ring-1 ring-white/10 transition hover:bg-zinc-800"
+                class="neo-btn group fixed right-6 bottom-6 z-40 inline-flex items-center gap-2 rounded-full bg-[#1C1B1B] px-4.5 py-3 text-xs font-black text-[#FFFBF4] hover:bg-[#2A2828]"
             >
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <svg class="h-4 w-4 shrink-0 text-[#FFD56C] transition-transform duration-300 group-hover:rotate-45 group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                 </svg>
                 <span>Tanya Solve</span>
