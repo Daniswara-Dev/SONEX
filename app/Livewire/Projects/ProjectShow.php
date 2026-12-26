@@ -5,6 +5,7 @@ namespace App\Livewire\Projects;
 use App\Enums\ProjectStatus;
 use App\Enums\RiskLevel;
 use App\Enums\ScopeItemStatus;
+use App\Models\ChatMessage;
 use App\Models\Project;
 use App\Models\ScopeItem;
 use App\Services\Projects\ProjectDeletionService;
@@ -80,6 +81,10 @@ class ProjectShow extends Component
             'deadline' => $validated['deadline'] ?: null,
             'audit_summary' => $validated['auditSummary'] ?: null,
         ]);
+
+        $this->project->chatMessages()
+            ->where('sender_role', ChatMessage::SENDER_CLIENT)
+            ->update(['sender_name' => $validated['clientName']]);
 
         $this->project->refresh();
         $this->syncFields();
