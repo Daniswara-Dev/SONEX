@@ -194,6 +194,12 @@ return [
         'briefs_directory' => 'briefs',
         'invoices_disk' => 'local',
         'invoices_directory' => 'invoices',
+        'chat_attachments_disk' => 'local',
+        'chat_attachments_directory' => 'chat-attachments',
+        'chat_attachment_max_bytes' => 15 * 1024 * 1024, // 15 MB
+        'copilot_attachments_disk' => 'local',
+        'copilot_attachments_directory' => 'copilot-attachments',
+        'copilot_attachment_max_bytes' => 12 * 1024 * 1024, // 12 MB (aman di bawah batas 20 MB inlineData Gemini)
     ],
 
     'client_portal' => [
