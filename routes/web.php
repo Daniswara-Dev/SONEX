@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatAttachmentController;
+use App\Http\Controllers\CopilotAttachmentController;
 use App\Http\Controllers\InvoiceController;
 use App\Livewire\Agent\CopilotAssistant;
 use App\Livewire\Approvals\ApprovalCenter;
@@ -24,6 +26,11 @@ Route::get('/', function () {
 Route::get('/c/{token}', ClientChatPortal::class)->name('client.portal');
 Route::get('/c/{token}/invoices/{action}/download', [InvoiceController::class, 'downloadForClient'])
     ->name('client.invoices.download');
+Route::post('/c/{token}/attachments', [ChatAttachmentController::class, 'uploadForClient'])
+    ->middleware('throttle:60,1')
+    ->name('client.attachments.upload');
+Route::get('/c/{token}/messages/{message}/attachment', [ChatAttachmentController::class, 'downloadForClient'])
+    ->name('client.attachments.download');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -53,5 +60,15 @@ Route::middleware('auth')->group(function () {
 
     // Chat Klien E2EE & Asisten AI SONEX Interaktif
     Route::get('/chat', ProjectChatWorkspace::class)->name('chat.index');
+    Route::post('/chat/projects/{project}/attachments', [ChatAttachmentController::class, 'uploadForFreelancer'])
+        ->middleware('throttle:60,1')
+        ->name('chat.attachments.upload');
+    Route::get('/chat/messages/{message}/attachment', [ChatAttachmentController::class, 'downloadForFreelancer'])
+        ->name('chat.attachments.download');
     Route::get('/assistant', CopilotAssistant::class)->name('assistant.index');
+    Route::post('/assistant/attachments', [CopilotAttachmentController::class, 'upload'])
+        ->middleware('throttle:60,1')
+        ->name('assistant.attachments.upload');
+    Route::get('/assistant/messages/{message}/attachment', [CopilotAttachmentController::class, 'download'])
+        ->name('assistant.attachments.download');
 });
