@@ -17,7 +17,7 @@ Aplikasi web berbasis *Agentic AI* yang membantu *freelancer* dan kreator digita
 | **Live Deployment** | `[BELUM TERSEDIA — ISI URL LIVE DEPLOYMENT]` *(wajib aktif minimal hingga 19 Januari 2027)* |
 | **Video Demonstrasi** | `[BELUM TERSEDIA — ISI URL VIDEO DEMO]` *(YouTube Unlisted / Google Drive, 90 detik – 3 menit)* |
 | **Repositori Kode** | https://github.com/Daniswara-Dev/SONEX |
-| **Automated Tests** | `134` PHPUnit tests (`898` assertions) & `14` Node.js tests — **PASS** |
+| **Automated Tests** | `138` PHPUnit tests (`982` assertions) & `23` Node.js tests — **PASS** |
 | **Lisensi** | [MIT License](LICENSE) |
 
 ---
@@ -77,12 +77,15 @@ Banyak *freelancer* kehilangan waktu dan pendapatan akibat brief awal yang ambig
 ### 6) Chat Klien E2EE & Portal Klien Tanpa Login (`/chat`, `/c/{token}`)
 - **Tanpa akun klien:** Freelancer membagikan tautan portal `/c/{token}` atau mengirim undangan email (masa berlaku tautan 14 hari).
 - **Verifikasi 1x OTP Email + Trusted Device:** Perangkat baru klien memverifikasi kode OTP 6 digit yang dikirim ke email proyek; setelah terverifikasi, perangkat dipercaya selama 30 hari melalui cookie terenkripsi (*HttpOnly*, *SameSite*, *Secure* di HTTPS).
-- **Enkripsi End-to-End (Web Crypto API):** Pesan dienkripsi langsung di browser memakai **ECDH P-256 + HKDF-SHA-256 + AES-256-GCM** sehingga server hanya menyimpan *ciphertext*. Dilengkapi verifikasi *fingerprint* (TOFU) serta fitur pemulihan/reset kunci dan pencabutan perangkat.
-- **0 Token AI pada Chat Manual:** Obrolan harian tidak memanggil API AI secara otomatis; AI hanya berjalan saat tombol **Cek Scope AI** atau tab privat **Tanya AI** digunakan. Klien juga dapat memantau progres *deliverable* dan mengunduh PDF invoice langsung dari portal.
+- **Enkripsi End-to-End Pesan & Lampiran (Web Crypto API):** Teks maupun berkas (**Dokumen**, **Foto & Video** hingga 15 MB) dienkripsi langsung di browser memakai **ECDH P-256 + HKDF-SHA-256 + AES-256-GCM** dan diunggah secara *chunked* ke *private storage* sehingga server hanya menyimpan *ciphertext*. Dilengkapi verifikasi *fingerprint* (TOFU), pratinjau foto (*lightbox*), pemutar video inline, serta pemulihan/reset kunci dan pencabutan perangkat.
+- **Kontrol Pesan & Pengalaman Chat Modern:** Mendukung klik kanan (desktop) / tekan tahan (HP) untuk **Info pesan**, **Balas (*reply*)**, **Edit** (re-enkripsi dengan IV baru), serta **Hapus untuk semua orang** (`Pesan dihapus` + penghapusan *ciphertext* & lampiran) atau **Hapus untuk saya** dilengkapi tombol **Urungkan** (6 detik), tanda centang baca (`✓` / `✓✓` / biru `✓✓`), antrean kirim multi-pesan FIFO saat jaringan lambat, serta panel kanan *resizable & collapsible*.
+- **0 Token AI pada Chat Manual:** Obrolan harian tidak memanggil API AI secara otomatis; AI hanya berjalan saat tombol **Cek Scope AI** atau tab privat **Tanya Solve** digunakan. Klien juga dapat memantau progres *deliverable* dan mengunduh PDF invoice langsung dari portal.
 
-### 7) Asisten AI — Solve (`/assistant`)
-- Menu **Asisten AI** menghadirkan **Solve**, asisten bisnis interaktif yang membaca konteks proyek, tenggat, skor risiko, dan profil tarif nyata dari basis data freelancer (mode global maupun spesifik proyek).
-- Dilengkapi renderer Markdown aman (anti-XSS), pengiriman pesan instan (*optimistic UI*) dengan animasi indikator berpikir AI, `Enter` untuk kirim / `Shift+Enter` untuk baris baru, serta *smart scroll*.
+### 7) Asisten AI — Solve (`/assistant` & Drawer Mengambang)
+- Menu **Asisten AI** menghadirkan **Solve**, asisten bisnis interaktif yang membaca konteks proyek, tenggat, skor risiko, dan profil tarif nyata dari basis data freelancer (mode global maupun spesifik proyek), serta dapat dibuka cepat dari tombol mengambang **`Tanya Solve`** di halaman utama.
+- **Dukungan Lampiran Multimodal (`+` Foto, Video, & Dokumen hingga 12 MB + Paste Screenshot):** Mendukung analisis foto/screenshot, video (`MP4/WEBM/MOV`), `PDF`, `DOCX` (ekstraksi teks + Auto-Masking PII), dan berkas teks (`TXT/MD/CSV/JSON`) secara nyata melalui Gemini REST API.
+- **Manajemen Sesi `Recents`, `Pinned`, & `New chat`:** Dilengkapi panel kiri yang dapat diperkecil menjadi *collapsed icon rail* (`252px` ↔ `52px`), pencarian riwayat, pin obrolan, ganti nama, dan hapus sesi (beserta pembersihan berkas lampiran otomatis).
+- **UX Percakapan & Aksi Jawaban:** Renderer Markdown aman (anti-XSS), pengiriman pesan instan (*optimistic UI*) dengan animasi indikator berpikir AI, `Enter` untuk kirim / `Shift+Enter` untuk baris baru, tombol **`Salin`** di semua halaman, serta **`Masukkan ke Chat →`** khusus pada ruang `/chat`.
 
 ---
 
@@ -243,10 +246,10 @@ Aplikasi berjalan di `http://127.0.0.1:8000`.
 ### 4. Pengujian & Verifikasi Otomatis
 
 ```bash
-# Seluruh PHPUnit Feature, Unit & Multi-Process Concurrency Tests (134 tests, 898 assertions)
+# Seluruh PHPUnit Feature, Unit & Multi-Process Concurrency Tests (138 tests, 982 assertions)
 php artisan test
 
-# Seluruh Node.js Tests (Web Crypto E2EE, Markdown Sanitizer, Format Rupiah, Copilot UX — 14 tests)
+# Seluruh Node.js Tests (Web Crypto E2EE, Split-Pane, Markdown Sanitizer, Format Rupiah, Copilot UX — 23 tests)
 npm test
 
 # Build aset produksi Vite
@@ -308,7 +311,7 @@ SONEX/
 ├── app/
 │   ├── DTOs/                                     BriefAuditResult, BriefParseResult
 │   ├── Enums/                                    ActionStatus, ActionType, EmailTone, ProjectStatus, RiskLevel, ScopeItemStatus
-│   ├── Http/Controllers/                         AuthController, InvoiceController
+│   ├── Http/Controllers/                         AuthController, InvoiceController, ChatAttachmentController, CopilotAttachmentController
 │   ├── Livewire/
 │   │   ├── Agent/                                CopilotAssistant (Solve), LiveAgentTrace
 │   │   ├── Approvals/                            ApprovalCenter, ApprovalDetailModal
@@ -318,7 +321,7 @@ SONEX/
 │   │   └── Projects/                             ProjectIndex, ProjectIntake, ProjectShow, ScopeCreepRadar
 │   ├── Mail/                                     ClientNegotiationMail, ClientPortalInvitationMail, ClientPortalOtpMail
 │   ├── Models/                                   User, Project, ScopeItem, AgentAction, AgentLog,
-│   │                                             ChatMessage, CopilotMessage, ProjectClientOtp, ProjectClientDevice
+│   │                                             ChatMessage, CopilotConversation, CopilotMessage, ProjectClientOtp, ProjectClientDevice
 │   └── Services/
 │       ├── Agent/                                GeminiClient, AgentService, CopilotService, PiiMasker,
 │       │                                         AgentTraceLogger, ToolRegistry & 7 Tools (5 safe, 2 privileged)
@@ -330,13 +333,13 @@ SONEX/
 ├── config/                                       sonex.php, trustedproxy.php
 ├── database/                                     migrations/, seeders/ (DemoScenarioSeeder, ApprovalDemoSeeder)
 ├── resources/
-│   ├── css/                                      app.css (Tailwind CSS v4 + gaya tipografi & Markdown SONEX)
-│   ├── js/                                       app.js, auth.js, e2ee.js, markdown.js, chat-ux.js, currency-input.js, client-portal-otp.js
+│   ├── css/                                      app.css (Tailwind CSS v4 + gaya tipografi, split-pane & Markdown SONEX)
+│   ├── js/                                       app.js, auth.js, e2ee.js, chat-split-pane.js, markdown.js, chat-ux.js, currency-input.js, client-portal-otp.js
 │   └── views/                                    layouts/, auth/, livewire/, emails/, pdf/
 └── tests/
     ├── Feature/                                  13 suite PHPUnit (HITL, Hybrid Pricing, E2EE, OTP Concurrency, Copilot, Security)
     ├── Unit/                                     4 suite PHPUnit (AuditBrief, CalculateAddonPrice, PiiMasker, SafeMarkdown)
-    └── js/                                       4 suite Node.js (e2ee, markdown, currency-input, copilot-chat)
+    └── js/                                       5 suite Node.js (e2ee, chat-split-pane, markdown, currency-input, copilot-chat)
 ```
 
 | Tabel | Peran Utama |
@@ -346,8 +349,9 @@ SONEX/
 | `scope_items` | Daftar *deliverable* kesepakatan awal (`is_addon = false`) dan add-on disetujui (`is_addon = true`). |
 | `agent_actions` | **Gerbang HITL:** pesan pemicu, analisis AI, snapshot kalkulasi harga, 3 draf email, nominal final, path PDF, dan status (`PENDING_APPROVAL` → `APPROVED` → `EXECUTED` / `REJECTED` / `FAILED`). |
 | `agent_logs` | Jejak eksekusi agen (*Live Agent Trace*) per `run_id`, urutan langkah, durasi (ms), dan payload tersanitasi. |
-| `chat_messages` | Pesan terenkripsi E2EE (`ciphertext`, `iv`, `sender_type`, `key_generation`) untuk Chat Klien & Portal Klien. |
-| `copilot_messages` | Riwayat percakapan privat antara freelancer dan Asisten AI **Solve** (global maupun per proyek). |
+| `chat_messages` | Pesan & lampiran terenkripsi E2EE (`ciphertext`, `iv`, `sender_role`, `reply_to_message_id`, `edited_at`, `deleted_for_everyone_at`, `hidden_for_*_at`, `attachment_*`, `read_by_*_at`) untuk Chat Klien & Portal Klien. |
+| `copilot_conversations` | Sesi percakapan **Solve** (`title`, `is_pinned`, `last_message_at`, `project_id`) untuk daftar `Recents` dan `Pinned`. |
+| `copilot_messages` | Riwayat pesan privat & lampiran multimodal (`conversation_id`, `role`, `content`, `attachment_*`, `tool_calls`) antara freelancer dan Asisten AI **Solve**. |
 | `project_client_otps` | Tantangan kode OTP 6 digit ter-hash HMAC-SHA256, percobaan verifikasi, kedaluwarsa, dan status pakai. |
 | `project_client_devices` | Perangkat klien terpercaya (*Trusted Device*), token hash, kunci publik E2EE perangkat, & masa berlaku 30 hari. |
 
