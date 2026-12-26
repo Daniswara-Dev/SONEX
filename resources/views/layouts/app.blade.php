@@ -10,6 +10,12 @@
             ->count()
         : 0;
     $geminiConfigured = filled(config('sonex.gemini.api_key'));
+    $showGlobalSolveDrawer = $user !== null && ! request()->routeIs('chat.*', 'assistant.*');
+    $routeProjectParam = request()->route('project');
+    $globalSolveProject = ($showGlobalSolveDrawer && $routeProjectParam instanceof \App\Models\Project && $routeProjectParam->user_id === $user->id)
+        ? $routeProjectParam
+        : null;
+    $globalSolveProjectId = $globalSolveProject?->id;
 @endphp
 <!DOCTYPE html>
 <html lang="id" class="h-full">
@@ -24,7 +30,11 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="h-full bg-zinc-50 text-zinc-900" x-data="{ mobileMenuOpen: false }">
+<body
+    class="h-full bg-zinc-50 text-zinc-900"
+    x-data="{ mobileMenuOpen: false, solveDrawerOpen: false }"
+    @keydown.escape.window="solveDrawerOpen = false"
+>
     <div class="min-h-full lg:flex">
         {{-- Mobile Sidebar Overlay --}}
         <div
@@ -231,6 +241,94 @@
                 </div>
             </footer>
         </div>
+
+        @if ($showGlobalSolveDrawer)
+            {{-- Backdrop Drawer Solve untuk Layar < xl --}}
+            <div
+                x-show="solveDrawerOpen"
+                x-transition.opacity
+                @click="solveDrawerOpen = false"
+                class="fixed inset-0 z-40 bg-zinc-950/35 backdrop-blur-xs xl:hidden"
+                style="display: none;"
+            ></div>
+
+            {{-- Global Side Panel Solve (Push di Desktop >= 1280px, Slide-Over di < 1280px) --}}
+            <aside
+                x-show="solveDrawerOpen"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 translate-x-6"
+                x-transition:enter-end="opacity-100 translate-x-0"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100 translate-x-0"
+                x-transition:leave-end="opacity-0 translate-x-6"
+                aria-label="Panel Asisten AI Solve"
+                style="display: none;"
+                class="fixed inset-y-0 right-0 z-50 flex w-[390px] max-w-[92vw] flex-col border-l border-zinc-200/80 bg-white shadow-xl xl:sticky xl:top-0 xl:z-30 xl:h-screen xl:w-[390px] xl:shrink-0 xl:shadow-none"
+            >
+                <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 px-4">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-950 text-white">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                            </svg>
+                        </span>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-sm font-bold tracking-tight text-zinc-950">Solve</span>
+                                <span class="h-1.5 w-1.5 rounded-full {{ $geminiConfigured ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                            </div>
+                            <p class="truncate text-[11px] text-zinc-500">
+                                {{ $globalSolveProject ? 'Proyek: '.$globalSolveProject->title : 'Konteks: Semua Proyek' }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex shrink-0 items-center gap-1">
+                        <a
+                            href="{{ route('assistant.index') }}"
+                            title="Buka halaman penuh Asisten AI"
+                            class="inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950"
+                        >
+                            Penuh ↗
+                        </a>
+                        <button
+                            type="button"
+                            @click="solveDrawerOpen = false"
+                            aria-label="Tutup panel Solve"
+                            title="Tutup panel Solve (Esc)"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="min-h-0 flex-1 overflow-hidden">
+                    <livewire:agent.copilot-assistant
+                        :project-id="$globalSolveProjectId"
+                        :embedded="true"
+                        :key="'global-solve-drawer-'.($globalSolveProjectId ?? 'all')"
+                    />
+                </div>
+            </aside>
+
+            {{-- Floating Pill Trigger "Tanya Solve" di Pojok Kanan Bawah --}}
+            <button
+                type="button"
+                x-show="!solveDrawerOpen"
+                x-transition.opacity
+                @click="solveDrawerOpen = true"
+                aria-label="Buka panel Asisten AI Solve"
+                class="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white shadow-lg ring-1 ring-white/10 transition hover:bg-zinc-800"
+            >
+                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                </svg>
+                <span>Tanya Solve</span>
+            </button>
+        @endif
     </div>
     @livewireScripts
 </body>
