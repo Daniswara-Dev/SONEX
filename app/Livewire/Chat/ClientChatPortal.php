@@ -5,6 +5,7 @@ namespace App\Livewire\Chat;
 use App\Enums\ActionStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\ScopeItemStatus;
+use App\Http\Controllers\ChatAttachmentController;
 use App\Models\ChatMessage;
 use App\Models\Project;
 use App\Models\ProjectClientDevice;
@@ -54,6 +55,8 @@ class ClientChatPortal extends Component
     public array $e2eeState = [];
 
     public int $lastSeenMessageId = 0;
+
+    public ?string $lastSyncedEditedAt = null;
 
     public function mount(string $token, ClientPortalAuthService $portalAuth): void
     {
@@ -273,6 +276,7 @@ class ClientChatPortal extends Component
 
             $this->deviceId = $device->id;
             $this->lastSeenMessageId = 0;
+            $this->lastSyncedEditedAt = null;
             $this->otpInput = '';
             $this->otpSent = false;
             $this->resendAvailableIn = 0;
@@ -386,8 +390,15 @@ class ClientChatPortal extends Component
         $this->syncE2eeState($project->fresh(), $device->fresh());
     }
 
-    public function sendEncryptedMessage(string $ciphertext, string $iv): int
-    {
+    /**
+     * @param  array{token?: string, iv?: string, kind?: string}|null  $attachment
+     */
+    public function sendEncryptedMessage(
+        string $ciphertext,
+        string $iv,
+        ?int $replyToMessageId = null,
+        ?array $attachment = null
+    ): int {
         $this->roomError = null;
 
         [$project, $device] = $this->resolveVerifiedSession();
@@ -418,12 +429,65 @@ class ClientChatPortal extends Component
             return 0;
         }
 
+        $attachmentPath = null;
+        $attachmentIv = null;
+        $attachmentKind = null;
+        $attachmentSize = null;
+
+        if ($attachment !== null) {
+            $uploadToken = trim((string) ($attachment['token'] ?? ''));
+            $attIv = trim((string) ($attachment['iv'] ?? ''));
+            $attKind = (string) ($attachment['kind'] ?? '');
+
+            if (
+                $uploadToken === ''
+                || $attIv === ''
+                || strlen($attIv) > 64
+                || base64_decode($attIv, true) === false
+                || ! in_array($attKind, [ChatMessage::ATTACHMENT_IMAGE, ChatMessage::ATTACHMENT_VIDEO, ChatMessage::ATTACHMENT_DOCUMENT], true)
+            ) {
+                $this->roomError = 'Metadata lampiran terenkripsi tidak valid.';
+
+                return 0;
+            }
+
+            $consumed = ChatAttachmentController::consumePendingUpload(
+                $uploadToken,
+                $project->id,
+                ChatMessage::SENDER_CLIENT
+            );
+
+            if ($consumed === null) {
+                $this->roomError = 'Sesi unggahan lampiran sudah kedaluwarsa atau tidak valid. Coba unggah ulang.';
+
+                return 0;
+            }
+
+            $attachmentPath = $consumed['path'];
+            $attachmentIv = $attIv;
+            $attachmentKind = $attKind;
+            $attachmentSize = $consumed['size'];
+        }
+
+        $verifiedReplyId = null;
+        if ($replyToMessageId !== null) {
+            $verifiedReplyId = ChatMessage::query()
+                ->whereKey($replyToMessageId)
+                ->where('project_id', $project->id)
+                ->value('id');
+        }
+
         $message = ChatMessage::query()->create([
             'project_id' => $project->id,
             'sender_role' => ChatMessage::SENDER_CLIENT,
             'sender_name' => $project->client_name,
             'ciphertext' => $ciphertext,
             'iv' => $iv,
+            'attachment_path' => $attachmentPath,
+            'attachment_iv' => $attachmentIv,
+            'attachment_kind' => $attachmentKind,
+            'attachment_size' => $attachmentSize,
+            'reply_to_message_id' => $verifiedReplyId,
             'read_by_client_at' => now(),
             'created_at' => now(),
         ]);
@@ -434,6 +498,227 @@ class ClientChatPortal extends Component
         $this->syncE2eeState($project->fresh(), $device->fresh());
 
         return (int) $message->id;
+    }
+
+    public function editEncryptedMessage(int $messageId, string $ciphertext, string $iv): bool
+    {
+        $this->roomError = null;
+
+        [$project, $device] = $this->resolveVerifiedSession();
+
+        if ($project === null || $device === null) {
+            return false;
+        }
+
+        if (in_array($project->status, [ProjectStatus::COMPLETED, ProjectStatus::ARCHIVED], true)) {
+            $this->roomError = 'Proyek ini telah selesai atau diarsipkan sehingga pengeditan pesan ditutup.';
+
+            return false;
+        }
+
+        $ciphertext = trim($ciphertext);
+        $iv = trim($iv);
+
+        if (
+            $ciphertext === ''
+            || strlen($ciphertext) > 20000
+            || base64_decode($ciphertext, true) === false
+            || $iv === ''
+            || strlen($iv) > 64
+            || base64_decode($iv, true) === false
+        ) {
+            $this->roomError = 'Payload edit pesan terenkripsi tidak valid.';
+
+            return false;
+        }
+
+        $message = ChatMessage::query()
+            ->whereKey($messageId)
+            ->where('project_id', $project->id)
+            ->where('sender_role', ChatMessage::SENDER_CLIENT)
+            ->whereNull('deleted_for_everyone_at')
+            ->whereNull('hidden_for_client_at')
+            ->first();
+
+        if ($message === null) {
+            $this->roomError = 'Anda hanya dapat mengedit pesan Anda sendiri.';
+
+            return false;
+        }
+
+        $now = now();
+        $message->forceFill([
+            'ciphertext' => $ciphertext,
+            'iv' => $iv,
+            'edited_at' => $now,
+            'state_updated_at' => $now,
+        ])->save();
+
+        $device->forceFill(['last_active_at' => now()])->save();
+        $project->touch();
+
+        $this->syncE2eeState($project->fresh(), $device->fresh());
+
+        return true;
+    }
+
+    public function deleteMessage(int $messageId, string $scope = 'everyone'): bool
+    {
+        $this->roomError = null;
+
+        [$project, $device] = $this->resolveVerifiedSession();
+
+        if ($project === null || $device === null) {
+            return false;
+        }
+
+        if (in_array($project->status, [ProjectStatus::COMPLETED, ProjectStatus::ARCHIVED], true)) {
+            $this->roomError = 'Proyek ini telah selesai atau diarsipkan sehingga penghapusan pesan ditutup.';
+
+            return false;
+        }
+
+        if (! in_array($scope, ['me', 'everyone'], true)) {
+            $this->roomError = 'Mode penghapusan pesan tidak valid.';
+
+            return false;
+        }
+
+        $message = ChatMessage::query()
+            ->whereKey($messageId)
+            ->where('project_id', $project->id)
+            ->whereIn('sender_role', [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT])
+            ->first();
+
+        if ($message === null) {
+            $this->roomError = 'Pesan tidak ditemukan.';
+
+            return false;
+        }
+
+        if ($scope === 'me') {
+            $message->forceFill([
+                'hidden_for_client_at' => now(),
+            ])->save();
+
+            $device->forceFill(['last_active_at' => now()])->save();
+            $this->syncE2eeState($project->fresh(), $device->fresh());
+
+            return true;
+        }
+
+        if ($message->sender_role !== ChatMessage::SENDER_CLIENT) {
+            $this->roomError = 'Anda hanya dapat menghapus untuk semua orang pada pesan Anda sendiri.';
+
+            return false;
+        }
+
+        $now = now();
+        $message->forceFill([
+            'deleted_for_everyone_at' => $now,
+            'state_updated_at' => $now,
+        ])->save();
+
+        $device->forceFill(['last_active_at' => now()])->save();
+        $project->touch();
+
+        $this->syncE2eeState($project->fresh(), $device->fresh());
+
+        return true;
+    }
+
+    public function undoDeleteMessage(int $messageId, string $scope): bool
+    {
+        $this->roomError = null;
+
+        [$project, $device] = $this->resolveVerifiedSession();
+
+        if ($project === null || $device === null) {
+            return false;
+        }
+
+        if (! in_array($scope, ['me', 'everyone'], true)) {
+            return false;
+        }
+
+        $message = ChatMessage::query()
+            ->whereKey($messageId)
+            ->where('project_id', $project->id)
+            ->first();
+
+        if ($message === null) {
+            return false;
+        }
+
+        if ($scope === 'me') {
+            if (! $message->canUndoDeleteForMe(ChatMessage::SENDER_CLIENT)) {
+                $this->roomError = 'Batas waktu untuk mengurungkan penghapusan pesan sudah berakhir.';
+
+                return false;
+            }
+
+            $message->forceFill([
+                'hidden_for_client_at' => null,
+            ])->save();
+
+            $device->forceFill(['last_active_at' => now()])->save();
+            $this->syncE2eeState($project->fresh(), $device->fresh(), deltaOnly: false);
+
+            return true;
+        }
+
+        if (
+            $message->sender_role !== ChatMessage::SENDER_CLIENT
+            || ! $message->canUndoDeleteForEveryone()
+        ) {
+            $this->roomError = 'Batas waktu untuk mengurungkan penghapusan pesan sudah berakhir.';
+
+            return false;
+        }
+
+        $message->forceFill([
+            'deleted_for_everyone_at' => null,
+            'state_updated_at' => now(),
+        ])->save();
+
+        $device->forceFill(['last_active_at' => now()])->save();
+        $project->touch();
+
+        $this->syncE2eeState($project->fresh(), $device->fresh(), deltaOnly: false);
+
+        return true;
+    }
+
+    public function finalizeDeleteForEveryone(int $messageId): void
+    {
+        [$project, $device] = $this->resolveVerifiedSession();
+
+        if ($project === null || $device === null) {
+            return;
+        }
+
+        $message = ChatMessage::query()
+            ->whereKey($messageId)
+            ->where('project_id', $project->id)
+            ->where('sender_role', ChatMessage::SENDER_CLIENT)
+            ->whereNotNull('deleted_for_everyone_at')
+            ->first();
+
+        if ($message === null) {
+            return;
+        }
+
+        $attachmentPath = $message->attachment_path;
+        $message->forceFill([
+            'ciphertext' => '',
+            'iv' => '',
+            'attachment_path' => null,
+            'attachment_iv' => null,
+            'attachment_kind' => null,
+            'attachment_size' => null,
+        ])->save();
+
+        ChatAttachmentController::deleteStoredAttachment($attachmentPath);
     }
 
     public function render(): View
@@ -475,7 +760,10 @@ class ClientChatPortal extends Component
             : 0;
 
         $chatMessages = $isVerified
-            ? $project->chatMessages()->with(['agentAction'])->get()
+            ? $project->chatMessages()
+                ->whereNull('hidden_for_client_at')
+                ->with(['agentAction', 'replyTo'])
+                ->get()
             : collect();
 
         $executedInvoices = $isVerified
@@ -569,24 +857,47 @@ class ClientChatPortal extends Component
             ->where('project_id', $project->id)
             ->where('sender_role', ChatMessage::SENDER_FREELANCER)
             ->whereNull('read_by_client_at')
+            ->whereNull('deleted_for_everyone_at')
+            ->whereNull('hidden_for_client_at')
             ->update(['read_by_client_at' => now()]);
     }
 
     private function syncE2eeState(Project $project, ProjectClientDevice $device, bool $deltaOnly = false): void
     {
-        $query = $project->chatMessages();
+        $query = $project->chatMessages()->whereNull('hidden_for_client_at');
         if ($deltaOnly && $this->lastSeenMessageId > 0) {
-            $query->where('id', '>', $this->lastSeenMessageId);
+            $query->where(function ($sub): void {
+                $sub->where('id', '>', $this->lastSeenMessageId);
+                if ($this->lastSyncedEditedAt !== null) {
+                    $sub->orWhere('edited_at', '>=', $this->lastSyncedEditedAt)
+                        ->orWhere('state_updated_at', '>=', $this->lastSyncedEditedAt);
+                } else {
+                    $sub->orWhereNotNull('edited_at')
+                        ->orWhereNotNull('state_updated_at');
+                }
+            });
         }
 
         $messages = $query
-            ->get(['id', 'sender_role', 'ciphertext', 'iv'])
-            ->map(fn (ChatMessage $msg): array => [
-                'id' => $msg->id,
-                'sender_role' => $msg->sender_role,
-                'ciphertext' => $msg->ciphertext,
-                'iv' => $msg->iv,
-            ])
+            ->get(['id', 'sender_role', 'ciphertext', 'iv', 'attachment_path', 'attachment_iv', 'attachment_kind', 'attachment_size', 'edited_at', 'deleted_for_everyone_at'])
+            ->map(function (ChatMessage $msg): array {
+                $isDeleted = $msg->isDeletedForEveryone();
+
+                return [
+                    'id' => $msg->id,
+                    'sender_role' => $msg->sender_role,
+                    'ciphertext' => $isDeleted ? '' : $msg->ciphertext,
+                    'iv' => $isDeleted ? '' : $msg->iv,
+                    'attachment_url' => (! $isDeleted && $msg->hasAttachment())
+                        ? route('client.attachments.download', ['token' => $this->portalToken, 'message' => $msg->id])
+                        : null,
+                    'attachment_iv' => $isDeleted ? null : $msg->attachment_iv,
+                    'attachment_kind' => $isDeleted ? null : $msg->attachment_kind,
+                    'attachment_size' => $isDeleted ? null : $msg->attachment_size,
+                    'edited_at' => $isDeleted ? null : $msg->edited_at?->toIso8601String(),
+                    'is_deleted_for_everyone' => $isDeleted,
+                ];
+            })
             ->values()
             ->all();
 
@@ -594,6 +905,7 @@ class ClientChatPortal extends Component
         if ($maxFetchedId > $this->lastSeenMessageId) {
             $this->lastSeenMessageId = $maxFetchedId;
         }
+        $this->lastSyncedEditedAt = now()->subSecond()->toDateTimeString();
 
         $hasEncryptedMessages = $project->chatMessages()
             ->whereIn('sender_role', [ChatMessage::SENDER_FREELANCER, ChatMessage::SENDER_CLIENT])
@@ -620,6 +932,8 @@ class ClientChatPortal extends Component
             'pendingDevices' => [],
             'needsWrapForFreelancer' => $needsWrapForFreelancer,
             'freelancerPublicKey' => $project->freelancer_chat_public_key,
+            'attachmentUploadUrl' => route('client.attachments.upload', ['token' => $this->portalToken]),
+            'attachmentMaxBytes' => (int) config('sonex.storage.chat_attachment_max_bytes', 15 * 1024 * 1024),
             'messages' => $messages,
         ];
 
