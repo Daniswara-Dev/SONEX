@@ -9,9 +9,21 @@
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+    --sonex-cream: #FFFBF4;
+    --sonex-white: #FFFFFF;
+    --sonex-ink: #1C1B1B;
+    --sonex-yellow: #FFD56C;
+    --sonex-teal: #60B2AB;
+    --sonex-coral: #FF7E67;
+    --sonex-muted: #77716C;
+}
+
 @layer base {
     body {
-        @apply bg-zinc-50 text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white;
+        background-color: var(--sonex-cream);
+        color: var(--sonex-ink);
+        @apply antialiased selection:bg-[#FFD56C] selection:text-[#1C1B1B];
     }
 
     [data-mobile-sidebar]:not([data-open='true']) {
@@ -303,4 +315,315 @@
 .sonex-markdown-inverted td {
     color: #f4f4f5;
     border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ============================================================================
+   SONEX Warm Space Neo-Brutalist Design System (selaras dengan auth.css / Login)
+   ============================================================================ */
+
+.neo-rail {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-white);
+    box-shadow: 2px 3px 0 var(--sonex-ink);
+}
+
+.neo-card {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-white);
+    box-shadow: 4px 4px 0 var(--sonex-ink);
+}
+
+.neo-card-sm {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-white);
+    box-shadow: 3px 3px 0 var(--sonex-ink);
+}
+
+.neo-card-interactive {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-white);
+    box-shadow: 4px 4px 0 var(--sonex-ink);
+    transition:
+        transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 0.18s ease;
+    will-change: transform;
+}
+
+.neo-card-interactive:hover {
+    transform: translate(-3px, -3px);
+    box-shadow: 7px 7px 0 var(--sonex-ink);
+}
+
+.neo-card-interactive:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 var(--sonex-ink);
+}
+
+.neo-btn {
+    border: 2px solid var(--sonex-ink);
+    box-shadow: 3px 3px 0 var(--sonex-ink);
+    transition:
+        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 0.16s ease,
+        color 0.16s ease;
+}
+
+.neo-btn:hover {
+    transform: translate(1.5px, 1.5px);
+    box-shadow: 1.5px 1.5px 0 var(--sonex-ink);
+}
+
+.neo-btn:active {
+    transform: translate(3px, 3px);
+    box-shadow: 0 0 0 var(--sonex-ink);
+}
+
+.neo-brand-badge {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-yellow);
+    box-shadow: 2px 2px 0 var(--sonex-ink);
+    color: var(--sonex-ink);
+    transform: rotate(-4deg);
+    transition:
+        transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+        box-shadow 0.22s ease;
+}
+
+.group:hover .neo-brand-badge,
+.neo-brand-badge:hover {
+    transform: rotate(0deg) scale(1.04);
+    box-shadow: 1px 1px 0 var(--sonex-ink);
+}
+
+.neo-tooltip {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-ink);
+    color: var(--sonex-cream);
+    box-shadow: 3px 3px 0 var(--sonex-yellow);
+    transition:
+        opacity 0.18s ease,
+        transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Smooth glide drawer for Global Solve Side Panel (video-like push on >= xl) */
+.sonex-solve-panel {
+    transition:
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.26s ease,
+        width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+        margin-right 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.32s ease;
+    will-change: transform, width, opacity;
+}
+
+/* Subtle cosmic dot grid on Dashboard background */
+.sonex-space-bg {
+    background-image: radial-gradient(rgba(28, 27, 27, 0.085) 1.15px, transparent 1.15px);
+    background-size: 26px 26px;
+}
+
+/* Space Decorations (matching SONEX Login / auth.css) */
+.sonex-space-item {
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+    will-change: transform;
+}
+
+.sonex-space-star {
+    display: inline-block;
+    color: var(--sonex-yellow);
+    font-weight: 900;
+    line-height: 1;
+    -webkit-text-stroke: 1.5px var(--sonex-ink);
+    filter: drop-shadow(2px 2px 0 var(--sonex-ink));
+}
+
+.sonex-space-planet {
+    display: grid;
+    place-items: center;
+    width: 62px;
+    height: 62px;
+    border: 2.5px solid var(--sonex-ink);
+    border-radius: 50%;
+    background: var(--sonex-teal);
+    box-shadow: 4px 4px 0 var(--sonex-ink);
+}
+
+.sonex-space-planet-face {
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1;
+    color: var(--sonex-ink);
+}
+
+.sonex-space-saturn {
+    position: relative;
+    width: 82px;
+    height: 82px;
+}
+
+.sonex-space-saturn-core {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    width: 52px;
+    height: 52px;
+    border: 2.5px solid var(--sonex-ink);
+    border-radius: 50%;
+    background: var(--sonex-yellow);
+    box-shadow: 3px 3px 0 var(--sonex-ink);
+}
+
+.sonex-space-saturn-ring {
+    position: absolute;
+    top: 28px;
+    left: -5px;
+    width: 92px;
+    height: 27px;
+    border: 4px solid var(--sonex-ink);
+    border-radius: 50%;
+    transform: rotate(-24deg);
+}
+
+.sonex-space-rocket {
+    position: relative;
+    width: 54px;
+    height: 78px;
+    transform: rotate(32deg);
+}
+
+.sonex-space-rocket-body {
+    position: absolute;
+    top: 6px;
+    left: 12px;
+    width: 29px;
+    height: 54px;
+    border: 2.5px solid var(--sonex-ink);
+    border-radius: 50% 50% 35% 35%;
+    background: var(--sonex-coral);
+}
+
+.sonex-space-rocket-window {
+    position: absolute;
+    top: 22px;
+    left: 19px;
+    width: 15px;
+    height: 15px;
+    border: 2.5px solid var(--sonex-ink);
+    border-radius: 50%;
+    background: var(--sonex-teal);
+}
+
+.sonex-space-rocket-fin {
+    position: absolute;
+    top: 43px;
+    width: 16px;
+    height: 20px;
+    border: 2.5px solid var(--sonex-ink);
+    background: var(--sonex-yellow);
+}
+
+.sonex-space-rocket-fin.left {
+    left: 1px;
+    transform: skewY(-25deg);
+}
+
+.sonex-space-rocket-fin.right {
+    right: 1px;
+    transform: skewY(25deg);
+}
+
+.sonex-space-record {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border: 2.5px solid var(--sonex-ink);
+    border-radius: 50%;
+    background: repeating-radial-gradient(circle, #E9AD36 0 3.5px, #F6C85C 4.5px 6px);
+    box-shadow: 3px 3px 0 var(--sonex-ink);
+}
+
+.sonex-space-record::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--sonex-ink);
+    border-radius: 50%;
+    background: var(--sonex-cream);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes neoSpringUp {
+        from {
+            opacity: 0;
+            transform: translateY(18px) scale(0.975);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes neoRingReveal {
+        from {
+            stroke-dashoffset: 138.23;
+        }
+    }
+
+    @keyframes neoBarGrow {
+        from {
+            transform: scaleX(0);
+        }
+        to {
+            transform: scaleX(1);
+        }
+    }
+
+    @keyframes sonexSpaceFloat {
+        0%,
+        100% {
+            transform: translate3d(0, 0, 0) rotate(0deg);
+        }
+        50% {
+            transform: translate3d(0, -11px, 0) rotate(3deg);
+        }
+    }
+
+    @keyframes sonexSpaceFloatReverse {
+        0%,
+        100% {
+            transform: translate3d(0, 0, 0) rotate(0deg);
+        }
+        50% {
+            transform: translate3d(0, 10px, 0) rotate(-4deg);
+        }
+    }
+
+    .neo-enter {
+        animation: neoSpringUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: calc(var(--stagger, 0) * 55ms);
+    }
+
+    .neo-ring-progress {
+        animation: neoRingReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: 160ms;
+    }
+
+    .neo-bar-fill {
+        transform-origin: left center;
+        animation: neoBarGrow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation-delay: 200ms;
+    }
+
+    .sonex-float {
+        animation: sonexSpaceFloat 5.6s ease-in-out infinite;
+    }
+
+    .sonex-float-slow {
+        animation: sonexSpaceFloatReverse 7.4s ease-in-out infinite;
+    }
 }
