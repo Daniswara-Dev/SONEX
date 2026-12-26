@@ -22,7 +22,7 @@ class ProjectDeletionService
             'Anda tidak berhak menghapus proyek ini.'
         );
 
-        [$briefPath, $invoicePaths] = DB::transaction(function () use ($project, $user): array {
+        [$briefPath, $invoicePaths, $attachmentPaths, $copilotAttachmentPaths] = DB::transaction(function () use ($project, $user): array {
             /** @var Project $locked */
             $locked = Project::query()
                 ->whereKey($project->getKey())
@@ -35,10 +35,19 @@ class ProjectDeletionService
                 ->whereNotNull('invoice_pdf_path')
                 ->pluck('invoice_pdf_path')
                 ->all();
+            $attachmentPaths = $locked->chatMessages()
+                ->whereNotNull('attachment_path')
+                ->pluck('attachment_path')
+                ->all();
+            $copilotAttachmentPaths = \App\Models\CopilotMessage::query()
+                ->where('project_id', $locked->id)
+                ->whereNotNull('attachment_path')
+                ->pluck('attachment_path')
+                ->all();
 
             $locked->delete();
 
-            return [$briefPath, $invoicePaths];
+            return [$briefPath, $invoicePaths, $attachmentPaths, $copilotAttachmentPaths];
         });
 
         $this->deleteScopedFile(
@@ -55,6 +64,28 @@ class ProjectDeletionService
                 $invoicesDisk,
                 $invoicesDirectory,
                 is_string($invoicePath) ? $invoicePath : null
+            );
+        }
+
+        $attachmentsDisk = (string) config('sonex.storage.chat_attachments_disk', 'local');
+        $attachmentsDirectory = (string) config('sonex.storage.chat_attachments_directory', 'chat-attachments');
+
+        foreach (array_unique($attachmentPaths) as $attachmentPath) {
+            $this->deleteScopedFile(
+                $attachmentsDisk,
+                $attachmentsDirectory,
+                is_string($attachmentPath) ? $attachmentPath : null
+            );
+        }
+
+        $copilotDisk = (string) config('sonex.storage.copilot_attachments_disk', 'local');
+        $copilotDirectory = (string) config('sonex.storage.copilot_attachments_directory', 'copilot-attachments');
+
+        foreach (array_unique($copilotAttachmentPaths) as $copilotPath) {
+            $this->deleteScopedFile(
+                $copilotDisk,
+                $copilotDirectory,
+                is_string($copilotPath) ? $copilotPath : null
             );
         }
     }

@@ -3,6 +3,7 @@
 namespace App\Livewire\Profile;
 
 use App\Enums\EmailTone;
+use App\Models\ChatMessage;
 use App\Models\User;
 use App\Services\Pricing\HybridPricingEngine;
 use App\Services\Pricing\PricingProfile;
@@ -159,7 +160,8 @@ class RateCardSettings extends Component
             'allow_manual_adjustment' => (bool) $validated['allow_manual_adjustment'],
         ];
 
-        Auth::user()->update([
+        $user = Auth::user();
+        $user->update([
             'name' => $validated['name'],
             'profession' => $validated['profession'],
             'hourly_rate' => (int) $validated['hourly_rate'],
@@ -167,6 +169,10 @@ class RateCardSettings extends Component
             'default_tone' => $validated['default_tone'],
             'auto_mask_pii' => (bool) $validated['auto_mask_pii'],
         ]);
+
+        $user->chatMessages()
+            ->where('chat_messages.sender_role', ChatMessage::SENDER_FREELANCER)
+            ->update(['chat_messages.sender_name' => $validated['name']]);
 
         $this->presetNotice = null;
         session()->flash('status', 'Pengaturan Pricing & Privasi berhasil disimpan.');
