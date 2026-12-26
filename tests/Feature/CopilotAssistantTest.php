@@ -105,11 +105,13 @@ class CopilotAssistantTest extends TestCase
                 ], 200),
         ]);
 
-        // Halaman penuh /assistant dapat diakses freelancer
+        // Halaman penuh /assistant dapat diakses freelancer (sidebar tetap Asisten AI, asisten bernama Solve, tanpa teks Gemini)
         $this->actingAs($user)
             ->get(route('assistant.index'))
             ->assertOk()
-            ->assertSee('Asisten AI SONEX');
+            ->assertSee('Asisten AI')
+            ->assertSee('Solve')
+            ->assertDontSee('Gemini');
 
         Livewire::actingAs($user)
             ->test(CopilotAssistant::class, ['projectId' => $project->id, 'embedded' => true])
@@ -131,6 +133,7 @@ class CopilotAssistantTest extends TestCase
 
         // Nomor WA mentah harus sudah disamarkan menjadi [PHONE_1] sebelum keluar ke Gemini API
         $this->assertNotNull($capturedFirstRequestBody);
+        $this->assertStringContainsString('Anda adalah Solve', $capturedFirstRequestBody);
         $this->assertStringNotContainsString('0812-3344-5566', $capturedFirstRequestBody);
         $this->assertStringContainsString('[PHONE_1]', $capturedFirstRequestBody);
 
@@ -188,5 +191,311 @@ class CopilotAssistantTest extends TestCase
             ->assertSeeHtml('<code>rate_card</code>')
             ->assertSeeHtml('<li>Item satu</li>')
             ->assertDontSeeHtml('<script>');
+    }
+
+    public function test_copilot_accepts_direct_submitted_prompt_argument_and_clears_prompt(): void
+    {
+        config(['sonex.gemini.api_key' => 'test-gemini-key']);
+
+        $user = User::factory()->create();
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'role' => 'model',
+                        'parts' => [[
+                            'text' => 'Berikut ringkasan proyek Anda saat ini.',
+                        ]],
+                    ],
+                    'finishReason' => 'STOP',
+                ]],
+            ], 200),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->call('send', 'Ringkas proyek saya')
+            ->assertHasNoErrors()
+            ->assertSet('errorMessage', null)
+            ->assertSet('prompt', '')
+            ->assertDispatched('copilot-message-sent')
+            ->assertSee('Ringkas proyek saya')
+            ->assertSee('Berikut ringkasan proyek Anda saat ini.');
+
+        $messages = CopilotMessage::query()->where('user_id', $user->id)->orderBy('id')->get();
+        $this->assertCount(2, $messages);
+        $this->assertSame('Ringkas proyek saya', $messages[0]->content);
+        $this->assertSame('Berikut ringkasan proyek Anda saat ini.', $messages[1]->content);
+    }
+
+    public function test_owner_can_switch_project_context_filter_without_mutating_reactive_prop(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::query()->forceCreate([
+            'user_id' => $user->id,
+            'title' => 'Landing Page UMKM',
+            'client_name' => 'Budi',
+            'client_email' => 'budi@example.com',
+            'raw_brief' => 'Brief proyek.',
+            'base_budget' => 1500000,
+            'approved_addon_total' => 0,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+        ]);
+
+        CopilotMessage::query()->create([
+            'user_id' => $user->id,
+            'project_id' => null,
+            'role' => 'assistant',
+            'content' => 'Pesan konteks global.',
+            'created_at' => now(),
+        ]);
+
+        CopilotMessage::query()->create([
+            'user_id' => $user->id,
+            'project_id' => $project->id,
+            'role' => 'assistant',
+            'content' => 'Pesan konteks khusus Landing Page UMKM.',
+            'created_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->assertSee('Pesan konteks global.')
+            ->assertDontSee('Pesan konteks khusus Landing Page UMKM.')
+            ->set('selectedProjectFilter', (string) $project->id)
+            ->assertSet('projectId', null)
+            ->assertSet('selectedProjectFilter', (string) $project->id)
+            ->assertSee('Pesan konteks khusus Landing Page UMKM.')
+            ->assertDontSee('Pesan konteks global.')
+            ->set('selectedProjectFilter', '')
+            ->assertSet('projectId', null)
+            ->assertSee('Pesan konteks global.')
+            ->assertDontSee('Pesan konteks khusus Landing Page UMKM.');
+    }
+
+    public function test_solve_supports_multimodal_photo_and_document_attachments_with_authorization_and_cleanup(): void
+    {
+        config()->set('sonex.gemini.api_key', 'test-gemini-key');
+
+        $user = User::factory()->create();
+        $intruder = User::factory()->create();
+
+        // 1. Tolak berkas berbahaya (.php) dengan 422
+        $this->actingAs($user)
+            ->call(
+                'POST',
+                route('assistant.attachments.upload'),
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/octet-stream',
+                    'HTTP_ACCEPT' => 'application/json',
+                    'HTTP_X_SONEX_CHUNK_INDEX' => '0',
+                    'HTTP_X_SONEX_TOTAL_CHUNKS' => '1',
+                    'HTTP_X_SONEX_FILE_NAME' => rawurlencode('shell.php'),
+                ],
+                '<?php echo "nope";'
+            )
+            ->assertStatus(422);
+
+        // 2. Unggah foto PNG 1x1 valid secara chunked
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', true);
+        $uploadId = (string) \Illuminate\Support\Str::uuid();
+        $part1 = substr($pngBytes, 0, 32);
+        $part2 = substr($pngBytes, 32);
+
+        $this->actingAs($user)
+            ->call(
+                'POST',
+                route('assistant.attachments.upload'),
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/octet-stream',
+                    'HTTP_ACCEPT' => 'application/json',
+                    'HTTP_X_SONEX_UPLOAD_ID' => $uploadId,
+                    'HTTP_X_SONEX_CHUNK_INDEX' => '0',
+                    'HTTP_X_SONEX_TOTAL_CHUNKS' => '2',
+                    'HTTP_X_SONEX_FILE_NAME' => rawurlencode('screenshot-klien.png'),
+                ],
+                $part1
+            )
+            ->assertOk()
+            ->assertJson(['complete' => false]);
+
+        $uploadRes = $this->actingAs($user)
+            ->call(
+                'POST',
+                route('assistant.attachments.upload'),
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/octet-stream',
+                    'HTTP_ACCEPT' => 'application/json',
+                    'HTTP_X_SONEX_UPLOAD_ID' => $uploadId,
+                    'HTTP_X_SONEX_CHUNK_INDEX' => '1',
+                    'HTTP_X_SONEX_TOTAL_CHUNKS' => '2',
+                    'HTTP_X_SONEX_FILE_NAME' => rawurlencode('screenshot-klien.png'),
+                ],
+                $part2
+            )
+            ->assertCreated()
+            ->assertJson([
+                'complete' => true,
+                'kind' => 'image',
+                'mime' => 'image/png',
+                'name' => 'screenshot-klien.png',
+            ]);
+
+        $token = (string) $uploadRes->json('attachment_token');
+
+        $capturedPayload = null;
+        Http::fake(function ($request) use (&$capturedPayload) {
+            $capturedPayload = $request->data();
+
+            return Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'role' => 'model',
+                        'parts' => [['text' => 'Saya sudah memeriksa screenshot yang Anda kirimkan.']],
+                    ],
+                    'finishReason' => 'STOP',
+                ]],
+            ], 200);
+        });
+
+        // 3. Kirim ke Solve hanya dengan lampiran + caption singkat -> inlineData image/png terkirim ke Gemini
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->call('send', 'Tolong cek screenshot ini', $token)
+            ->assertSet('errorMessage', null)
+            ->assertSee('Saya sudah memeriksa screenshot yang Anda kirimkan.');
+
+        $lastContentParts = data_get($capturedPayload, 'contents.0.parts', []);
+        $this->assertSame('image/png', data_get($lastContentParts, '0.inlineData.mimeType'));
+        $this->assertSame(base64_encode($pngBytes), data_get($lastContentParts, '0.inlineData.data'));
+
+        $savedMsg = CopilotMessage::query()
+            ->where('user_id', $user->id)
+            ->where('role', 'user')
+            ->latest('id')
+            ->firstOrFail();
+
+        $storedPath = $savedMsg->attachment_path;
+        $this->assertNotNull($storedPath);
+        $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('local')->exists($storedPath));
+
+        // 4. Otorisasi unduh: pemilik OK (200), user asing ditolak (403)
+        $this->actingAs($user)
+            ->get(route('assistant.attachments.download', ['message' => $savedMsg->id]))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->actingAs($intruder)
+            ->get(route('assistant.attachments.download', ['message' => $savedMsg->id]))
+            ->assertForbidden();
+
+        // 5. Bersihkan riwayat chat -> berkas di storage private ikut terhapus
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->call('clearConversation');
+
+        $this->assertFalse(\Illuminate\Support\Facades\Storage::disk('local')->exists($storedPath));
+    }
+
+    public function test_solve_recents_new_chat_pin_rename_search_delete_and_user_isolation(): void
+    {
+        config()->set('sonex.gemini.api_key', 'test-gemini-key');
+
+        $user = User::factory()->create();
+        $intruder = User::factory()->create();
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [['text' => 'Jawaban sesi pertama.']],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [['text' => 'Jawaban sesi kedua.']],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200),
+        ]);
+
+        // 1. Kirim pesan pertama -> otomatis buat sesi di Recents
+        $component = Livewire::actingAs($user)->test(CopilotAssistant::class);
+        $component->call('send', 'Strategi negosiasi revisi logo')
+            ->assertSee('Jawaban sesi pertama.');
+
+        $firstConvId = $component->get('activeConversationId');
+        $this->assertNotNull($firstConvId);
+
+        // 2. Klik New chat -> kirim pesan kedua -> terbentuk sesi terpisah
+        $component->call('startNewChat')
+            ->assertSet('activeConversationId', null)
+            ->assertSet('isNewChatDraft', true)
+            ->assertDontSee('Jawaban sesi pertama.')
+            ->call('send', 'Simulasi harga modul pembayaran')
+            ->assertSee('Jawaban sesi kedua.')
+            ->assertDontSee('Jawaban sesi pertama.');
+
+        $secondConvId = $component->get('activeConversationId');
+        $this->assertNotNull($secondConvId);
+        $this->assertNotSame($firstConvId, $secondConvId);
+
+        // 3. Pin & Rename sesi pertama
+        $component->call('togglePinConversation', $firstConvId)
+            ->call('renameConversation', $firstConvId, 'Negosiasi Logo UMKM')
+            ->assertSee('Pinned')
+            ->assertSee('Negosiasi Logo UMKM');
+
+        // 4. Pindah balik ke sesi pertama lalu cari di Recents -> hanya sesi pertama yang cocok di sidebar
+        $component->call('selectConversation', $firstConvId)
+            ->assertSet('activeConversationId', $firstConvId)
+            ->assertSee('Jawaban sesi pertama.')
+            ->set('searchQuery', 'Negosiasi')
+            ->assertViewHas('pinnedConversations', fn ($list): bool => $list->pluck('id')->all() === [$firstConvId])
+            ->assertViewHas('recentConversations', fn ($list): bool => $list->isEmpty())
+            ->assertSee('Negosiasi Logo UMKM')
+            ->assertDontSee('Simulasi harga modul pembayaran')
+            ->set('searchQuery', '');
+
+        // 6. User asing TIDAK boleh select, pin, rename, atau hapus sesi milik user ini (IDOR guard)
+        Livewire::actingAs($intruder)
+            ->test(CopilotAssistant::class)
+            ->call('selectConversation', $firstConvId)
+            ->assertSet('activeConversationId', null)
+            ->call('togglePinConversation', $firstConvId)
+            ->call('renameConversation', $firstConvId, 'Dibajak')
+            ->call('deleteConversation', $firstConvId);
+
+        $firstConv = \App\Models\CopilotConversation::query()->findOrFail($firstConvId);
+        $this->assertTrue($firstConv->is_pinned);
+        $this->assertSame('Negosiasi Logo UMKM', $firstConv->title);
+
+        // 7. Pemilik menghapus sesi pertama -> terhapus dari DB
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->call('selectConversation', $firstConvId)
+            ->call('deleteConversation', $firstConvId)
+            ->assertSet('activeConversationId', null)
+            ->assertSet('isNewChatDraft', true);
+
+        $this->assertDatabaseMissing('copilot_conversations', ['id' => $firstConvId]);
     }
 }

@@ -29,6 +29,28 @@
     }
 }
 
+/* Chat E2EE desktop grid with anti-squish resizable & collapsible right panel */
+@media (min-width: 1280px) {
+    .sonex-chat-grid {
+        grid-template-columns: minmax(230px, 23%) minmax(340px, 1fr) 16px var(--sonex-chat-right-width, 33%);
+        gap: 0;
+    }
+
+    .sonex-chat-grid > .sonex-chat-projects {
+        margin-right: 1rem;
+    }
+
+    .sonex-chat-grid[data-right-panel='closed'] {
+        grid-template-columns: minmax(230px, 23%) minmax(340px, 1fr);
+    }
+}
+
+[data-resizing='true'],
+[data-resizing='true'] * {
+    user-select: none !important;
+    cursor: col-resize !important;
+}
+
 /* SONEX Reusable Markdown Typography & Visual Hierarchy */
 .sonex-markdown {
     word-break: break-word;

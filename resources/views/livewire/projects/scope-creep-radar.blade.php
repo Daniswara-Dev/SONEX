@@ -49,7 +49,7 @@
                         <div class="flex items-center gap-2">
                             <h3 class="text-base font-bold tracking-tight text-zinc-950">Scope Creep Radar</h3>
                             <span class="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-[11px] font-medium text-zinc-600">
-                                Gemini Function Calling
+                                AI Function Calling
                             </span>
                         </div>
                         <p class="mt-1 text-xs text-zinc-500">
@@ -60,7 +60,7 @@
 
                 @if (! $geminiConfigured)
                     <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-                        <strong>Perhatian:</strong> <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">GEMINI_API_KEY</code> belum diisi di <code class="rounded bg-amber-100 px-1 py-0.5 font-mono">.env</code>. Isi API key asli dari Google AI Studio agar analisis agen dapat berjalan.
+                        <strong>Perhatian:</strong> Layanan AI belum dikonfigurasi pada server. Lengkapi kunci API di pengaturan environment agar analisis agen dapat berjalan.
                     </div>
                 @endif
 
@@ -117,7 +117,7 @@
                             >
                             <span>
                                 <strong class="font-semibold text-zinc-800">Auto-Masking PII</strong>
-                                (samarkan nomor HP/WA, email & rekening sebelum dikirim ke Gemini)
+                                (samarkan nomor HP/WA, email & rekening sebelum diproses oleh AI)
                             </span>
                         </label>
 
@@ -132,7 +132,7 @@
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                             </svg>
                             <span wire:loading.remove wire:target="analyze">Analisis Scope Creep</span>
-                            <span wire:loading wire:target="analyze">Agen Memanggil Tools Gemini...</span>
+                            <span wire:loading wire:target="analyze">Agen Memanggil Tools AI...</span>
                         </button>
                     </div>
                 </form>

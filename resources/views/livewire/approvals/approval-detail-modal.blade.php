@@ -234,7 +234,7 @@
                                 <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
                                     <div class="flex-1">
                                         <label for="regeneration-instruction" class="block text-[11px] font-semibold text-sky-900">
-                                            Opsi regenerasi via Gemini (opsional)
+                                            Opsi regenerasi via AI (opsional)
                                         </label>
                                         <input
                                             id="regeneration-instruction"
@@ -262,7 +262,7 @@
                                     <p class="mt-1.5 text-[11px] font-medium text-rose-700">{{ $message }}</p>
                                 @enderror
                                 <p class="mt-1.5 text-[10px] leading-relaxed text-sky-700">
-                                    Gemini hanya menulis ulang teks email. PDF dan pengiriman email tetap terkunci di balik tombol Approve.
+                                    AI hanya menulis ulang teks email. PDF dan pengiriman email tetap terkunci di balik tombol Approve.
                                 </p>
                             </div>
 
@@ -302,11 +302,15 @@
                                     <span class="text-sm font-semibold text-zinc-500">Rp</span>
                                     <input
                                         id="final-addon-fee"
-                                        type="number"
-                                        min="1"
-                                        max="1000000000"
-                                        step="1000"
-                                        wire:model.live.debounce.500ms="finalAddonFee"
+                                        type="text"
+                                        inputmode="numeric"
+                                        autocomplete="off"
+                                        wire:ignore.self
+                                        x-data="sonexCurrencyInput({ model: 'finalAddonFee', live: true, debounce: 500, allowEmpty: false, max: 1000000000 })"
+                                        :value="display"
+                                        @input="onInput($event)"
+                                        @focus="onFocus()"
+                                        @blur="onBlur()"
                                         class="block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-bold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
                                     >
                                 </div>
@@ -439,7 +443,7 @@
                             <div>
                                 <p class="text-xs font-semibold text-zinc-900">Kontrol manusia tetap aktif</p>
                                 <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
-                                    Integrasi Gemini tidak pernah menerima akses ke tool PDF atau email. Eksekusi hanya berjalan setelah tombol di bawah ditekan.
+                                    Agen AI tidak pernah menerima akses ke tool PDF atau email. Eksekusi hanya berjalan setelah tombol di bawah ditekan.
                                 </p>
                             </div>
                         </div>

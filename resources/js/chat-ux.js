@@ -101,7 +101,521 @@ export function sonexChatScroll() {
     };
 }
 
+const COPILOT_UPLOAD_CHUNK_BYTES = 1500 * 1024; // 1.5 MB per chunk (aman di bawah post_max_size 8M)
+
+function formatCopilotFileSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) {
+        return `${n} B`;
+    }
+    if (n < 1024 * 1024) {
+        return `${(n / 1024).toFixed(1)} KB`;
+    }
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function detectCopilotAttachmentKind(file, category = '') {
+    const mime = (file?.type || '').toLowerCase();
+    const name = (file?.name || '').toLowerCase();
+    if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/.test(name)) {
+        return 'image';
+    }
+    if (mime.startsWith('video/') || /\.(mp4|webm|mov)$/.test(name)) {
+        return 'video';
+    }
+    if (category === 'media') {
+        return 'image';
+    }
+    return 'document';
+}
+
+export function sonexCopilotChat(config = {}) {
+    const scroller = sonexChatScroll();
+    const uploadUrl = config?.uploadUrl || '/assistant/attachments';
+    const maxBytes = Number(config?.maxBytes) > 0 ? Number(config.maxBytes) : 12 * 1024 * 1024;
+
+    return {
+        ...scroller,
+        draft: '',
+        pendingPrompt: null,
+        pendingOutgoingAttachment: null,
+        pendingTime: '',
+        sending: false,
+        attachMenuOpen: false,
+        pendingAttachment: null, // { file, name, mime, size, formattedSize, kind, previewUrl }
+        uploadProgress: 0,
+        uploadStage: '',
+        clientError: null,
+        lightboxImage: null,
+        copiedMessageId: null,
+        _copiedTimer: null,
+
+        init() {
+            scroller.init.call(this);
+
+            const runNextTick = (cb) => (typeof this.$nextTick === 'function' ? this.$nextTick(cb) : cb());
+
+            if (this.$wire && typeof this.$wire.prompt === 'string' && this.$wire.prompt !== '') {
+                this.draft = this.$wire.prompt;
+                runNextTick(() => this.resizeInput());
+            }
+
+            if (typeof this.$watch === 'function') {
+                this.$watch('$wire.prompt', (val) => {
+                    if (!this.sending && typeof val === 'string' && val !== '' && val !== this.draft) {
+                        this.draft = val;
+                        runNextTick(() => this.resizeInput());
+                    }
+                });
+            }
+        },
+
+        destroy() {
+            this.clearPendingAttachment();
+            scroller.destroy.call(this);
+        },
+
+        resizeInput() {
+            if (this.$refs?.copilotInput) {
+                sonexAutoResize(this.$refs.copilotInput);
+            }
+        },
+
+        formatNowTime() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        },
+
+        toggleAttachMenu() {
+            if (this.sending) {
+                return;
+            }
+            this.attachMenuOpen = !this.attachMenuOpen;
+        },
+
+        closeAttachMenu() {
+            this.attachMenuOpen = false;
+        },
+
+        triggerFilePicker(category) {
+            this.attachMenuOpen = false;
+            const input = category === 'media' ? this.$refs?.mediaInput : this.$refs?.docInput;
+            if (input) {
+                input.value = '';
+                input.click();
+            }
+        },
+
+        selectAttachmentFile(file, category = '') {
+            if (!file) {
+                return;
+            }
+
+            this.clientError = null;
+            if (file.size <= 0) {
+                this.clientError = 'Berkas kosong tidak dapat dikirim.';
+                return;
+            }
+            if (file.size > maxBytes) {
+                this.clientError = `Ukuran berkas melebihi batas maksimal ${formatCopilotFileSize(maxBytes)}.`;
+                return;
+            }
+
+            this.clearPendingAttachment();
+
+            const kind = detectCopilotAttachmentKind(file, category);
+            const previewUrl = kind === 'image' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+                ? URL.createObjectURL(file)
+                : null;
+
+            this.pendingAttachment = {
+                file,
+                name: file.name || (kind === 'image' ? 'screenshot.png' : 'lampiran'),
+                mime: file.type || 'application/octet-stream',
+                size: file.size,
+                formattedSize: formatCopilotFileSize(file.size),
+                kind,
+                previewUrl,
+            };
+
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(() => this.$refs?.copilotInput?.focus());
+            }
+        },
+
+        handleFileSelected(event, category) {
+            const file = event?.target?.files?.[0];
+            this.selectAttachmentFile(file, category);
+        },
+
+        handlePaste(event) {
+            const items = event?.clipboardData?.items;
+            if (!items || this.sending) {
+                return;
+            }
+            for (const item of items) {
+                if (item.kind === 'file' && item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) {
+                        event.preventDefault();
+                        this.selectAttachmentFile(file, 'media');
+                        return;
+                    }
+                }
+            }
+        },
+
+        clearPendingAttachment() {
+            if (this.pendingAttachment?.previewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+                try {
+                    URL.revokeObjectURL(this.pendingAttachment.previewUrl);
+                } catch (_) {
+                    // ignore
+                }
+            }
+            this.pendingAttachment = null;
+            this.uploadProgress = 0;
+        },
+
+        openLightbox(url, name) {
+            if (url) {
+                this.lightboxImage = { url, name: name || 'Foto lampiran' };
+            }
+        },
+
+        closeLightbox() {
+            this.lightboxImage = null;
+        },
+
+        async copyReply(msgId, text) {
+            const content = String(text ?? '');
+            if (!content) {
+                return;
+            }
+            try {
+                if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(content);
+                } else if (typeof document !== 'undefined') {
+                    const ta = document.createElement('textarea');
+                    ta.value = content;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    ta.remove();
+                }
+                this.copiedMessageId = msgId;
+                if (this._copiedTimer) {
+                    clearTimeout(this._copiedTimer);
+                }
+                this._copiedTimer = setTimeout(() => {
+                    this.copiedMessageId = null;
+                    this._copiedTimer = null;
+                }, 1800);
+            } catch (_) {
+                this.clientError = 'Gagal menyalin teks ke clipboard.';
+            }
+        },
+
+        async uploadAttachment(file) {
+            const buffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            const totalChunks = Math.max(1, Math.ceil(bytes.byteLength / COPILOT_UPLOAD_CHUNK_BYTES));
+            const csrfToken = typeof document !== 'undefined'
+                ? (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '')
+                : '';
+
+            let uploadId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+                ? crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+            let lastData = null;
+
+            for (let i = 0; i < totalChunks; i++) {
+                const start = i * COPILOT_UPLOAD_CHUNK_BYTES;
+                const end = Math.min(bytes.byteLength, start + COPILOT_UPLOAD_CHUNK_BYTES);
+                const slice = bytes.subarray(start, end);
+
+                const response = await fetch(uploadUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/octet-stream',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Sonex-Upload-Id': uploadId,
+                        'X-Sonex-Chunk-Index': String(i),
+                        'X-Sonex-Total-Chunks': String(totalChunks),
+                        'X-Sonex-File-Name': encodeURIComponent(file.name || 'lampiran'),
+                    },
+                    body: slice,
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data?.message || 'Gagal mengunggah berkas ke Solve.');
+                }
+
+                if (data?.upload_id) {
+                    uploadId = data.upload_id;
+                }
+                this.uploadProgress = Math.round(((i + 1) / totalChunks) * 100);
+                lastData = data;
+            }
+
+            if (!lastData?.attachment_token) {
+                throw new Error('Server tidak mengembalikan token unggahan lampiran.');
+            }
+
+            return lastData.attachment_token;
+        },
+
+        async submitPrompt() {
+            const text = String(this.draft ?? '').trim();
+            const attached = this.pendingAttachment;
+
+            if ((!text && !attached) || this.sending) {
+                return;
+            }
+
+            const runNextTick = (cb) => (typeof this.$nextTick === 'function' ? this.$nextTick(cb) : cb());
+
+            this.clientError = null;
+            this.attachMenuOpen = false;
+            this.pendingPrompt = text;
+            this.pendingTime = this.formatNowTime();
+            this.sending = true;
+            this.uploadProgress = 0;
+            this.uploadStage = attached ? 'Mengunggah lampiran…' : 'Solve sedang menyiapkan jawaban…';
+
+            let pendingThumbUrl = null;
+            if (attached?.kind === 'image' && attached.file && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                try {
+                    pendingThumbUrl = URL.createObjectURL(attached.file);
+                } catch (_) {
+                    pendingThumbUrl = attached.previewUrl || null;
+                }
+            }
+
+            this.pendingOutgoingAttachment = attached
+                ? {
+                    name: attached.name,
+                    formattedSize: attached.formattedSize,
+                    kind: attached.kind,
+                    previewUrl: pendingThumbUrl,
+                }
+                : null;
+
+            this.draft = '';
+            this.clearPendingAttachment();
+
+            runNextTick(() => {
+                this.resizeInput();
+                this.jumpToLatest();
+            });
+
+            let requestFailed = false;
+            try {
+                let attachmentToken = null;
+                if (attached) {
+                    attachmentToken = await this.uploadAttachment(attached.file);
+                    this.uploadStage = 'Solve sedang menganalisis lampiran…';
+                }
+
+                if (this.$wire && typeof this.$wire.send === 'function') {
+                    if (attachmentToken) {
+                        await this.$wire.send(text, attachmentToken);
+                    } else {
+                        await this.$wire.send(text);
+                    }
+                }
+            } catch (err) {
+                requestFailed = true;
+                this.draft = text;
+                if (attached) {
+                    const restoredPreview = attached.kind === 'image' && attached.file && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+                        ? URL.createObjectURL(attached.file)
+                        : null;
+                    this.pendingAttachment = { ...attached, previewUrl: restoredPreview };
+                }
+                if (err?.message && err.message !== 'Network error') {
+                    this.clientError = err.message;
+                }
+            } finally {
+                if (pendingThumbUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+                    try {
+                        URL.revokeObjectURL(pendingThumbUrl);
+                    } catch (_) {
+                        // ignore
+                    }
+                }
+                this.pendingPrompt = null;
+                this.pendingOutgoingAttachment = null;
+                this.sending = false;
+                this.uploadProgress = 0;
+                this.uploadStage = '';
+
+                if (!requestFailed && this.$wire?.errorMessage && !this.draft) {
+                    this.draft = typeof this.$wire.prompt === 'string' && this.$wire.prompt !== ''
+                        ? this.$wire.prompt
+                        : text;
+                }
+
+                runNextTick(() => {
+                    this.resizeInput();
+                    this.jumpToLatest();
+                });
+            }
+        },
+    };
+}
+
+export function sonexSolveSidebar() {
+    const STORAGE_KEY = 'sonex_solve_sidebar_collapsed';
+
+    return {
+        collapsed: false,
+        railHovered: false,
+        searchOpen: false,
+        mobileOpen: false,
+        menuConversation: null, // { id, title, isPinned, x, y }
+        renameModal: null, // { id, title }
+        savingRename: false,
+
+        init() {
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    this.collapsed = localStorage.getItem(STORAGE_KEY) === '1';
+                }
+            } catch (_) {
+                this.collapsed = false;
+            }
+        },
+
+        _persist() {
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem(STORAGE_KEY, this.collapsed ? '1' : '0');
+                }
+            } catch (_) {
+                // ignore
+            }
+        },
+
+        collapse() {
+            this.collapsed = true;
+            this.railHovered = false;
+            this.searchOpen = false;
+            this.menuConversation = null;
+            this._persist();
+        },
+
+        expand() {
+            this.collapsed = false;
+            this.railHovered = false;
+            this._persist();
+        },
+
+        toggleSearch() {
+            if (this.collapsed) {
+                this.expand();
+            }
+            this.searchOpen = !this.searchOpen;
+            if (this.searchOpen && typeof this.$nextTick === 'function') {
+                this.$nextTick(() => this.$refs?.searchInput?.focus());
+            }
+        },
+
+        expandAndSearch() {
+            this.expand();
+            this.searchOpen = true;
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(() => this.$refs?.searchInput?.focus());
+            }
+        },
+
+        expandToSection(section) {
+            this.expand();
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(() => {
+                    const target = section === 'pinned' ? this.$refs?.pinnedSection : this.$refs?.recentsSection;
+                    if (target && typeof target.scrollIntoView === 'function') {
+                        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            }
+        },
+
+        openConversationMenu(event, item) {
+            const rect = event?.currentTarget?.getBoundingClientRect?.();
+            const menuWidth = 176;
+            const menuHeight = 132;
+            const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+            const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
+
+            const rawX = rect ? rect.right + 6 : (event?.clientX ?? 220);
+            const rawY = rect ? rect.top : (event?.clientY ?? 200);
+
+            this.menuConversation = {
+                id: item.id,
+                title: item.title,
+                isPinned: Boolean(item.isPinned),
+                x: Math.max(8, Math.min(rawX, viewportW - menuWidth - 8)),
+                y: Math.max(8, Math.min(rawY, viewportH - menuHeight - 8)),
+            };
+        },
+
+        closeConversationMenu() {
+            this.menuConversation = null;
+        },
+
+        openRenameModal() {
+            if (!this.menuConversation) {
+                return;
+            }
+            this.renameModal = {
+                id: this.menuConversation.id,
+                title: this.menuConversation.title,
+            };
+            this.menuConversation = null;
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(() => {
+                    this.$refs?.renameInput?.focus();
+                    this.$refs?.renameInput?.select();
+                });
+            }
+        },
+
+        closeRenameModal() {
+            this.renameModal = null;
+            this.savingRename = false;
+        },
+
+        async submitRename() {
+            if (!this.renameModal || this.savingRename) {
+                return;
+            }
+            const nextTitle = String(this.renameModal.title ?? '').trim();
+            if (!nextTitle) {
+                return;
+            }
+            this.savingRename = true;
+            try {
+                if (this.$wire && typeof this.$wire.renameConversation === 'function') {
+                    await this.$wire.renameConversation(this.renameModal.id, nextTitle);
+                }
+                this.closeRenameModal();
+            } finally {
+                this.savingRename = false;
+            }
+        },
+    };
+}
+
 if (typeof window !== 'undefined') {
     window.sonexAutoResize = sonexAutoResize;
     window.sonexChatScroll = sonexChatScroll;
+    window.sonexCopilotChat = sonexCopilotChat;
+    window.sonexSolveSidebar = sonexSolveSidebar;
 }

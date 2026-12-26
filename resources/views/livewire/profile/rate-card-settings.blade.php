@@ -56,10 +56,15 @@
                     <label for="minimum_addon_fee" class="block text-xs font-semibold text-zinc-700">Minimum Add-On Fee (IDR)</label>
                     <input
                         id="minimum_addon_fee"
-                        type="number"
-                        min="0"
-                        step="50000"
-                        wire:model.live="minimum_addon_fee"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        wire:ignore.self
+                        x-data="sonexCurrencyInput({ model: 'minimum_addon_fee', live: true, debounce: 250, allowEmpty: false, max: 50000000 })"
+                        :value="display"
+                        @input="onInput($event)"
+                        @focus="onFocus()"
+                        @blur="onBlur()"
                         class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
                     >
                     <p class="mt-1 text-[11px] text-zinc-500">Batas bawah penawaran pekerjaan tambahan agar tugas kecil tetap layak dikerjakan.</p>
@@ -80,6 +85,58 @@
                 </div>
             </div>
 
+            {{-- Preset Profesi (1-Klik) --}}
+            <div class="rounded-xl border border-zinc-200/90 bg-white p-4 space-y-3">
+                <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-xs font-semibold text-zinc-900">Preset Profesi Kategori Pekerjaan</p>
+                        <p class="text-[11px] text-zinc-500">
+                            Ganti preset hanya menyesuaikan label &amp; deskripsi kategori—nominal yang sudah Anda isi tetap aman.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="applyPresetRecommendedFees"
+                        class="inline-flex shrink-0 items-center self-start rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950 sm:self-center"
+                    >
+                        Gunakan nominal saran preset ini
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Preset profesi kategori pekerjaan">
+                    @foreach ($presetDefinitions as $presetKey => $presetMeta)
+                        @php
+                            $isPresetSelected = $activePreset === $presetKey;
+                        @endphp
+                        <button
+                            type="button"
+                            role="radio"
+                            aria-checked="{{ $isPresetSelected ? 'true' : 'false' }}"
+                            wire:click="selectPreset('{{ $presetKey }}')"
+                            class="rounded-xl border px-3 py-2.5 text-left transition {{ $isPresetSelected ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-200 bg-zinc-50/60 text-zinc-800 hover:border-zinc-300 hover:bg-white' }}"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold">{{ $presetMeta['label'] }}</span>
+                                @if ($presetKey === 'developer')
+                                    <span class="rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase {{ $isPresetSelected ? 'bg-white/15 text-zinc-100' : 'bg-zinc-200/80 text-zinc-600' }}">
+                                        Default
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="mt-0.5 text-[10px] leading-relaxed {{ $isPresetSelected ? 'text-zinc-300' : 'text-zinc-500' }}">
+                                {{ $presetMeta['short_description'] ?? '' }}
+                            </p>
+                        </button>
+                    @endforeach
+                </div>
+
+                @if ($presetNotice)
+                    <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium text-emerald-800">
+                        {{ $presetNotice }}
+                    </p>
+                @endif
+            </div>
+
             {{-- Nilai Dasar per Kategori Pekerjaan --}}
             <div>
                 <div class="flex items-center justify-between gap-2">
@@ -88,7 +145,7 @@
                 </div>
                 <div class="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     @foreach ($categoryDefinitions as $catKey => $catMeta)
-                        <div class="rounded-xl border border-zinc-200 bg-white p-3.5">
+                        <div wire:key="category-card-{{ $catKey }}" class="rounded-xl border border-zinc-200 bg-white p-3.5">
                             <div class="flex items-start justify-between gap-2">
                                 <label for="cat_{{ $catKey }}" class="text-xs font-semibold text-zinc-900">
                                     {{ $catMeta['label'] }}
@@ -100,10 +157,15 @@
                             <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">{{ $catMeta['description'] ?? '' }}</p>
                             <input
                                 id="cat_{{ $catKey }}"
-                                type="number"
-                                min="0"
-                                step="50000"
-                                wire:model.live="category_fees.{{ $catKey }}"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                wire:ignore.self
+                                x-data="sonexCurrencyInput({ model: 'category_fees.{{ $catKey }}', live: true, debounce: 250, allowEmpty: true, max: 50000000 })"
+                                :value="display"
+                                @input="onInput($event)"
+                                @focus="onFocus()"
+                                @blur="onBlur()"
                                 placeholder="Kosong = tentukan manual"
                                 class="mt-2 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
                             >
@@ -239,7 +301,7 @@
             <div>
                 <p class="text-sm font-semibold text-zinc-900">Auto-Masking Data Sensitif (PII)</p>
                 <p class="mt-1 text-xs leading-relaxed text-zinc-500">
-                    Menyamarkan nomor telepon/WA, alamat email, dan nomor rekening sebelum teks brief atau chat dikirim ke Gemini API, lalu memulihkannya secara lokal saat menyusun draf email.
+                    Menyamarkan nomor telepon/WA, alamat email, dan nomor rekening sebelum teks brief atau chat diproses oleh layanan AI, lalu memulihkannya secara lokal saat menyusun draf email.
                 </p>
             </div>
             <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">

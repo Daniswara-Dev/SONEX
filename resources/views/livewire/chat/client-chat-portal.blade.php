@@ -314,35 +314,177 @@
                             </div>
                         @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_FREELANCER)
                             {{-- Bubble Freelancer (Kiri) --}}
+                            @php
+                                $portalFreelancerName = $msg->resolvedSenderName($project);
+                                $isDeletedForEveryone = $msg->isDeletedForEveryone();
+                                $portalFreelancerMeta = [
+                                    'id' => $msg->id,
+                                    'isOwn' => false,
+                                    'canModify' => false,
+                                    'canDelete' => ! $isReadOnlyRoom,
+                                    'canDeleteForEveryone' => false,
+                                    'isDeletedForEveryone' => $isDeletedForEveryone,
+                                    'senderName' => $portalFreelancerName,
+                                    'sentTime' => $msg->created_at?->format('H.i') ?? '',
+                                    'isRead' => $msg->read_by_client_at !== null,
+                                    'readAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->read_by_client_at),
+                                    'deliveredAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->created_at),
+                                    'editedAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->edited_at),
+                                ];
+                            @endphp
                             <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-start">
-                                <div class="max-w-[85%] rounded-2xl rounded-tl-sm border border-zinc-200 bg-white px-3.5 py-2.5 shadow-2xs">
-                                    <div class="mb-1 flex items-center justify-between gap-3">
-                                        <span class="text-[11px] font-semibold text-zinc-800">{{ $msg->sender_name }}</span>
-                                        <span class="text-[10px] text-zinc-400">🔒 {{ $msg->created_at?->format('H:i') }}</span>
+                                <div
+                                    @contextmenu.prevent="openMessageMenu($event, @js($portalFreelancerMeta))"
+                                    @touchstart.passive="startLongPress($event, @js($portalFreelancerMeta))"
+                                    @touchmove.passive="moveLongPress($event)"
+                                    @touchend="cancelLongPress()"
+                                    @touchcancel="cancelLongPress()"
+                                    class="max-w-[85%] rounded-2xl rounded-tl-sm border border-zinc-200 bg-white px-3.5 py-2.5 shadow-2xs"
+                                >
+                                    <div class="mb-1">
+                                        <span class="text-[11px] font-semibold text-zinc-800">{{ $portalFreelancerName }}</span>
                                     </div>
-                                    <div wire:ignore class="sonex-markdown text-xs text-zinc-900" x-html="renderMessageHtml({{ $msg->id }})"></div>
+                                    @if ($isDeletedForEveryone)
+                                        <p class="flex items-center gap-1.5 text-xs italic text-zinc-400">
+                                            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                                <circle cx="12" cy="12" r="9" />
+                                                <path stroke-linecap="round" d="M5.6 5.6l12.8 12.8" />
+                                            </svg>
+                                            <span>Pesan dihapus</span>
+                                        </p>
+                                        <div class="mt-1 flex items-center justify-end text-[10px] text-zinc-400 tabular-nums">
+                                            <span>{{ $msg->created_at?->format('H:i') }}</span>
+                                        </div>
+                                    @else
+                                        @if ($msg->reply_to_message_id)
+                                            <div class="mb-2 rounded-lg border-l-2 border-zinc-400 bg-zinc-50 px-2.5 py-1.5 text-[11px]">
+                                                <p class="font-semibold text-zinc-700">{{ $msg->replyTo?->resolvedSenderName($project) ?? 'Pesan dihapus' }}</p>
+                                                @if ($msg->replyTo && ! $msg->replyTo->isDeletedForEveryone())
+                                                    <p class="truncate text-zinc-500" x-text="replyPreview({{ $msg->reply_to_message_id }})"></p>
+                                                @else
+                                                    <p class="italic text-zinc-400">Pesan dihapus</p>
+                                                @endif
+                                            </div>
+                                        @endif
+                                        @include('livewire.chat.partials.message-attachment', ['msg' => $msg, 'inverted' => false])
+
+                                        <div
+                                            wire:ignore
+                                            x-show="hasMessageCaption({{ $msg->id }})"
+                                            class="sonex-markdown text-xs text-zinc-900"
+                                            x-html="renderMessageHtml({{ $msg->id }})"
+                                        ></div>
+                                        <div class="mt-1 flex items-center justify-end gap-1 text-[10px] text-zinc-400 tabular-nums">
+                                            @if ($msg->edited_at)
+                                                <span>Diedit ·</span>
+                                            @endif
+                                            <span>{{ $msg->created_at?->format('H:i') }}</span>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         @elseif ($msg->sender_role === \App\Models\ChatMessage::SENDER_CLIENT)
                             {{-- Bubble Klien Sendiri (Kanan) --}}
+                            @php
+                                $portalClientName = $msg->resolvedSenderName($project);
+                                $isDeletedForEveryone = $msg->isDeletedForEveryone();
+                                $portalClientMeta = [
+                                    'id' => $msg->id,
+                                    'isOwn' => true,
+                                    'canModify' => ! $isReadOnlyRoom && ! $isDeletedForEveryone,
+                                    'canDelete' => ! $isReadOnlyRoom,
+                                    'canDeleteForEveryone' => ! $isReadOnlyRoom && ! $isDeletedForEveryone,
+                                    'isDeletedForEveryone' => $isDeletedForEveryone,
+                                    'senderName' => $portalClientName,
+                                    'sentTime' => $msg->created_at?->format('H.i') ?? '',
+                                    'isRead' => $msg->read_by_freelancer_at !== null,
+                                    'readAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->read_by_freelancer_at),
+                                    'deliveredAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->created_at),
+                                    'editedAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->edited_at),
+                                ];
+                            @endphp
                             <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-end">
-                                <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs">
-                                    <div wire:ignore class="sonex-markdown sonex-markdown-inverted text-xs text-white" x-html="renderMessageHtml({{ $msg->id }})"></div>
-                                    <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
-                                        <span>🔒 {{ $msg->created_at?->format('H:i') }}</span>
-                                        <span>· {{ $msg->read_by_freelancer_at ? 'Dibaca' : 'Terkirim' }}</span>
-                                    </div>
+                                <div
+                                    @contextmenu.prevent="openMessageMenu($event, @js($portalClientMeta))"
+                                    @touchstart.passive="startLongPress($event, @js($portalClientMeta))"
+                                    @touchmove.passive="moveLongPress($event)"
+                                    @touchend="cancelLongPress()"
+                                    @touchcancel="cancelLongPress()"
+                                    class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-white shadow-2xs"
+                                >
+                                    @if ($isDeletedForEveryone)
+                                        <p class="flex items-center gap-1.5 text-xs italic text-zinc-400">
+                                            <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                                <circle cx="12" cy="12" r="9" />
+                                                <path stroke-linecap="round" d="M5.6 5.6l12.8 12.8" />
+                                            </svg>
+                                            <span>Pesan dihapus</span>
+                                        </p>
+                                        <div class="mt-1 flex items-center justify-end text-[10px] text-zinc-500 tabular-nums">
+                                            <span>{{ $msg->created_at?->format('H:i') }}</span>
+                                        </div>
+                                    @else
+                                        @if ($msg->reply_to_message_id)
+                                            <div class="mb-2 rounded-lg border-l-2 border-zinc-400 bg-white/10 px-2.5 py-1.5 text-[11px]">
+                                                <p class="font-semibold text-zinc-200">{{ $msg->replyTo?->resolvedSenderName($project) ?? 'Pesan dihapus' }}</p>
+                                                @if ($msg->replyTo && ! $msg->replyTo->isDeletedForEveryone())
+                                                    <p class="truncate text-zinc-300" x-text="replyPreview({{ $msg->reply_to_message_id }})"></p>
+                                                @else
+                                                    <p class="italic text-zinc-400">Pesan dihapus</p>
+                                                @endif
+                                            </div>
+                                        @endif
+                                        @include('livewire.chat.partials.message-attachment', ['msg' => $msg, 'inverted' => true])
+
+                                        <div
+                                            wire:ignore
+                                            x-show="hasMessageCaption({{ $msg->id }})"
+                                            class="sonex-markdown sonex-markdown-inverted text-xs text-white"
+                                            x-html="renderMessageHtml({{ $msg->id }})"
+                                        ></div>
+                                        <div class="mt-1 flex items-center justify-end gap-1 text-[10px] text-zinc-400 tabular-nums">
+                                            @if ($msg->edited_at)
+                                                <span>Diedit ·</span>
+                                            @endif
+                                            <span>{{ $msg->created_at?->format('H:i') }}</span>
+                                            @if ($msg->read_by_freelancer_at)
+                                                <span
+                                                    class="inline-flex items-center text-sky-400"
+                                                    title="Dibaca freelancer · {{ $msg->read_by_freelancer_at->format('d M Y, H:i') }}"
+                                                    aria-label="Dibaca freelancer"
+                                                >
+                                                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 12.5l4 4L15 7.5" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 16.5l1.5 1.5L22 7.5" />
+                                                    </svg>
+                                                </span>
+                                            @else
+                                                <span
+                                                    class="inline-flex items-center text-zinc-400"
+                                                    title="Terkirim (belum dibaca freelancer)"
+                                                    aria-label="Terkirim"
+                                                >
+                                                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 12.5l4 4L15 7.5" />
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 16.5l1.5 1.5L22 7.5" />
+                                                    </svg>
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         @endif
                     @empty
-                        <div class="my-8 rounded-2xl border border-dashed border-zinc-200 bg-white p-6 text-center">
+                        <div x-show="pendingOutgoingQueue.length === 0" class="my-8 rounded-2xl border border-dashed border-zinc-200 bg-white p-6 text-center">
                             <p class="text-xs font-semibold text-zinc-900">Selamat Datang, {{ $project->client_name }}!</p>
                             <p class="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-zinc-500">
-                                Gunakan ruang chat terenkripsi ini untuk menanyakan progres, mengirim masukan revisi, atau mendiskusikan kebutuhan tambahan. Pilih tombol aksi cepat di bawah untuk memulai.
+                                Gunakan ruang chat terenkripsi ini untuk menanyakan progres, mengirim masukan revisi, atau mendiskusikan kebutuhan tambahan.
                             </p>
                         </div>
                     @endforelse
+
+                    @include('livewire.chat.partials.pending-outgoing-bubble')
                     </div>
 
                     <button
@@ -364,57 +506,101 @@
                             Proyek ini berstatus <strong>{{ $project->status->label() }}</strong>. Riwayat chat & dokumen invoice tetap tersedia untuk Anda unduh.
                         </p>
                     @else
-                        <div class="mb-2.5 flex flex-wrap items-center gap-1.5">
-                            <span class="text-[10px] font-semibold text-zinc-400 uppercase">Aksi Cepat:</span>
-                            <button
-                                type="button"
-                                @click="fillQuickTemplate('Halo Kak, boleh minta update progres pengerjaan proyek saat ini?')"
-                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                            >
-                                📊 Tanya Progres
-                            </button>
-                            <button
-                                type="button"
-                                @click="fillQuickTemplate('Halo Kak, saya ingin mengajukan revisi pada deliverable berikut: ')"
-                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                            >
-                                ✏️ Ajukan Revisi ({{ max(0, $project->max_revisions - $project->used_revisions) }} sisa)
-                            </button>
-                            <button
-                                type="button"
-                                @click="fillQuickTemplate('Halo Kak, kalau saya ingin minta tambahan fitur/item di luar brief awal berupa: ')"
-                                class="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                            >
-                                ➕ Minta Fitur Tambahan
-                            </button>
-                        </div>
+                        <template x-if="replyingTo">
+                            <div class="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-2 border-zinc-950 bg-zinc-100 px-3 py-1.5 text-xs">
+                                <div class="min-w-0">
+                                    <p class="truncate text-[11px] font-semibold text-zinc-900" x-text="'Membalas ' + replyingTo.senderName"></p>
+                                    <p class="truncate text-[11px] text-zinc-500" x-text="replyingTo.preview"></p>
+                                </div>
+                                <button type="button" @click="cancelReply()" class="shrink-0 rounded-md px-1.5 py-0.5 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-950" aria-label="Batal balas">✕</button>
+                            </div>
+                        </template>
+
+                        <template x-if="editingMessage">
+                            <div class="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-2 border-amber-500 bg-amber-50 px-3 py-1.5 text-xs">
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-semibold text-amber-950">Mengedit pesan</p>
+                                    <p class="truncate text-[11px] text-amber-800" x-text="editingMessage.originalText"></p>
+                                </div>
+                                <button type="button" @click="cancelEdit()" class="shrink-0 rounded-md px-1.5 py-0.5 text-amber-700 hover:bg-amber-100 hover:text-amber-950" aria-label="Batal edit">✕</button>
+                            </div>
+                        </template>
+
+                        @include('livewire.chat.partials.attachment-picker-preview')
 
                         <div class="flex items-end gap-2">
+                            <div class="relative shrink-0" @click.outside="closeAttachMenu()">
+                                <button
+                                    type="button"
+                                    @click="toggleAttachMenu()"
+                                    :disabled="Boolean(editingMessage)"
+                                    title="Lampirkan dokumen, foto, atau video"
+                                    aria-label="Tambah lampiran"
+                                    aria-haspopup="menu"
+                                    :aria-expanded="attachMenuOpen ? 'true' : 'false'"
+                                    class="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-zinc-300 bg-white text-zinc-700 transition hover:border-zinc-950 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-40"
+                                >
+                                    <svg class="h-5 w-5 transition-transform" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                </button>
+
+                                <div
+                                    x-show="attachMenuOpen"
+                                    x-transition.opacity.duration.100ms
+                                    role="menu"
+                                    aria-label="Pilih jenis lampiran"
+                                    style="display: none;"
+                                    class="absolute bottom-full left-0 z-40 mb-2 w-48 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 p-1.5 text-xs text-zinc-100 shadow-2xl backdrop-blur-md"
+                                >
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        @click="triggerFilePicker('document')"
+                                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-zinc-100 transition hover:bg-white/10"
+                                    >
+                                        <svg class="h-4 w-4 shrink-0 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                                        </svg>
+                                        <span>Dokumen</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        @click="triggerFilePicker('media')"
+                                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-zinc-100 transition hover:bg-white/10"
+                                    >
+                                        <svg class="h-4 w-4 shrink-0 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                                        </svg>
+                                        <span>Foto &amp; Video</span>
+                                    </button>
+                                </div>
+                            </div>
+
                             <textarea
                                 x-ref="chatInput"
                                 x-model="draft"
                                 x-on:input="window.sonexAutoResize && window.sonexAutoResize($el)"
                                 @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendEncrypted(); }"
+                                @keydown.escape="if (editingMessage) { cancelEdit(); } else if (replyingTo) { cancelReply(); } else if (pendingAttachment) { clearPendingAttachment(); }"
                                 rows="1"
-                                placeholder="Tulis pesan terenkripsi untuk {{ $project->user?->name ?? 'Freelancer' }}..."
+                                :placeholder="pendingAttachment ? 'Tambahkan keterangan (opsional)...' : 'Tulis pesan terenkripsi untuk {{ $project->user?->name ?? 'Freelancer' }}...'"
                                 class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
                             ></textarea>
                             <button
                                 type="button"
                                 @click="sendEncrypted()"
-                                :disabled="sending || !draft.trim()"
+                                :disabled="!draft.trim() && !pendingAttachment"
                                 class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
                             >
-                                <span x-text="sending ? '...' : 'Kirim'"></span>
+                                <span x-text="editingMessage ? 'Simpan' : 'Kirim'"></span>
                             </button>
-                        </div>
-                        <div class="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-zinc-400">
-                            <span><kbd class="rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-zinc-600">Enter</kbd> kirim</span>
-                            <span>·</span>
-                            <span><kbd class="rounded border border-zinc-200 bg-zinc-50 px-1 py-0.5 font-mono text-zinc-600">Shift+Enter</kbd> baris baru</span>
                         </div>
                     @endif
                 </div>
+
+                @include('livewire.chat.partials.message-context-menu')
             </section>
 
             {{-- KOLOM KANAN (40%): LIVE PROJECT TRACKER, KUOTA REVISI, SCOPE & INVOICE --}}

@@ -61,7 +61,19 @@
 
                         <div>
                             <label for="base-budget" class="block text-sm font-medium text-zinc-700">Nilai kontrak awal (IDR)</label>
-                            <input id="base-budget" type="number" min="0" step="50000" wire:model="baseBudget" class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none">
+                            <input
+                                id="base-budget"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                wire:ignore.self
+                                x-data="sonexCurrencyInput({ model: 'baseBudget', live: false, allowEmpty: false, max: 1000000000000 })"
+                                :value="display"
+                                @input="onInput($event)"
+                                @focus="onFocus()"
+                                @blur="onBlur()"
+                                class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-950 tabular-nums focus:border-zinc-950 focus:outline-none"
+                            >
                             @error('baseBudget') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                         </div>
 
@@ -203,7 +215,7 @@
                         href="{{ route('chat.index', ['project' => $project->id]) }}"
                         class="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-950 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800"
                     >
-                        <span>Buka Ruang Chat & Copilot →</span>
+                        <span>Buka Ruang Chat &amp; Solve →</span>
                     </a>
 
                     @if ($project->chat_room_token)

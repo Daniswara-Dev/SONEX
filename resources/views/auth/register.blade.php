@@ -67,17 +67,23 @@
             </div>
 
             <div class="form-group">
+                @php
+                    $oldMinimumAddon = old('minimum_addon_fee', 250000);
+                    $formattedMinimumAddon = is_numeric($oldMinimumAddon)
+                        ? number_format(max(0, (int) $oldMinimumAddon), 0, ',', '.')
+                        : (string) $oldMinimumAddon;
+                @endphp
                 <label class="form-label" for="minimum_addon_fee">Minimum Add-On (Rp)</label>
                 <input
                     class="form-input is-numeric @error('minimum_addon_fee') is-invalid @enderror"
                     id="minimum_addon_fee"
                     name="minimum_addon_fee"
-                    type="number"
+                    type="text"
                     inputmode="numeric"
-                    min="0"
-                    max="50000000"
-                    step="50000"
-                    value="{{ old('minimum_addon_fee', 250000) }}"
+                    autocomplete="off"
+                    data-idr-input
+                    data-idr-max="50000000"
+                    value="{{ $formattedMinimumAddon }}"
                     enterkeyhint="next"
                     @error('minimum_addon_fee') aria-invalid="true" aria-describedby="minimum-addon-fee-error" @enderror
                 >

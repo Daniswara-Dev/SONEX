@@ -402,4 +402,283 @@ class E2eeChatAndClientPortalTest extends TestCase
             ->get(route('chat.index', ['project' => $project->id]))
             ->assertForbidden();
     }
+
+    public function test_freelancer_can_reply_edit_and_delete_own_encrypted_messages_but_not_client_messages(): void
+    {
+        [$user, $project] = $this->seedDemoProject();
+
+        $clientMessage = ChatMessage::query()->create([
+            'project_id' => $project->id,
+            'sender_role' => ChatMessage::SENDER_CLIENT,
+            'sender_name' => $project->client_name,
+            'ciphertext' => base64_encode('cipher-client-1'),
+            'iv' => base64_encode('123456789012'),
+            'created_at' => now(),
+        ]);
+
+        // Pesan dari proyek lain tidak boleh dijadikan reply_to_message_id (anti-IDOR)
+        $otherProject = $user->projects()->create([
+            'title' => 'Proyek Lain',
+            'client_name' => 'Klien Lain',
+            'client_email' => 'lain@example.com',
+            'raw_brief' => 'Brief proyek lain.',
+            'base_budget' => 1000000,
+        ]);
+        $foreignMessage = ChatMessage::query()->create([
+            'project_id' => $otherProject->id,
+            'sender_role' => ChatMessage::SENDER_CLIENT,
+            'sender_name' => 'Klien Lain',
+            'ciphertext' => base64_encode('cipher-foreign'),
+            'iv' => base64_encode('123456789012'),
+            'created_at' => now(),
+        ]);
+
+        $component = Livewire::actingAs($user)
+            ->test(ProjectChatWorkspace::class, ['selectedProjectId' => $project->id]);
+
+        // 1. Balas pesan klien dalam proyek yang sama -> reply_to_message_id tersimpan
+        $component->call(
+            'sendEncryptedMessage',
+            base64_encode('cipher-reply-valid'),
+            base64_encode('iv1234567890'),
+            $clientMessage->id
+        );
+
+        $replyMessage = ChatMessage::query()
+            ->where('project_id', $project->id)
+            ->where('sender_role', ChatMessage::SENDER_FREELANCER)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame($clientMessage->id, $replyMessage->reply_to_message_id);
+
+        // 2. Coba reply ke pesan proyek asing -> reply_to_message_id harus null
+        $component->call(
+            'sendEncryptedMessage',
+            base64_encode('cipher-reply-foreign'),
+            base64_encode('iv9999999999'),
+            $foreignMessage->id
+        );
+
+        $secondMessage = ChatMessage::query()
+            ->where('project_id', $project->id)
+            ->where('sender_role', ChatMessage::SENDER_FREELANCER)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertNull($secondMessage->reply_to_message_id);
+
+        // 3. Edit pesan milik sendiri -> ciphertext, iv, dan edited_at diperbarui
+        $newCipher = base64_encode('cipher-edited-v2');
+        $newIv = base64_encode('iv-edited-12');
+        $component->call('editEncryptedMessage', $replyMessage->id, $newCipher, $newIv);
+
+        $replyMessage->refresh();
+        $this->assertSame($newCipher, $replyMessage->ciphertext);
+        $this->assertSame($newIv, $replyMessage->iv);
+        $this->assertNotNull($replyMessage->edited_at);
+
+        // 4. Freelancer TIDAK boleh edit atau hapus-untuk-semua pesan klien
+        $component->call('editEncryptedMessage', $clientMessage->id, base64_encode('hijack'), base64_encode('ivhijack1234'));
+        $this->assertSame(base64_encode('cipher-client-1'), $clientMessage->fresh()->ciphertext);
+        $this->assertNull($clientMessage->fresh()->edited_at);
+
+        $component->call('deleteMessage', $clientMessage->id, 'everyone');
+        $this->assertNull($clientMessage->fresh()->deleted_for_everyone_at);
+
+        // 4b. Freelancer BOLEH "Hapus untuk saya" pada pesan klien (tersembunyi untuk freelancer, tetap terlihat oleh klien) + Urungkan
+        $component->call('deleteMessage', $clientMessage->id, 'me');
+        $this->assertNotNull($clientMessage->fresh()->hidden_for_freelancer_at);
+        $this->assertNull($clientMessage->fresh()->hidden_for_client_at);
+        $this->assertNull($clientMessage->fresh()->deleted_for_everyone_at);
+
+        $component->call('undoDeleteMessage', $clientMessage->id, 'me');
+        $this->assertNull($clientMessage->fresh()->hidden_for_freelancer_at);
+
+        // 5. Hapus untuk semua orang pada pesan milik sendiri -> tampil "Pesan dihapus" + bisa diurungkan dalam jendela waktu
+        $component->call('deleteMessage', $replyMessage->id, 'everyone')
+            ->assertSee('Pesan dihapus');
+        $this->assertNotNull($replyMessage->fresh()->deleted_for_everyone_at);
+        // Pastikan ciphertext tidak dikirim ke client saat status dihapus untuk semua orang
+        $e2eeMsg = collect($component->get('e2eeState')['messages'])->firstWhere('id', $replyMessage->id);
+        $this->assertTrue((bool) ($e2eeMsg['is_deleted_for_everyone'] ?? false));
+        $this->assertSame('', $e2eeMsg['ciphertext'] ?? null);
+
+        // Urungkan dalam jendela waktu -> pesan pulih kembali
+        $component->call('undoDeleteMessage', $replyMessage->id, 'everyone');
+        $this->assertNull($replyMessage->fresh()->deleted_for_everyone_at);
+
+        // Hapus lagi lalu lewatkan batas waktu -> urungkan ditolak
+        $component->call('deleteMessage', $replyMessage->id, 'everyone');
+        $this->travel(\App\Models\ChatMessage::UNDO_WINDOW_SECONDS + 3)->seconds();
+        $component->call('undoDeleteMessage', $replyMessage->id, 'everyone');
+        $this->assertNotNull($replyMessage->fresh()->deleted_for_everyone_at);
+        $this->travelBack();
+
+        // 6. Mengubah nama klien di proyek harus langsung memperbarui nama pengirim pada bubble lama
+        $project->update(['client_name' => 'Adrian Pratama']);
+        Livewire::actingAs($user)
+            ->test(ProjectChatWorkspace::class, ['selectedProjectId' => $project->id])
+            ->assertSee('Adrian Pratama')
+            ->assertDontSee('Budi Santoso (Kopi Nusantara)');
+    }
+
+    public function test_e2ee_chat_attachments_support_chunked_upload_authorized_download_and_cleanup(): void
+    {
+        [$user, $project] = $this->seedDemoProject();
+        $intruder = User::factory()->create();
+
+        $uploadId = (string) \Illuminate\Support\Str::uuid();
+        $chunk1 = random_bytes(1024);
+        $chunk2 = random_bytes(512);
+        $fullEncryptedBytes = $chunk1.$chunk2;
+
+        // 1. User asing tidak boleh mengunggah lampiran ke proyek ini (IDOR guard)
+        $this->actingAs($intruder)
+            ->call(
+                'POST',
+                route('chat.attachments.upload', ['project' => $project->id]),
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/octet-stream',
+                    'HTTP_ACCEPT' => 'application/json',
+                    'HTTP_X_SONEX_UPLOAD_ID' => $uploadId,
+                    'HTTP_X_SONEX_CHUNK_INDEX' => '0',
+                    'HTTP_X_SONEX_TOTAL_CHUNKS' => '1',
+                ],
+                $chunk1
+            )
+            ->assertForbidden();
+
+        // 2. Freelancer mengunggah dalam 2 potongan (chunked upload)
+        $this->actingAs($user)
+            ->call(
+                'POST',
+                route('chat.attachments.upload', ['project' => $project->id]),
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/octet-stream',
+                    'HTTP_ACCEPT' => 'application/json',
+                    'HTTP_X_SONEX_UPLOAD_ID' => $uploadId,
+                    'HTTP_X_SONEX_CHUNK_INDEX' => '0',
+                    'HTTP_X_SONEX_TOTAL_CHUNKS' => '2',
+                ],
+                $chunk1
+            )
+            ->assertOk()
+            ->assertJson(['complete' => false]);
+
+        $finalUpload = $this->actingAs($user)
+            ->call(
+                'POST',
+                route('chat.attachments.upload', ['project' => $project->id]),
+                [],
+                [],
+                [],
+                [
+                    'CONTENT_TYPE' => 'application/octet-stream',
+                    'HTTP_ACCEPT' => 'application/json',
+                    'HTTP_X_SONEX_UPLOAD_ID' => $uploadId,
+                    'HTTP_X_SONEX_CHUNK_INDEX' => '1',
+                    'HTTP_X_SONEX_TOTAL_CHUNKS' => '2',
+                ],
+                $chunk2
+            )
+            ->assertCreated()
+            ->assertJson(['complete' => true, 'size' => strlen($fullEncryptedBytes)]);
+
+        $attachmentToken = (string) $finalUpload->json('attachment_token');
+        $this->assertNotSame('', $attachmentToken);
+
+        // 3. Simpan pesan E2EE dengan attachment_token sekali pakai
+        $workspace = Livewire::actingAs($user)
+            ->test(ProjectChatWorkspace::class, ['selectedProjectId' => $project->id]);
+
+        $workspace->call(
+            'sendEncryptedMessage',
+            base64_encode('cipher-envelope-doc'),
+            base64_encode('iv1234567890'),
+            null,
+            [
+                'token' => $attachmentToken,
+                'iv' => base64_encode('att-iv-12345'),
+                'kind' => ChatMessage::ATTACHMENT_DOCUMENT,
+            ]
+        );
+
+        $savedMsg = ChatMessage::query()
+            ->where('project_id', $project->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertTrue($savedMsg->hasAttachment());
+        $this->assertSame(ChatMessage::ATTACHMENT_DOCUMENT, $savedMsg->attachment_kind);
+        $this->assertSame(strlen($fullEncryptedBytes), $savedMsg->attachment_size);
+        $storedPath = (string) $savedMsg->attachment_path;
+        $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('local')->exists($storedPath));
+
+        // 4. Token yang sudah dipakai tidak boleh dipakai ulang
+        $beforeCount = ChatMessage::query()->where('project_id', $project->id)->count();
+        $workspace->call(
+            'sendEncryptedMessage',
+            base64_encode('cipher-replay'),
+            base64_encode('iv1234567890'),
+            null,
+            [
+                'token' => $attachmentToken,
+                'iv' => base64_encode('att-iv-12345'),
+                'kind' => ChatMessage::ATTACHMENT_DOCUMENT,
+            ]
+        );
+        $this->assertSame($beforeCount, ChatMessage::query()->where('project_id', $project->id)->count());
+
+        // 5. Freelancer pemilik & klien terverifikasi bisa unduh ciphertext biner; intruder & klien tanpa cookie ditolak 403
+        $dl = $this->actingAs($user)
+            ->get(route('chat.attachments.download', ['message' => $savedMsg->id]))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame($fullEncryptedBytes, file_get_contents($dl->getFile()->getPathname()));
+
+        $this->actingAs($intruder)
+            ->get(route('chat.attachments.download', ['message' => $savedMsg->id]))
+            ->assertForbidden();
+
+        $this->get(route('client.attachments.download', ['token' => $project->chat_room_token, 'message' => $savedMsg->id]))
+            ->assertForbidden();
+
+        $rawDeviceToken = bin2hex(random_bytes(32));
+        ProjectClientDevice::query()->create([
+            'project_id' => $project->id,
+            'verified_email' => $project->client_email,
+            'device_label' => 'Firefox · Linux',
+            'device_token_hash' => hash('sha256', $rawDeviceToken),
+            'verified_at' => now(),
+            'last_active_at' => now(),
+        ]);
+        $cookieName = app(ClientPortalAuthService::class)->cookieName($project);
+
+        $clientDl = $this->withCookie($cookieName, $rawDeviceToken)
+            ->get(route('client.attachments.download', ['token' => $project->chat_room_token, 'message' => $savedMsg->id]))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertSame($fullEncryptedBytes, file_get_contents($clientDl->getFile()->getPathname()));
+
+        // 6. Hapus pesan untuk semua orang -> unduh lampiran langsung 404, lalu setelah finalisasi berkas .enc di storage terhapus bersih
+        $ownerWorkspace = Livewire::actingAs($user)
+            ->test(ProjectChatWorkspace::class, ['selectedProjectId' => $project->id]);
+        $ownerWorkspace->call('deleteMessage', $savedMsg->id, 'everyone');
+
+        $this->actingAs($user)
+            ->get(route('chat.attachments.download', ['message' => $savedMsg->id]))
+            ->assertNotFound();
+
+        $ownerWorkspace->call('finalizeDeleteForEveryone', $savedMsg->id);
+        $this->assertSame('', $savedMsg->fresh()->ciphertext);
+        $this->assertNull($savedMsg->fresh()->attachment_path);
+        $this->assertFalse(\Illuminate\Support\Facades\Storage::disk('local')->exists($storedPath));
+    }
 }

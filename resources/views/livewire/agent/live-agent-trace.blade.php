@@ -26,7 +26,7 @@
         </div>
 
         <p class="mt-1 text-xs text-zinc-500">
-            Log transparansi langkah penalaran & pemanggilan tool nyata oleh Gemini API.
+            Log transparansi langkah penalaran & pemanggilan tool nyata oleh agen AI SONEX.
         </p>
 
         @if ($recentRuns->count() > 1)

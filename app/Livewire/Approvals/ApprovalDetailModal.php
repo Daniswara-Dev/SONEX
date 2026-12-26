@@ -217,7 +217,7 @@ class ApprovalDetailModal extends Component
             return;
         } catch (Throwable $exception) {
             report($exception);
-            $this->addError('regeneration', 'Gagal meminta regenerasi email ke Gemini.');
+            $this->addError('regeneration', 'Gagal meminta regenerasi email ke layanan AI.');
 
             return;
         }
@@ -225,7 +225,7 @@ class ApprovalDetailModal extends Component
         $this->emailSubject = $draft['subject'];
         $this->emailBody = $draft['body'];
         $this->regenerationInstruction = '';
-        $this->statusMessage = 'Draf email berhasil diperbarui oleh Gemini.';
+        $this->statusMessage = 'Draf email berhasil diperbarui oleh AI.';
         $this->resetErrorBag('regeneration');
     }
 

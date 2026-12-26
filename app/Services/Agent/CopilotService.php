@@ -2,13 +2,16 @@
 
 namespace App\Services\Agent;
 
+use App\Models\CopilotConversation;
 use App\Models\CopilotMessage;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Agent\Tools\CalculateAddonPriceTool;
 use App\Services\Agent\Tools\GetProjectBaselineTool;
 use App\Services\Agent\Tools\GetWorkspaceSummaryTool;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use ZipArchive;
 
 class CopilotService
 {
@@ -44,21 +47,29 @@ class CopilotService
     /**
      * Interactive multi-turn conversation between the authenticated freelancer and SONEX AI Copilot.
      * Strictly on-demand (never runs automatically on client chat messages).
+     *
+     * @param  array{path: string, name: string, mime: string, kind: string, size: int}|null  $attachment
      */
     public function ask(
         User $user,
         string $question,
         ?Project $project = null,
         ?bool $maskPii = null,
+        ?array $attachment = null,
+        ?CopilotConversation $conversation = null,
     ): CopilotMessage {
         $trimmedQuestion = trim($question);
 
-        if ($trimmedQuestion === '') {
-            throw new InvalidArgumentException('Tulis pertanyaan atau instruksi untuk SONEX AI terlebih dahulu.');
+        if ($trimmedQuestion === '' && $attachment === null) {
+            throw new InvalidArgumentException('Tulis pertanyaan atau lampirkan berkas untuk Solve terlebih dahulu.');
         }
 
         if ($project !== null && (int) $project->user_id !== (int) $user->id) {
             throw new InvalidArgumentException('Anda tidak berhak mengakses konteks proyek ini.');
+        }
+
+        if ($conversation !== null && (int) $conversation->user_id !== (int) $user->id) {
+            throw new InvalidArgumentException('Anda tidak berhak mengakses sesi percakapan ini.');
         }
 
         $this->geminiClient->ensureConfigured();
@@ -66,46 +77,82 @@ class CopilotService
         $shouldMask = $maskPii ?? (bool) $user->auto_mask_pii;
         $masker = new PiiMasker;
 
-        // Load recent conversation history for natural multi-turn context
+        if ($conversation === null) {
+            $conversation = CopilotConversation::query()->create([
+                'user_id' => $user->id,
+                'project_id' => $project?->id,
+                'title' => CopilotConversation::deriveTitle($trimmedQuestion, $attachment['name'] ?? null),
+                'is_pinned' => false,
+                'last_message_at' => now(),
+            ]);
+        }
+
+        // Load recent conversation history strictly for this conversation thread
         $history = CopilotMessage::query()
             ->where('user_id', $user->id)
-            ->when(
-                $project !== null,
-                fn ($q) => $q->where('project_id', $project->id),
-                fn ($q) => $q->whereNull('project_id')
-            )
+            ->where('conversation_id', $conversation->id)
             ->latest('id')
             ->limit(10)
             ->get()
             ->reverse()
             ->values();
 
+        $now = now();
         CopilotMessage::query()->create([
             'user_id' => $user->id,
             'project_id' => $project?->id,
+            'conversation_id' => $conversation->id,
             'role' => 'user',
             'content' => $trimmedQuestion,
-            'created_at' => now(),
+            'attachment_path' => $attachment['path'] ?? null,
+            'attachment_name' => $attachment['name'] ?? null,
+            'attachment_mime' => $attachment['mime'] ?? null,
+            'attachment_kind' => $attachment['kind'] ?? null,
+            'attachment_size' => $attachment['size'] ?? null,
+            'created_at' => $now,
         ]);
+
+        $conversation->forceFill(['last_message_at' => $now])->save();
 
         $contents = [];
 
         foreach ($history as $past) {
-            $text = $shouldMask ? $masker->mask((string) $past->content) : (string) $past->content;
+            $pastBody = (string) $past->content;
+            if ($past->hasAttachment()) {
+                $prefix = "[Pengguna melampirkan {$past->attachment_kind}: {$past->attachment_name}]";
+                $pastBody = $pastBody !== '' ? "{$prefix}\n{$pastBody}" : $prefix;
+            }
+            $text = $shouldMask ? $masker->mask($pastBody) : $pastBody;
             $contents[] = [
                 'role' => $past->role === 'assistant' ? 'model' : 'user',
                 'parts' => [['text' => $text]],
             ];
         }
 
-        $promptText = $shouldMask ? $masker->mask($trimmedQuestion) : $trimmedQuestion;
+        $effectiveQuestion = $trimmedQuestion !== ''
+            ? $trimmedQuestion
+            : 'Tolong analisis lampiran yang saya kirimkan dan berikan masukan yang relevan untuk proyek saya.';
+
+        $promptText = $shouldMask ? $masker->mask($effectiveQuestion) : $effectiveQuestion;
         if ($project !== null) {
             $promptText = "[Konteks Proyek Aktif: ID {$project->id} — \"{$project->title}\"]\n\n".$promptText;
         }
 
+        $userParts = [];
+        if ($attachment !== null) {
+            [$attachmentTextNote, $inlinePart] = $this->prepareAttachmentForGemini($attachment, $shouldMask, $masker);
+            if ($attachmentTextNote !== null) {
+                $promptText = $attachmentTextNote."\n\n".$promptText;
+            }
+            if ($inlinePart !== null) {
+                $userParts[] = $inlinePart;
+            }
+        }
+        $userParts[] = ['text' => $promptText];
+
         $contents[] = [
             'role' => 'user',
-            'parts' => [['text' => $promptText]],
+            'parts' => $userParts,
         ];
 
         $registry = $this->buildRegistry($project);
@@ -158,7 +205,7 @@ class CopilotService
                 if (! $registry->has($toolName)) {
                     $errPayload = [
                         'name' => $toolName,
-                        'response' => ['error' => "Tool [{$toolName}] tidak diizinkan dalam mode diskusi Copilot."],
+                        'response' => ['error' => "Tool [{$toolName}] tidak diizinkan dalam mode diskusi Solve."],
                     ];
                     if (is_string($callId) && $callId !== '') {
                         $errPayload['id'] = $callId;
@@ -192,14 +239,20 @@ class CopilotService
             $finalReply = 'Saya sudah memeriksa data proyek Anda. Silakan beri detail lebih spesifik agar saya dapat menyusun saran atau perhitungan yang tepat.';
         }
 
-        return CopilotMessage::query()->create([
+        $replyTimestamp = now();
+        $assistantMessage = CopilotMessage::query()->create([
             'user_id' => $user->id,
             'project_id' => $project?->id,
+            'conversation_id' => $conversation->id,
             'role' => 'assistant',
             'content' => $finalReply,
             'tool_calls' => $invokedTools === [] ? null : array_values(array_unique($invokedTools)),
-            'created_at' => now(),
+            'created_at' => $replyTimestamp,
         ]);
+
+        $conversation->forceFill(['last_message_at' => $replyTimestamp])->save();
+
+        return $assistantMessage;
     }
 
     private function systemInstruction(User $user, ?Project $project): string
@@ -209,14 +262,15 @@ class CopilotService
             : 'Saat ini Anda berada di mode Workspace Global. Panggil `get_workspace_summary` bila user bertanya tentang daftar proyek, deadline, risiko, atau pendapatan.';
 
         return <<<INSTRUCTION
-Anda adalah SONEX AI Copilot — asisten manajer bisnis interaktif pribadi untuk freelancer & kreator digital Indonesia ({$user->name}).
+Anda adalah Solve — asisten AI manajer bisnis interaktif di dalam platform SONEX untuk freelancer & kreator digital Indonesia ({$user->name}).
 
 {$projectNote}
 
 ATURAN KERJA & INTEGRITAS DATA:
 1. Selalu gunakan data nyata dari tool (`get_workspace_summary`, `get_project_baseline`, `calculate_addon_price`) sebelum menjawab pertanyaan soal proyek, tenggat, revisi, red flags, atau simulasi harga. Jangan mengarang angka tarif sendiri; panggil `calculate_addon_price` dengan parameter Hybrid Task-Based Pricing (`task_type`, `task_scope`, `complexity`, `effort_band`/`estimated_hours`, `project_context`) untuk menghitung estimasi biaya tambahan fixed-price secara kontekstual (bukan sistem argo per jam).
-2. Jika freelancer meminta draf balasan chat untuk klien, tulis draf yang natural, sopan, siap dikirim di chat, dan selaras dengan kesepakatan proyek. JANGAN pernah menyuruh klien menekan tombol internal freelancer seperti "Cek Scope AI" — tombol itu hanya ada di sisi freelancer.
-3. Anda TIDAK memiliki akses untuk mengirim email atau menerbitkan PDF invoice secara langsung. Alur resmi SONEX: freelancer menekan tombol **"Cek Scope AI"** pada pesan klien di ruang chat (atau memakai halaman Scope Creep Radar) → agen mengunci rencana di **Approval Center (Human-in-the-Loop)** → **freelancer** meninjau dan menekan **Approve & Execute** → SONEX otomatis menerbitkan **PDF Invoice**, mengirim **Email Negosiasi** ke klien, dan memunculkan kartu invoice di ruang chat.
+2. Jika pengguna melampirkan foto/screenshot, dokumen (PDF/DOCX/teks), atau video, analisis isi lampiran tersebut secara akurat untuk membantu freelancer (misalnya membaca screenshot chat klien, meninjau desain UI, memeriksa dokumen brief/kontrak, atau menganalisis rekaman bug/fitur).
+3. Jika freelancer meminta draf balasan chat untuk klien, tulis draf yang natural, sopan, siap dikirim di chat, dan selaras dengan kesepakatan proyek. JANGAN pernah menyuruh klien menekan tombol internal freelancer seperti "Cek Scope AI" — tombol itu hanya ada di sisi freelancer.
+4. Anda TIDAK memiliki akses untuk mengirim email atau menerbitkan PDF invoice secara langsung. Alur resmi SONEX: freelancer menekan tombol **"Cek Scope AI"** pada pesan klien di ruang chat (atau memakai halaman Scope Creep Radar) → agen mengunci rencana di **Approval Center (Human-in-the-Loop)** → **freelancer** meninjau dan menekan **Approve & Execute** → SONEX otomatis menerbitkan **PDF Invoice**, mengirim **Email Negosiasi** ke klien, dan memunculkan kartu invoice di ruang chat.
 
 ATURAN PENYUSUNAN JAWABAN & MARKDOWN (ADAPTIF SESUAI KONTEKS):
 - Hindari dinding teks (paragraf panjang yang padat). Gunakan Bahasa Indonesia yang ringkas, profesional, dan mudah dipindai (scannable).
@@ -227,5 +281,92 @@ ATURAN PENYUSUNAN JAWABAN & MARKDOWN (ADAPTIF SESUAI KONTEKS):
 - **Saat memberikan instruksi / langkah kerja:** gunakan daftar bernomor (`1.`, `2.`, ...), satu langkah untuk satu tindakan nyata, dan jelaskan hasil yang diharapkan dari setiap langkah.
 - **Aturan sintaks Markdown ketat:** gunakan `**teks**` untuk **bold** (penekanan utama), `*teks*` hanya untuk *italic* (istilah asing/penekanan ringan), `` `kode` `` untuk istilah teknis/tool/nominal kode, dan blok ` ``` ` untuk cuplikan kode/template. JANGAN pernah mengeluarkan tag HTML mentah (`<div>`, `<br>`, `<b>`, dll.).
 INSTRUCTION;
+    }
+
+    /**
+     * Menyiapkan lampiran multimodal (foto, video, PDF, DOCX, teks) menjadi part Gemini API.
+     *
+     * @param  array{path: string, name: string, mime: string, kind: string, size: int}  $attachment
+     * @return array{0: ?string, 1: ?array<string, mixed>}
+     */
+    private function prepareAttachmentForGemini(array $attachment, bool $shouldMask, PiiMasker $masker): array
+    {
+        $disk = (string) config('sonex.storage.copilot_attachments_disk', 'local');
+        $storage = Storage::disk($disk);
+        $path = $attachment['path'];
+
+        if (! $storage->exists($path)) {
+            throw new InvalidArgumentException('Berkas lampiran tidak ditemukan. Silakan unggah ulang.');
+        }
+
+        $mime = strtolower($attachment['mime']);
+        $name = $attachment['name'];
+
+        // Foto, Video, dan PDF dikirim langsung sebagai inlineData multimodal ke Gemini
+        if (str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/') || $mime === 'application/pdf') {
+            $rawBytes = (string) $storage->get($path);
+
+            return [
+                "[Lampiran {$attachment['kind']}: {$name} ({$mime})]",
+                [
+                    'inlineData' => [
+                        'mimeType' => $mime,
+                        'data' => base64_encode($rawBytes),
+                    ],
+                ],
+            ];
+        }
+
+        // DOCX diekstrak teksnya dari word/document.xml agar dapat dibaca akurat oleh model
+        if ($mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+            $extracted = $this->extractDocxText($storage->path($path));
+            if ($extracted === '') {
+                throw new InvalidArgumentException('Dokumen DOCX tidak memiliki teks yang dapat dibaca.');
+            }
+            $clipped = mb_substr($extracted, 0, 25000);
+            $safeText = $shouldMask ? $masker->mask($clipped) : $clipped;
+
+            return [
+                "[Lampiran Dokumen DOCX: {$name}]\n\"\"\"\n{$safeText}\n\"\"\"",
+                null,
+            ];
+        }
+
+        // Dokumen teks/markdown/CSV/JSON dibaca langsung & dimasking jika Auto-Mask PII aktif
+        $rawText = (string) $storage->get($path);
+        $clipped = mb_substr(trim($rawText), 0, 25000);
+        $safeText = $shouldMask ? $masker->mask($clipped) : $clipped;
+
+        return [
+            "[Lampiran Dokumen ({$mime}): {$name}]\n\"\"\"\n{$safeText}\n\"\"\"",
+            null,
+        ];
+    }
+
+    private function extractDocxText(string $fullPath): string
+    {
+        if (! class_exists(ZipArchive::class)) {
+            return '';
+        }
+
+        $zip = new ZipArchive;
+        if ($zip->open($fullPath) !== true) {
+            return '';
+        }
+
+        try {
+            $xml = $zip->getFromName('word/document.xml');
+            if (! is_string($xml) || $xml === '') {
+                return '';
+            }
+
+            $withBreaks = preg_replace('/<\/(w:p|w:tr)>/i', "\n", $xml) ?? $xml;
+            $withTabs = preg_replace('/<\/w:tc>/i', "\t", $withBreaks) ?? $withBreaks;
+            $plain = html_entity_decode(strip_tags($withTabs), ENT_QUOTES | ENT_XML1, 'UTF-8');
+
+            return trim((string) preg_replace("/\n{3,}/", "\n\n", $plain));
+        } finally {
+            $zip->close();
+        }
     }
 }
