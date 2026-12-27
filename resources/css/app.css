@@ -20,6 +20,10 @@
 }
 
 @layer base {
+    [x-cloak] {
+        display: none !important;
+    }
+
     body {
         background-color: var(--sonex-cream);
         color: var(--sonex-ink);
@@ -33,6 +37,7 @@
     }
 
     @media (max-width: 639.98px) {
+
         input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
         select,
         textarea {
@@ -48,7 +53,7 @@
         gap: 0;
     }
 
-    .sonex-chat-grid > .sonex-chat-projects {
+    .sonex-chat-grid>.sonex-chat-projects {
         margin-right: 1rem;
     }
 
@@ -70,11 +75,11 @@
     line-height: 1.65;
 }
 
-.sonex-markdown > *:first-child {
+.sonex-markdown>*:first-child {
     margin-top: 0;
 }
 
-.sonex-markdown > *:last-child {
+.sonex-markdown>*:last-child {
     margin-bottom: 0;
 }
 
@@ -164,7 +169,7 @@
     margin-bottom: 0.2rem;
 }
 
-.sonex-markdown li > p {
+.sonex-markdown li>p {
     margin-top: 0.15rem;
     margin-bottom: 0.15rem;
 }
@@ -360,6 +365,13 @@
     box-shadow: 2px 2px 0 var(--sonex-ink);
 }
 
+/* Dashboard cards driven by GSAP (no conflicting CSS transform/box-shadow transitions; will-change applied dynamically on hover) */
+.neo-motion-card {
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-white);
+    box-shadow: 4px 4px 0 var(--sonex-ink);
+}
+
 .neo-btn {
     border: 2px solid var(--sonex-ink);
     box-shadow: 3px 3px 0 var(--sonex-ink);
@@ -416,6 +428,104 @@
         margin-right 0.4s cubic-bezier(0.22, 1, 0.36, 1),
         box-shadow 0.32s ease;
     will-change: transform, width, opacity;
+}
+
+.sonex-solve-panel:not([data-ready='true']) {
+    transition: none !important;
+}
+
+/* Prevent initial-paint flicker before GSAP takes over on Dashboard (flag stored on <html> so Livewire morphs never strip it) */
+@media (prefers-reduced-motion: no-preference) {
+    html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
+        opacity: 0;
+        visibility: hidden;
+        transform: translate3d(0, 16px, 0);
+    }
+}
+
+/* Sliding GSAP active pill behind Dashboard project filter tabs */
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab {
+    transition:
+        color 0.2s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab[data-visual-active='true'] {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    color: #FFFBF4;
+    transform: none;
+}
+
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab[data-visual-active='true']:hover {
+    background-color: transparent;
+    color: #FFFBF4;
+    transform: none;
+    box-shadow: none;
+}
+
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab[data-visual-active='true'] [data-gsap-filter-count] {
+    background-color: #FFD56C;
+    color: #1C1B1B;
+}
+
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab:not([data-visual-active='true']) {
+    background-color: #FFFFFF;
+    color: #4D4844;
+}
+
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab:not([data-visual-active='true']):hover {
+    background-color: #FFF5D6;
+    color: #1C1B1B;
+}
+
+html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab:not([data-visual-active='true']) [data-gsap-filter-count] {
+    background-color: #FFFBF4;
+    color: #77716C;
+}
+
+/* Desktop Sidebar Rail pre-paint state (prevents width/label flash before GSAP mounts) */
+@media (min-width: 1024px) {
+    [data-sonex-sidebar]:not([data-sidebar-ready='true']) {
+        width: 70px;
+    }
+
+    html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) {
+        width: 240px;
+    }
+
+    [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-label] {
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-label] {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-section] {
+        height: 0;
+        margin-bottom: 0;
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-section] {
+        height: auto;
+        margin-bottom: 4px;
+        opacity: 1;
+        visibility: visible;
+    }
+
+    [data-sonex-sidebar] [data-sidebar-tooltip] {
+        opacity: 0;
+        visibility: hidden;
+    }
 }
 
 /* Subtle cosmic dot grid on Dashboard background */
@@ -562,6 +672,7 @@
             opacity: 0;
             transform: translateY(18px) scale(0.975);
         }
+
         to {
             opacity: 1;
             transform: translateY(0) scale(1);
@@ -578,26 +689,31 @@
         from {
             transform: scaleX(0);
         }
+
         to {
             transform: scaleX(1);
         }
     }
 
     @keyframes sonexSpaceFloat {
+
         0%,
         100% {
             transform: translate3d(0, 0, 0) rotate(0deg);
         }
+
         50% {
             transform: translate3d(0, -11px, 0) rotate(3deg);
         }
     }
 
     @keyframes sonexSpaceFloatReverse {
+
         0%,
         100% {
             transform: translate3d(0, 0, 0) rotate(0deg);
         }
+
         50% {
             transform: translate3d(0, 10px, 0) rotate(-4deg);
         }
