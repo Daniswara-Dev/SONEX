@@ -1,4 +1,4 @@
-<div class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
+<div data-sonex-dashboard class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
     {{-- Elemen Dekorasi Luar Angkasa (Selaras dengan Halaman Login SONEX, non-interaktif di belakang kartu) --}}
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
         {{-- Bintang kuning kiri atas --}}
@@ -48,15 +48,15 @@
 
     <div class="relative z-10 space-y-6">
     {{-- Opening Hero Bar (Selaras Gaya Login + Layout Referensi) --}}
-    <div class="neo-enter flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between" style="--stagger: 0;">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
             <div class="flex items-center gap-2">
-                <h2 class="text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
+                <h2 data-gsap-heading data-motion-reveal class="text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
                     Halo, {{ $user->name }}
                 </h2>
-                <span class="sonex-space-star inline-block text-xl" aria-hidden="true">✦</span>
+                <span data-gsap-hero-item data-motion-reveal class="sonex-space-star inline-block text-xl" aria-hidden="true">✦</span>
             </div>
-            <p class="mt-1.5 text-sm font-medium text-[#77716C]">
+            <p data-gsap-hero-item data-motion-reveal class="mt-1.5 text-sm font-medium text-[#77716C]">
                 <span class="font-extrabold text-[#1C1B1B] tabular-nums">{{ $activeProjectsCount }} proyek aktif</span>@if ($overdueProjectsCount > 0)<span class="font-extrabold text-[#C93A2B] tabular-nums"> ({{ $overdueProjectsCount }} melewati tenggat)</span>@endif
                 ·
                 @if ($pendingApprovalsCount > 0)
@@ -67,7 +67,7 @@
             </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div data-gsap-hero-item data-motion-reveal class="flex flex-wrap items-center gap-2.5">
             <a
                 href="{{ route('settings.rate-card') }}"
                 class="neo-btn inline-flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#4D4844] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
@@ -97,7 +97,7 @@
     {{-- 4 Kartu KPI Utama (Grid 4 Kolom Seperti Video Referensi) --}}
     <section aria-label="Ringkasan operasional" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {{-- KPI 1: Total Nilai Portofolio --}}
-        <div class="neo-card neo-enter flex flex-col justify-between rounded-3xl p-5" style="--stagger: 1;">
+        <div data-motion-card="kpi" data-motion-reveal data-motion-hover="card" class="neo-motion-card flex flex-col justify-between rounded-3xl p-5">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-xs font-extrabold tracking-wide text-[#77716C] uppercase">Total Portofolio</p>
@@ -105,7 +105,7 @@
                         {{ \App\Models\Project::formatRupiah($totalContractValue) }}
                     </p>
                 </div>
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                <span data-motion-badge class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
@@ -116,10 +116,10 @@
                 <div class="flex h-2.5 w-full overflow-hidden rounded-full border border-[#1C1B1B] bg-[#FFFBF4]" aria-hidden="true">
                     @if ($totalContractValue > 0)
                         @if ($baseSharePercent > 0)
-                            <div class="neo-bar-fill h-full bg-[#1C1B1B]" style="width: {{ $baseSharePercent }}%"></div>
+                            <div data-gsap-bar class="h-full bg-[#1C1B1B]" style="width: {{ $baseSharePercent }}%"></div>
                         @endif
                         @if ($protectedSharePercent > 0)
-                            <div class="neo-bar-fill h-full bg-[#60B2AB]" style="width: {{ $protectedSharePercent }}%"></div>
+                            <div data-gsap-bar class="h-full bg-[#60B2AB]" style="width: {{ $protectedSharePercent }}%"></div>
                         @endif
                     @endif
                 </div>
@@ -130,7 +130,7 @@
         </div>
 
         {{-- KPI 2: Pendapatan Terlindungi --}}
-        <div class="neo-card neo-enter flex flex-col justify-between rounded-3xl p-5" style="--stagger: 2;">
+        <div data-motion-card="kpi" data-motion-reveal data-motion-hover="card" class="neo-motion-card flex flex-col justify-between rounded-3xl p-5">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-xs font-extrabold tracking-wide text-[#77716C] uppercase">Pendapatan Terlindungi</p>
@@ -138,7 +138,7 @@
                         {{ \App\Models\Project::formatRupiah($protectedRevenue) }}
                     </p>
                 </div>
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                <span data-motion-badge class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
                     </svg>
@@ -152,8 +152,11 @@
         {{-- KPI 3: Persetujuan HITL --}}
         <a
             href="{{ route('approvals.index') }}"
-            class="neo-card-interactive neo-enter flex flex-col justify-between rounded-3xl p-5"
-            style="--stagger: 3;"
+            data-motion-card="kpi"
+            data-motion-reveal
+            data-motion-hover="card"
+            data-motion-press="card"
+            class="neo-motion-card flex flex-col justify-between rounded-3xl p-5"
         >
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -162,7 +165,7 @@
                         {{ $pendingApprovalsCount }}
                     </p>
                 </div>
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] {{ $pendingApprovalsCount > 0 ? 'bg-[#FF7E67] text-[#1C1B1B]' : 'bg-[#FFF5D6] text-[#1C1B1B]' }}">
+                <span data-motion-badge class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] {{ $pendingApprovalsCount > 0 ? 'bg-[#FF7E67] text-[#1C1B1B]' : 'bg-[#FFF5D6] text-[#1C1B1B]' }}">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
@@ -174,7 +177,7 @@
         </a>
 
         {{-- KPI 4: Proyek Aktif --}}
-        <div class="neo-card neo-enter flex flex-col justify-between rounded-3xl p-5" style="--stagger: 4;">
+        <div data-motion-card="kpi" data-motion-reveal data-motion-hover="card" class="neo-motion-card flex flex-col justify-between rounded-3xl p-5">
             <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-xs font-extrabold tracking-wide text-[#77716C] uppercase">Proyek Aktif</p>
@@ -182,7 +185,7 @@
                         {{ $activeProjectsCount }}
                     </p>
                 </div>
-                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                <span data-motion-badge class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
                     </svg>
@@ -195,8 +198,8 @@
     </section>
 
     {{-- Bagian Daftar Proyek — Visual Card Grid dengan Progress Ring (Mengikuti Referensi Video) --}}
-    <section class="space-y-4">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section data-motion-project-section class="space-y-4">
+        <div data-motion-section-header data-motion-reveal class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h3 class="text-lg font-black tracking-tight text-[#1C1B1B]">Daftar Proyek</h3>
                 <p class="text-xs font-medium text-[#77716C]">Diurutkan dari proyek aktif dengan tenggat terdekat.</p>
@@ -209,20 +212,54 @@
                     'high_risk' => 'Risiko Tinggi',
                     'closed' => 'Arsip & Selesai',
                 ];
+
+                $filterSummaries = [
+                    'all' => [
+                        'count' => $projects->count(),
+                        'total' => \App\Models\Project::formatRupiah((int) $projects->sum(fn ($p) => $p->total_budget)),
+                    ],
+                    'active' => [
+                        'count' => $projects->where('status', \App\Enums\ProjectStatus::ACTIVE)->count(),
+                        'total' => \App\Models\Project::formatRupiah((int) $projects->where('status', \App\Enums\ProjectStatus::ACTIVE)->sum(fn ($p) => $p->total_budget)),
+                    ],
+                    'high_risk' => [
+                        'count' => $projects->where('risk_level', \App\Enums\RiskLevel::HIGH_RISK)->count(),
+                        'total' => \App\Models\Project::formatRupiah((int) $projects->where('risk_level', \App\Enums\RiskLevel::HIGH_RISK)->sum(fn ($p) => $p->total_budget)),
+                    ],
+                    'closed' => [
+                        'count' => $projects->filter(fn ($p) => in_array($p->status, [\App\Enums\ProjectStatus::COMPLETED, \App\Enums\ProjectStatus::ARCHIVED], true))->count(),
+                        'total' => \App\Models\Project::formatRupiah((int) $projects->filter(fn ($p) => in_array($p->status, [\App\Enums\ProjectStatus::COMPLETED, \App\Enums\ProjectStatus::ARCHIVED], true))->sum(fn ($p) => $p->total_budget)),
+                    ],
+                ];
             @endphp
-            <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter daftar proyek">
+            <div
+                data-gsap-filter-tablist
+                class="relative flex flex-wrap items-center gap-2"
+                role="tablist"
+                aria-label="Filter daftar proyek"
+            >
+                <span
+                    wire:ignore
+                    data-gsap-filter-indicator
+                    aria-hidden="true"
+                    class="pointer-events-none absolute top-0 left-0 z-0 rounded-xl border-2 border-[#1C1B1B] bg-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B] opacity-0"
+                ></span>
+
                 @foreach ($filterOptions as $key => $label)
                     <button
                         type="button"
                         role="tab"
+                        data-gsap-filter-btn
+                        data-filter-key="{{ $key }}"
+                        data-filter-index="{{ $loop->index }}"
                         aria-selected="{{ $activeFilter === $key ? 'true' : 'false' }}"
                         wire:click="setFilter('{{ $key }}')"
-                        class="neo-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold {{ $activeFilter === $key
+                        class="sonex-filter-tab neo-btn relative z-10 inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold {{ $activeFilter === $key
                             ? 'bg-[#1C1B1B] text-[#FFFBF4]'
                             : 'bg-white text-[#4D4844] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                     >
                         <span>{{ $label }}</span>
-                        <span class="rounded-md px-1.5 py-0.5 text-[10px] font-black tabular-nums {{ $activeFilter === $key ? 'bg-[#FFD56C] text-[#1C1B1B]' : 'bg-[#FFFBF4] text-[#77716C]' }}">
+                        <span data-gsap-filter-count class="rounded-md px-1.5 py-0.5 text-[10px] font-black tabular-nums transition-colors duration-200 {{ $activeFilter === $key ? 'bg-[#FFD56C] text-[#1C1B1B]' : 'bg-[#FFFBF4] text-[#77716C]' }}">
                             {{ $filterCounts[$key] ?? 0 }}
                         </span>
                     </button>
@@ -230,13 +267,33 @@
             </div>
         </div>
 
+        <div
+            data-gsap-project-stage
+            data-active-filter="{{ $activeFilter }}"
+            data-total-projects="{{ $projects->count() }}"
+            data-all-rendered="{{ $activeFilter === 'all' && $projects->isNotEmpty() ? 'true' : 'false' }}"
+            data-filter-summaries='@json($filterSummaries)'
+            class="relative"
+        >
         @if ($filteredProjects->isNotEmpty())
             <div
-                class="grid grid-cols-1 gap-5 transition-all duration-300 md:grid-cols-2"
+                data-gsap-project-grid
+                class="relative grid grid-cols-1 gap-5 md:grid-cols-2"
                 :class="solveDrawerOpen ? 'xl:grid-cols-2' : 'xl:grid-cols-3'"
             >
                 @foreach ($filteredProjects as $project)
                     @php
+                        $projectFilterTags = ['all'];
+                        if ($project->status === \App\Enums\ProjectStatus::ACTIVE) {
+                            $projectFilterTags[] = 'active';
+                        }
+                        if ($project->risk_level === \App\Enums\RiskLevel::HIGH_RISK) {
+                            $projectFilterTags[] = 'high_risk';
+                        }
+                        if (in_array($project->status, [\App\Enums\ProjectStatus::COMPLETED, \App\Enums\ProjectStatus::ARCHIVED], true)) {
+                            $projectFilterTags[] = 'closed';
+                        }
+
                         $totalItems = (int) $project->scope_items_count;
                         $doneItems = (int) $project->completed_scope_items_count;
                         $progress = $totalItems > 0 ? (int) round(($doneItems / $totalItems) * 100) : 0;
@@ -268,8 +325,13 @@
                     @endphp
                     <article
                         wire:key="dashboard-project-{{ $project->id }}"
-                        class="neo-card-interactive neo-enter flex flex-col overflow-hidden rounded-3xl"
-                        style="--stagger: {{ min($loop->index + 2, 8) }};"
+                        data-flip-id="project-{{ $project->id }}"
+                        data-project-filters="{{ implode(' ', $projectFilterTags) }}"
+                        data-motion-card="project"
+                        data-motion-reveal
+                        data-motion-hover="card"
+                        data-motion-press="card"
+                        class="neo-motion-card flex flex-col overflow-hidden rounded-3xl"
                     >
                         {{-- Top Tinted Strip + Circular Progress Ring --}}
                         <div class="flex items-center justify-between gap-3 border-b-2 border-[#1C1B1B] px-5 py-3.5 {{ $bannerBg }}">
@@ -288,7 +350,7 @@
                             </div>
 
                             {{-- Progress Ring SVG --}}
-                            <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-white shadow-[2px_2px_0_#1C1B1B]" title="Progres {{ $doneItems }}/{{ $totalItems }} deliverable">
+                            <div data-motion-badge class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-white shadow-[2px_2px_0_#1C1B1B]" title="Progres {{ $doneItems }}/{{ $totalItems }} deliverable">
                                 <svg class="h-12 w-12 -rotate-90" viewBox="0 0 52 52" aria-hidden="true">
                                     <circle cx="26" cy="26" r="22" fill="none" stroke="#EFEAE0" stroke-width="5" />
                                     <circle
@@ -301,7 +363,7 @@
                                         stroke-linecap="round"
                                         stroke-dasharray="{{ $ringCircumference }}"
                                         stroke-dashoffset="{{ $ringOffset }}"
-                                        class="neo-ring-progress"
+                                        data-gsap-ring
                                     />
                                 </svg>
                                 <span class="absolute text-[11px] font-black text-[#1C1B1B] tabular-nums">{{ $progress }}%</span>
@@ -389,8 +451,24 @@
                     </article>
                 @endforeach
             </div>
+
+            {{-- Client-side empty state untuk animasi GSAP Flip 0-hasil tanpa reload Livewire --}}
+            <div
+                wire:ignore
+                data-gsap-client-empty
+                class="neo-motion-card hidden rounded-3xl px-6 py-12 text-center"
+            >
+                <p class="text-sm font-extrabold text-[#1C1B1B]">Tidak ada proyek pada kategori filter ini.</p>
+                <button
+                    type="button"
+                    data-gsap-filter-reset
+                    class="neo-btn mt-3 rounded-xl bg-[#FFD56C] px-3.5 py-1.5 text-xs font-black text-[#1C1B1B]"
+                >
+                    Tampilkan semua proyek
+                </button>
+            </div>
         @else
-            <div class="neo-card rounded-3xl px-6 py-12 text-center">
+            <div data-motion-card="empty" data-motion-reveal class="neo-motion-card rounded-3xl px-6 py-12 text-center">
                 @if ($projects->isEmpty())
                     <p class="text-base font-black text-[#1C1B1B]">Belum ada proyek terdaftar</p>
                     <p class="mt-1 text-xs font-medium text-[#77716C]">Mulai dengan mengaudit chat kesepakatan awal atau unggah PDF brief klien.</p>
@@ -404,6 +482,7 @@
                     <p class="text-sm font-extrabold text-[#1C1B1B]">Tidak ada proyek pada kategori filter ini.</p>
                     <button
                         type="button"
+                        data-gsap-filter-reset
                         wire:click="setFilter('all')"
                         class="neo-btn mt-3 rounded-xl bg-[#FFD56C] px-3.5 py-1.5 text-xs font-black text-[#1C1B1B]"
                     >
@@ -412,16 +491,17 @@
                 @endif
             </div>
         @endif
+        </div>
 
         {{-- Reconciled Totals Strip --}}
-        <div class="neo-card-sm flex flex-col gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-[#4D4844] sm:flex-row sm:items-center sm:justify-between">
-            <span class="tabular-nums">
+        <div data-motion-scroll="strip" data-motion-reveal class="neo-card-sm flex flex-col gap-2 rounded-2xl px-4 py-3 text-xs font-semibold text-[#4D4844] sm:flex-row sm:items-center sm:justify-between">
+            <span data-gsap-totals-text data-gsap-totals-count class="tabular-nums">
                 Menampilkan {{ $filteredProjects->count() }} dari {{ $projects->count() }} proyek
             </span>
             <div class="flex flex-wrap items-center gap-3">
-                <span>
+                <span data-gsap-totals-text>
                     Total tampilan:
-                    <strong class="font-black text-[#1C1B1B] tabular-nums">{{ \App\Models\Project::formatRupiah($filteredTotalValue) }}</strong>
+                    <strong data-gsap-totals-value class="font-black text-[#1C1B1B] tabular-nums">{{ \App\Models\Project::formatRupiah($filteredTotalValue) }}</strong>
                 </span>
                 <span class="text-[#1C1B1B]/25" aria-hidden="true">·</span>
                 <a href="{{ route('projects.index') }}" class="font-extrabold text-[#1C1B1B] underline decoration-2 decoration-[#FFD56C] underline-offset-4 hover:decoration-[#1C1B1B]">
@@ -432,12 +512,12 @@
     </section>
 
     {{-- Baris Operasional Bawah: Antrean HITL & Jadwal Tenggat --}}
-    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div data-motion-scroll-group="ops" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {{-- HITL Approval Queue --}}
-        <section class="neo-card rounded-3xl p-5">
+        <section data-motion-scroll="panel" data-motion-reveal data-motion-hover="card" class="neo-motion-card rounded-3xl p-5">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B]">
+                    <span data-motion-badge class="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B]">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
@@ -456,7 +536,8 @@
                 @forelse ($pendingActions as $action)
                     <a
                         href="{{ route('approvals.index', ['open' => $action->id]) }}"
-                        class="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] px-3.5 py-2.5 transition hover:bg-[#FFF5D6]"
+                        data-motion-hover="row"
+                        class="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] px-3.5 py-2.5 transition-colors hover:bg-[#FFF5D6]"
                     >
                         <div class="min-w-0">
                             <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $action->project?->title ?? 'Proyek' }}</p>
@@ -485,9 +566,9 @@
         </section>
 
         {{-- Active Project Deadlines --}}
-        <section class="neo-card rounded-3xl p-5">
+        <section data-motion-scroll="panel" data-motion-reveal data-motion-hover="card" class="neo-motion-card rounded-3xl p-5">
             <div class="flex items-center gap-2.5">
-                <span class="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#E5F4F2] text-[#1C1B1B]">
+                <span data-motion-badge class="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#E5F4F2] text-[#1C1B1B]">
                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
                     </svg>
@@ -515,7 +596,8 @@
                     @endphp
                     <a
                         href="{{ route('projects.show', $proj) }}"
-                        class="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-3.5 py-2.5 transition hover:border-[#1C1B1B] hover:bg-white"
+                        data-motion-hover="row"
+                        class="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-3.5 py-2.5 transition-colors hover:border-[#1C1B1B] hover:bg-white"
                     >
                         <div class="min-w-0">
                             <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $proj->title }}</p>
