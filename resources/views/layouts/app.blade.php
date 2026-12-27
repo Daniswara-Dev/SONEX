@@ -34,6 +34,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Dashboard' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
+    <script>
+        (function () {
+            var d = document.documentElement;
+            d.classList.add('sonex-js');
+            try {
+                if (localStorage.getItem('sonex_sidebar_expanded') === '1') {
+                    d.dataset.sidebarExpanded = '1';
+                }
+            } catch (_) {}
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -45,17 +56,36 @@
     x-data="{
         mobileMenuOpen: false,
         solveDrawerOpen: false,
+        solveDrawerReady: false,
         userPopoverOpen: false,
         sidebarExpanded: (() => {
             try { return localStorage.getItem('sonex_sidebar_expanded') === '1'; } catch (_) { return false; }
         })(),
+        init() {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    this.solveDrawerReady = true;
+                });
+            });
+        },
+        setSolveDrawer(open) {
+            if (this.solveDrawerOpen === open) {
+                return;
+            }
+            window.dispatchEvent(new CustomEvent('sonex:solve-drawer-before-toggle', { detail: { open } }));
+            this.solveDrawerOpen = open;
+            this.$nextTick(() => {
+                window.dispatchEvent(new CustomEvent('sonex:solve-drawer-after-toggle', { detail: { open } }));
+            });
+        },
         toggleSidebar() {
             this.sidebarExpanded = !this.sidebarExpanded;
             this.userPopoverOpen = false;
             try { localStorage.setItem('sonex_sidebar_expanded', this.sidebarExpanded ? '1' : '0'); } catch (_) {}
+            window.dispatchEvent(new CustomEvent('sonex:sidebar-toggle', { detail: { expanded: this.sidebarExpanded } }));
         }
     }"
-    @keydown.escape.window="solveDrawerOpen = false; userPopoverOpen = false; mobileMenuOpen = false;"
+    @keydown.escape.window="setSolveDrawer(false); userPopoverOpen = false; mobileMenuOpen = false;"
 >
     <div class="min-h-full overflow-x-clip lg:flex">
         {{-- Mobile Sidebar Overlay --}}
@@ -67,40 +97,42 @@
             style="display: none;"
         ></div>
 
-        {{-- Floating Icon Rail Sidebar (Default 70px ramping, bisa di-expand ke 240px) --}}
+        {{-- Floating Icon Rail Sidebar (Default 70px ramping, smooth GSAP expand ke 240px tanpa ikon melompat) --}}
         <div class="lg:shrink-0 lg:p-3.5 lg:pr-0">
             <aside
                 data-mobile-sidebar
+                data-sonex-sidebar
                 :data-open="mobileMenuOpen"
-                :class="sidebarExpanded ? 'lg:w-[240px]' : 'lg:w-[70px]'"
-                class="neo-rail fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-3.5 lg:z-30 lg:h-[calc(100vh-1.75rem)] lg:rounded-3xl"
+                :data-expanded="sidebarExpanded ? 'true' : 'false'"
+                class="neo-rail fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-3.5 lg:z-30 lg:h-[calc(100vh-1.75rem)] lg:w-[70px] lg:rounded-3xl lg:transition-none"
             >
-                {{-- Brand Logo Header --}}
-                <div
-                    class="flex h-16 shrink-0 items-center border-b-2 border-[#1C1B1B]/10 px-3"
-                    :class="sidebarExpanded ? 'justify-between lg:px-4' : 'justify-between lg:justify-center'"
-                >
+                {{-- Brand Logo Header (Fixed left 44px icon slot -> logo badge tidak pernah geser) --}}
+                <div class="flex h-16 shrink-0 items-center justify-between border-b-2 border-[#1C1B1B]/10 px-[11px]">
                     <a
                         href="{{ route('dashboard') }}"
                         aria-label="SONEX Dashboard"
-                        class="group flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B] rounded-xl"
+                        class="group flex min-w-0 flex-1 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B]"
                     >
-                        <span class="neo-brand-badge flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
-                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
-                            </svg>
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center">
+                            <span class="neo-brand-badge flex h-9 w-9 items-center justify-center rounded-xl">
+                                <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
+                                </svg>
+                            </span>
                         </span>
-                        <div :class="sidebarExpanded ? 'block' : 'block lg:hidden'">
-                            <span class="block text-base font-black tracking-tight text-[#1C1B1B]">{{ config('sonex.product_name', 'SONEX') }}</span>
-                            <span class="block text-[10px] font-bold text-[#77716C]">Virtual Back-Office AI</span>
+                        <div data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+                            <div class="pl-1.5">
+                                <span class="block text-base font-black tracking-tight text-[#1C1B1B]">{{ config('sonex.product_name', 'SONEX') }}</span>
+                                <span class="block text-[10px] font-bold text-[#77716C]">Virtual Back-Office AI</span>
+                            </div>
                         </div>
                     </a>
 
                     <button
                         type="button"
                         @click="mobileMenuOpen = false"
-                        class="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFFBF4] text-[#1C1B1B] hover:bg-[#FFD56C] lg:hidden"
+                        class="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFFBF4] text-[#1C1B1B] hover:bg-[#FFD56C] lg:hidden"
                         aria-label="Tutup menu"
                     >
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -109,11 +141,10 @@
                     </button>
                 </div>
 
-                {{-- Navigation Links --}}
+                {{-- Navigation Links (Fixed px-[11px] & 44px icon column -> anti-lompat saat expand/collapse) --}}
                 <nav
                     aria-label="Navigasi utama SONEX"
-                    class="flex flex-1 flex-col gap-1.5 px-2.5 py-4"
-                    :class="sidebarExpanded ? 'lg:px-3' : 'lg:items-center lg:px-2'"
+                    class="flex flex-1 flex-col gap-1.5 px-[11px] py-4"
                 >
                     @php
                         $navItems = [
@@ -161,26 +192,28 @@
                     @endphp
 
                     <p
-                        class="px-2.5 pb-0.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
-                        :class="sidebarExpanded ? 'block' : 'block lg:hidden'"
+                        data-sidebar-section
+                        class="overflow-hidden whitespace-nowrap px-2.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
                     >
                         Workspace
                     </p>
 
                     @foreach ($navItems as $item)
-                        <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'">
+                        <div data-sidebar-nav-wrapper class="relative w-full">
                             <a
                                 href="{{ route($item['route']) }}"
+                                data-sidebar-nav-item
                                 aria-label="{{ $item['label'] }}"
                                 @if ($item['active']) aria-current="page" @endif
-                                :class="sidebarExpanded ? 'w-full justify-between px-3 py-2.5' : 'w-full justify-between px-3 py-2.5 lg:h-11 lg:w-11 lg:justify-center lg:p-0'"
-                                class="relative flex items-center rounded-2xl text-sm font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ $item['active']
+                                class="relative flex h-11 w-full items-center rounded-2xl text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ $item['active']
                                     ? 'border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]'
                                     : 'border-2 border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                             >
-                                <span class="flex items-center gap-3">
+                                {{-- Fixed 40px inner icon slot (with 2px border each side = exact 44px button width) --}}
+                                <span class="relative flex h-10 w-10 shrink-0 items-center justify-center">
                                     <svg
-                                        class="h-5 w-5 shrink-0 transition-transform duration-150 group-hover/nav:scale-105 {{ $item['active'] ? 'text-[#FFD56C]' : '' }}"
+                                        data-sidebar-icon
+                                        class="h-5 w-5 shrink-0 {{ $item['active'] ? 'text-[#FFD56C]' : '' }}"
                                         viewBox="0 0 24 24"
                                         fill="none"
                                         stroke="currentColor"
@@ -189,23 +222,33 @@
                                     >
                                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
                                     </svg>
-                                    <span :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">{{ $item['label'] }}</span>
+
+                                    @if ($item['badge'] > 0)
+                                        <span
+                                            data-sidebar-dot-badge
+                                            class="pointer-events-none absolute -top-1 -right-1 hidden min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums lg:inline-flex {{ $item['badgeBg'] }}"
+                                        >
+                                            {{ $item['badge'] }}
+                                        </span>
+                                    @endif
                                 </span>
 
-                                @if ($item['badge'] > 0)
-                                    <span
-                                        :class="sidebarExpanded ? 'static' : 'static lg:absolute lg:-top-1 lg:-right-1'"
-                                        class="inline-flex min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums {{ $item['badgeBg'] }}"
-                                    >
-                                        {{ $item['badge'] }}
+                                <span data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+                                    <span class="flex items-center justify-between gap-2 pr-3 pl-1">
+                                        <span class="truncate">{{ $item['label'] }}</span>
+                                        @if ($item['badge'] > 0)
+                                            <span class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums {{ $item['badgeBg'] }}">
+                                                {{ $item['badge'] }}
+                                            </span>
+                                        @endif
                                     </span>
-                                @endif
+                                </span>
                             </a>
 
-                            {{-- Tooltip kanan saat mode icon-rail ramping (hover & keyboard focus) --}}
+                            {{-- Tooltip kanan saat mode icon-rail ramping (dianimasikan oleh GSAP) --}}
                             <span
-                                x-show="!sidebarExpanded"
-                                class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-focus-within/nav:translate-x-0 group-focus-within/nav:opacity-100 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-flex lg:items-center lg:gap-1.5"
+                                data-sidebar-tooltip
+                                class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold lg:inline-flex lg:items-center lg:gap-1.5"
                             >
                                 <span>{{ $item['label'] }}</span>
                                 @if ($item['badge'] > 0)
@@ -219,71 +262,80 @@
                     <div class="my-1.5 w-full border-t-2 border-dashed border-[#1C1B1B]/12"></div>
 
                     <p
-                        class="px-2.5 pb-0.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
-                        :class="sidebarExpanded ? 'block' : 'block lg:hidden'"
+                        data-sidebar-section
+                        class="overflow-hidden whitespace-nowrap px-2.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
                     >
                         Pengaturan
                     </p>
 
-                    <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'">
+                    <div data-sidebar-nav-wrapper class="relative w-full">
                         <a
                             href="{{ route('settings.rate-card') }}"
+                            data-sidebar-nav-item
                             aria-label="Pricing & Privasi"
                             @if (request()->routeIs('settings.*')) aria-current="page" @endif
-                            :class="sidebarExpanded ? 'w-full justify-start px-3 py-2.5' : 'w-full justify-start px-3 py-2.5 lg:h-11 lg:w-11 lg:justify-center lg:p-0'"
-                            class="relative flex items-center gap-3 rounded-2xl text-sm font-bold transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ request()->routeIs('settings.*')
+                            class="relative flex h-11 w-full items-center rounded-2xl text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ request()->routeIs('settings.*')
                                 ? 'border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]'
                                 : 'border-2 border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                         >
-                            <svg
-                                class="h-5 w-5 shrink-0 transition-transform duration-150 group-hover/nav:scale-105 {{ request()->routeIs('settings.*') ? 'text-[#FFD56C]' : '' }}"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                aria-hidden="true"
-                            >
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <span :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">Pricing &amp; Privasi</span>
+                            <span class="flex h-10 w-10 shrink-0 items-center justify-center">
+                                <svg
+                                    data-sidebar-icon
+                                    class="h-5 w-5 shrink-0 {{ request()->routeIs('settings.*') ? 'text-[#FFD56C]' : '' }}"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    aria-hidden="true"
+                                >
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </span>
+                            <span data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+                                <span class="block truncate pr-3 pl-1">Pricing &amp; Privasi</span>
+                            </span>
                         </a>
 
                         <span
-                            x-show="!sidebarExpanded"
-                            class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-focus-within/nav:translate-x-0 group-focus-within/nav:opacity-100 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-block"
+                            data-sidebar-tooltip
+                            class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold lg:inline-block"
                         >
                             Pricing &amp; Privasi
                         </span>
                     </div>
 
-                    {{-- Spacer + Tombol Expand / Collapse Desktop --}}
-                    <div class="mt-auto hidden w-full pt-2 lg:flex" :class="sidebarExpanded ? 'justify-start' : 'justify-center'">
-                        <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : ''">
+                    {{-- Spacer + Tombol Expand / Collapse Desktop (Fixed 40px icon slot -> chevron berputar mulus di tempat) --}}
+                    <div class="mt-auto hidden w-full pt-2 lg:block">
+                        <div data-sidebar-nav-wrapper class="relative w-full">
                             <button
                                 type="button"
+                                data-sidebar-nav-item
                                 @click="toggleSidebar()"
                                 :aria-label="sidebarExpanded ? 'Perkecil sidebar ke mode ikon' : 'Perluas sidebar untuk lihat nama menu'"
                                 :aria-expanded="sidebarExpanded"
-                                :class="sidebarExpanded ? 'w-full justify-start px-3 py-2' : 'h-9 w-9 justify-center'"
-                                class="flex items-center gap-2 rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] text-xs font-bold text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
+                                class="flex h-10 w-full items-center rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] text-xs font-bold text-[#4D4844] transition-colors duration-150 hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                             >
-                                <svg
-                                    class="h-4 w-4 shrink-0 transition-transform duration-200"
-                                    :class="sidebarExpanded ? 'rotate-180' : ''"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    stroke-width="2.2"
-                                    aria-hidden="true"
-                                >
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-                                </svg>
-                                <span x-show="sidebarExpanded" style="display: none;">Perkecil menu</span>
+                                <span class="flex h-9 w-10 shrink-0 items-center justify-center">
+                                    <svg
+                                        data-sidebar-chevron
+                                        class="h-4 w-4 shrink-0"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2.2"
+                                        aria-hidden="true"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                                    </svg>
+                                </span>
+                                <span data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left">
+                                    <span class="block truncate pr-3 pl-1">Perkecil menu</span>
+                                </span>
                             </button>
 
                             <span
-                                x-show="!sidebarExpanded"
-                                class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-block"
+                                data-sidebar-tooltip
+                                class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold lg:inline-block"
                             >
                                 Perluas menu
                             </span>
@@ -291,25 +343,30 @@
                     </div>
                 </nav>
 
-                {{-- Footer Rail: Status Solve AI + Avatar Profil --}}
-                <div class="shrink-0 space-y-2.5 border-t-2 border-[#1C1B1B]/10 p-2.5" :class="sidebarExpanded ? 'lg:p-3' : 'lg:flex lg:flex-col lg:items-center lg:p-2.5'">
+                {{-- Footer Rail: Status Solve AI + Avatar Profil (Fixed 44px left anchor -> tanpa loncatan tinggi/lebar) --}}
+                <div class="shrink-0 space-y-2.5 border-t-2 border-[#1C1B1B]/10 px-[11px] py-3">
                     {{-- Status Solve AI --}}
-                    <div class="group/nav relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'">
+                    <div data-sidebar-nav-wrapper class="relative w-full">
                         <div
-                            :class="sidebarExpanded ? 'px-3 py-2' : 'px-3 py-2 lg:flex lg:h-9 lg:w-9 lg:items-center lg:justify-center lg:p-0'"
-                            class="rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4]"
+                            data-sidebar-nav-item
+                            class="flex h-10 w-full items-center rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] text-xs"
                         >
-                            <div class="flex items-center justify-between gap-2 text-xs" :class="sidebarExpanded ? '' : 'lg:justify-center'">
-                                <span class="font-bold text-[#1C1B1B]" :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">Solve AI Engine</span>
-                                <span class="inline-flex items-center gap-1.5 font-bold {{ $geminiConfigured ? 'text-[#2C7A74]' : 'text-[#B45309]' }}">
-                                    <span class="h-2.5 w-2.5 rounded-full border border-[#1C1B1B] {{ $geminiConfigured ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]' }}"></span>
-                                    <span :class="sidebarExpanded ? 'inline' : 'inline lg:hidden'">{{ $geminiConfigured ? 'Siap' : 'Perlu Key' }}</span>
-                                </span>
+                            <span class="flex h-9 w-10 shrink-0 items-center justify-center">
+                                <span class="h-2.5 w-2.5 rounded-full border border-[#1C1B1B] {{ $geminiConfigured ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]' }}"></span>
+                            </span>
+                            <div data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+                                <div class="flex items-center justify-between gap-2 pr-3 pl-1">
+                                    <span class="font-bold text-[#1C1B1B]">Solve AI</span>
+                                    <span class="font-extrabold {{ $geminiConfigured ? 'text-[#2C7A74]' : 'text-[#B45309]' }}">
+                                        {{ $geminiConfigured ? 'Siap' : 'Perlu Key' }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
+
                         <span
-                            x-show="!sidebarExpanded"
-                            class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold opacity-0 transition-all duration-150 group-hover/nav:translate-x-0 group-hover/nav:opacity-100 lg:inline-block"
+                            data-sidebar-tooltip
+                            class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold lg:inline-block"
                         >
                             Solve AI Engine · {{ $geminiConfigured ? 'Siap' : 'Perlu Key' }}
                         </span>
@@ -317,11 +374,50 @@
 
                     {{-- User Avatar / Profile --}}
                     @if ($user)
-                        <div class="relative" :class="sidebarExpanded ? 'w-full' : 'w-full lg:w-auto'" @click.outside="userPopoverOpen = false">
-                            {{-- Mode Expanded & Mobile --}}
-                            <div :class="sidebarExpanded ? 'flex' : 'flex lg:hidden'" class="items-center justify-between gap-2 pt-0.5">
-                                <div class="flex min-w-0 items-center gap-2.5">
-                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                        <div class="relative w-full" @click.outside="userPopoverOpen = false">
+                            <div class="flex h-11 w-full items-center">
+                                <div class="flex h-11 w-11 shrink-0 items-center justify-center">
+                                    <button
+                                        type="button"
+                                        @click="if (!sidebarExpanded) { userPopoverOpen = !userPopoverOpen; }"
+                                        aria-label="Profil {{ $user->name }}"
+                                        :aria-expanded="userPopoverOpen"
+                                        :class="sidebarExpanded ? 'cursor-default' : 'cursor-pointer'"
+                                        class="neo-btn flex h-10 w-10 items-center justify-center rounded-full bg-[#FFD56C] text-xs font-black text-[#1C1B1B]"
+                                    >
+                                        {{ $userInitials }}
+                                    </button>
+                                </div>
+
+                                <div data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
+                                    <div class="flex items-center justify-between gap-2 pl-2">
+                                        <div class="min-w-0">
+                                            <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
+                                            <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
+                                        </div>
+                                        <form method="POST" action="{{ route('logout') }}" class="shrink-0">
+                                            @csrf
+                                            <button
+                                                type="submit"
+                                                class="neo-btn rounded-xl bg-[#FFFBF4] px-2.5 py-1 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFE8E3]"
+                                                title="Keluar"
+                                            >
+                                                Keluar
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {{-- Popover Profil/Logout saat mode icon-rail collapsed --}}
+                            <div
+                                x-show="userPopoverOpen && !sidebarExpanded"
+                                x-transition.origin.bottom.left
+                                style="display: none;"
+                                class="neo-card absolute bottom-0 left-full z-50 ml-3 hidden w-56 rounded-2xl p-3.5 lg:block"
+                            >
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B]">
                                         {{ $userInitials }}
                                     </span>
                                     <div class="min-w-0">
@@ -329,56 +425,16 @@
                                         <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
                                     </div>
                                 </div>
-                                <form method="POST" action="{{ route('logout') }}">
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        class="neo-btn rounded-xl bg-[#FFFBF4] px-2.5 py-1 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFE8E3]"
-                                        title="Keluar"
-                                    >
-                                        Keluar
-                                    </button>
-                                </form>
-                            </div>
-
-                            {{-- Mode Collapsed Desktop: Avatar Bulat + Popover Profil/Logout --}}
-                            <div :class="sidebarExpanded ? 'hidden' : 'hidden lg:block'">
-                                <button
-                                    type="button"
-                                    @click="userPopoverOpen = !userPopoverOpen"
-                                    aria-label="Profil {{ $user->name }}"
-                                    :aria-expanded="userPopoverOpen"
-                                    class="neo-btn flex h-10 w-10 items-center justify-center rounded-full bg-[#FFD56C] text-xs font-black text-[#1C1B1B]"
-                                >
-                                    {{ $userInitials }}
-                                </button>
-
-                                <div
-                                    x-show="userPopoverOpen"
-                                    x-transition.origin.bottom.left
-                                    style="display: none;"
-                                    class="neo-card absolute bottom-0 left-full z-50 ml-3 w-56 rounded-2xl p-3.5"
-                                >
-                                    <div class="flex items-center gap-2.5">
-                                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B]">
-                                            {{ $userInitials }}
-                                        </span>
-                                        <div class="min-w-0">
-                                            <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
-                                            <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
-                                        </div>
-                                    </div>
-                                    <div class="mt-3 border-t-2 border-dashed border-[#1C1B1B]/12 pt-3">
-                                        <form method="POST" action="{{ route('logout') }}">
-                                            @csrf
-                                            <button
-                                                type="submit"
-                                                class="neo-btn w-full rounded-xl bg-[#FFE8E3] px-3 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FF7E67]"
-                                            >
-                                                Keluar dari Akun
-                                            </button>
-                                        </form>
-                                    </div>
+                                <div class="mt-3 border-t-2 border-dashed border-[#1C1B1B]/12 pt-3">
+                                    <form method="POST" action="{{ route('logout') }}">
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            class="neo-btn w-full rounded-xl bg-[#FFE8E3] px-3 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FF7E67]"
+                                        >
+                                            Keluar dari Akun
+                                        </button>
+                                    </form>
                                 </div>
                             </div>
                         </div>
@@ -442,20 +498,22 @@
                 x-transition:leave="transition ease-in duration-200"
                 x-transition:leave-start="opacity-100"
                 x-transition:leave-end="opacity-0"
-                @click="solveDrawerOpen = false"
+                @click="setSolveDrawer(false)"
                 class="fixed inset-0 z-40 bg-[#1C1B1B]/40 backdrop-blur-xs xl:hidden"
                 style="display: none;"
             ></div>
 
             {{-- Global Side Panel Solve (Glide halus menggeser konten di >= 1280px seperti video referensi!) --}}
             <aside
+                x-cloak
                 aria-label="Panel Asisten AI Solve"
                 :aria-hidden="!solveDrawerOpen"
                 :inert="!solveDrawerOpen"
+                :data-ready="solveDrawerReady ? 'true' : 'false'"
                 :class="solveDrawerOpen
-                    ? 'translate-x-0 opacity-100 pointer-events-auto xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
-                    : 'translate-x-full opacity-0 pointer-events-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:border-0 xl:shadow-none'"
-                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex w-[396px] max-w-[92vw] flex-col overflow-hidden border-l-2 border-[#1C1B1B] bg-white shadow-2xl xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem)] xl:shrink-0 xl:rounded-3xl"
+                    ? 'translate-x-0 opacity-100 pointer-events-auto w-[396px] max-w-[92vw] border-l-2 shadow-2xl xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
+                    : 'translate-x-full opacity-0 pointer-events-none w-0 border-0 shadow-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:border-0 xl:shadow-none'"
+                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden border-[#1C1B1B] bg-white xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem)] xl:shrink-0 xl:rounded-3xl"
             >
                 <div class="flex h-full w-[396px] max-w-[92vw] flex-col">
                     <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
@@ -486,7 +544,7 @@
                             </a>
                             <button
                                 type="button"
-                                @click="solveDrawerOpen = false"
+                                @click="setSolveDrawer(false)"
                                 aria-label="Tutup panel Solve"
                                 title="Tutup panel Solve (Esc)"
                                 class="neo-btn inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFE8E3]"
@@ -518,7 +576,7 @@
                 x-transition:leave="transition duration-150 ease-in"
                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                 x-transition:leave-end="opacity-0 scale-90 translate-y-3"
-                @click="solveDrawerOpen = true"
+                @click="setSolveDrawer(true)"
                 aria-label="Buka panel Asisten AI Solve"
                 class="neo-btn group fixed right-6 bottom-6 z-40 inline-flex items-center gap-2 rounded-full bg-[#1C1B1B] px-4.5 py-3 text-xs font-black text-[#FFFBF4] hover:bg-[#2A2828]"
             >
