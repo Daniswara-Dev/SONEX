@@ -566,25 +566,62 @@
                 </div>
             </aside>
 
-            {{-- Satu-satunya Tombol Mengambang "Tanya Solve" di Pojok Kanan Bawah --}}
+            {{-- Floating Draggable Solve AI Mascot Avatar (terhubung langsung ke drawer Solve yang sudah ada) --}}
             <button
                 type="button"
+                data-sonex-ai-avatar
                 x-show="!solveDrawerOpen"
                 x-transition:enter="transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
-                x-transition:enter-start="opacity-0 scale-90 translate-y-3"
-                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                x-transition:enter-start="opacity-0 scale-75"
+                x-transition:enter-end="opacity-100 scale-100"
                 x-transition:leave="transition duration-150 ease-in"
-                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                x-transition:leave-end="opacity-0 scale-90 translate-y-3"
+                x-transition:leave-start="opacity-100 scale-100"
+                x-transition:leave-end="opacity-0 scale-75"
                 @click="setSolveDrawer(true)"
-                aria-label="Buka panel Asisten AI Solve"
-                class="neo-btn group fixed right-6 bottom-6 z-40 inline-flex items-center gap-2 rounded-full bg-[#1C1B1B] px-4.5 py-3 text-xs font-black text-[#FFFBF4] hover:bg-[#2A2828]"
+                aria-label="Buka panel Asisten AI Solve. Tekan tombol panah untuk menggeser posisi avatar."
+                title="Tanya Solve (klik untuk membuka, seret untuk memindahkan)"
+                class="sonex-ai-avatar rounded-full focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B]"
             >
-                <svg class="h-4 w-4 shrink-0 text-[#FFD56C] transition-transform duration-300 group-hover:rotate-45 group-hover:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                </svg>
-                <span>Tanya Solve</span>
+                <span class="sonex-ai-avatar-label rounded-xl px-3 py-1.5 text-xs font-black tracking-tight" aria-hidden="true">
+                    ✦ Tanya Solve
+                </span>
+                <span class="sonex-ai-avatar-float block">
+                    <span class="sonex-ai-avatar-shell">
+                        <svg viewBox="0 0 80 80" class="h-full w-full overflow-visible" aria-hidden="true">
+                            {{-- Hard offset ink shadow --}}
+                            <rect x="15" y="25" width="54" height="44" rx="22" fill="#1C1B1B" />
+                            {{-- Antenna stem & animated yellow sparkle star --}}
+                            <line x1="40" y1="22" x2="40" y2="11" stroke="#1C1B1B" stroke-width="3.5" stroke-linecap="round" />
+                            <g class="sonex-ai-avatar-sparkle">
+                                <path d="M40 2 L42.8 7.4 L48.5 10 L42.8 12.6 L40 18 L37.2 12.6 L31.5 10 L37.2 7.4 Z" fill="#FFD56C" stroke="#1C1B1B" stroke-width="2.2" stroke-linejoin="round" />
+                            </g>
+                            {{-- Side ear pods --}}
+                            <rect x="5" y="37" width="10" height="16" rx="5" fill="#FF7E67" stroke="#1C1B1B" stroke-width="3" />
+                            <rect x="65" y="37" width="10" height="16" rx="5" fill="#FFD56C" stroke="#1C1B1B" stroke-width="3" />
+                            {{-- Helmet body (Teal matching ElectroDoodle planet) --}}
+                            <rect x="11" y="21" width="58" height="44" rx="22" fill="#60B2AB" stroke="#1C1B1B" stroke-width="3.2" />
+                            {{-- Gloss highlight dot --}}
+                            <path d="M23 28.5 C26.5 26 32 26 35 27" fill="none" stroke="#FFFBF4" stroke-width="3" stroke-linecap="round" opacity="0.7" />
+                            {{-- Cream visor face screen --}}
+                            <rect x="19" y="29.5" width="42" height="27" rx="13.5" fill="#FFFBF4" stroke="#1C1B1B" stroke-width="2.8" />
+                            {{-- Rosy coral cheeks --}}
+                            <ellipse cx="26.5" cy="47.5" rx="3.8" ry="2.3" fill="#FF7E67" opacity="0.8" />
+                            <ellipse cx="53.5" cy="47.5" rx="3.8" ry="2.3" fill="#FF7E67" opacity="0.8" />
+                            {{-- Blinking expressive eyes --}}
+                            <ellipse class="sonex-ai-avatar-eye" cx="31.5" cy="41.5" rx="3.1" ry="3.7" fill="#1C1B1B" />
+                            <ellipse class="sonex-ai-avatar-eye" cx="48.5" cy="41.5" rx="3.1" ry="3.7" fill="#1C1B1B" />
+                            {{-- Eye shine --}}
+                            <circle cx="32.6" cy="40.1" r="1.15" fill="#FFFBF4" />
+                            <circle cx="49.6" cy="40.1" r="1.15" fill="#FFFBF4" />
+                            {{-- Cheerful smile --}}
+                            <path d="M35.5 47 Q40 51.5 44.5 47" fill="none" stroke="#1C1B1B" stroke-width="2.6" stroke-linecap="round" />
+                            {{-- Live readiness badge --}}
+                            <circle cx="62" cy="24" r="6.5" fill="{{ $geminiConfigured ? '#FFD56C' : '#FF7E67' }}" stroke="#1C1B1B" stroke-width="2.4" />
+                        </svg>
+                    </span>
+                </span>
             </button>
+            <div data-sonex-ai-avatar-live class="sr-only" aria-live="polite"></div>
         @endif
     </div>
     @livewireScripts

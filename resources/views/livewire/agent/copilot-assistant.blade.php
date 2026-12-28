@@ -3,25 +3,25 @@
         x-data="sonexSolveSidebar()"
         x-on:keydown.escape.window="closeConversationMenu(); closeRenameModal(); mobileOpen = false;"
     @endif
-    class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'mx-auto flex h-[calc(100vh-8.25rem)] min-h-[580px] w-full max-w-[1440px] rounded-2xl border border-zinc-200/80 bg-white shadow-2xs' }}"
+    class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'neo-card mx-auto flex h-[calc(100vh-8.25rem)] min-h-[580px] w-full max-w-[1440px] overflow-hidden rounded-3xl' }}"
 >
     @if (! $embedded)
         {{-- PANEL KIRI SOLVE (EXPANDED 252px <-> COLLAPSED ICON RAIL 52px ALA CHATGPT) --}}
         <aside
             :class="collapsed ? 'w-[52px]' : 'w-[252px]'"
-            class="relative hidden shrink-0 flex-col rounded-l-2xl border-r border-zinc-200/80 bg-zinc-50/75 transition-[width] duration-200 ease-out lg:flex"
+            class="relative hidden shrink-0 flex-col border-r-2 border-[#1C1B1B] bg-[#FFFBF4] transition-[width] duration-200 ease-out lg:flex"
         >
             {{-- MODE EXPANDED --}}
             <div x-show="!collapsed" class="flex h-full min-h-0 flex-col">
                 {{-- Header Panel --}}
                 <div class="flex shrink-0 items-center justify-between px-3 pt-3 pb-2">
                     <div class="flex items-center gap-2 pl-1">
-                        <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-zinc-950 text-white">
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                             </svg>
                         </span>
-                        <span class="text-sm font-bold tracking-tight text-zinc-950">Solve</span>
+                        <span class="text-sm font-black tracking-tight text-[#1C1B1B]">Solve</span>
                     </div>
 
                     <div class="flex items-center gap-0.5">
@@ -30,9 +30,9 @@
                             @click="toggleSearch()"
                             title="Cari obrolan"
                             aria-label="Cari obrolan"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-950"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                         >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                         </button>
@@ -41,9 +41,9 @@
                             @click="collapse()"
                             title="Perkecil panel"
                             aria-label="Perkecil panel Solve"
-                            class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-950"
+                            class="inline-flex h-8 w-8 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                         >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <rect x="3" y="4" width="18" height="16" rx="3" />
                                 <path stroke-linecap="round" d="M9 4v16" />
                             </svg>
@@ -59,14 +59,14 @@
                             type="text"
                             wire:model.live.debounce.250ms="searchQuery"
                             placeholder="Cari di Recents..."
-                            class="w-full rounded-xl border border-zinc-200 bg-white py-1.5 pr-7 pl-3 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                            class="neo-input-sm w-full rounded-xl py-1.5 pr-7 pl-3 text-xs font-medium"
                         >
                         @if (trim($searchQuery) !== '')
                             <button
                                 type="button"
                                 wire:click="$set('searchQuery', '')"
                                 aria-label="Hapus pencarian"
-                                class="absolute top-1/2 right-2 -translate-y-1/2 text-[11px] text-zinc-400 hover:text-zinc-900"
+                                class="absolute top-1/2 right-2 -translate-y-1/2 text-[11px] font-bold text-[#77716C] hover:text-[#1C1B1B]"
                             >
                                 ✕
                             </button>
@@ -75,13 +75,13 @@
                 </div>
 
                 {{-- Tombol New Chat --}}
-                <div class="shrink-0 px-2 pb-1">
+                <div class="shrink-0 px-2.5 pb-2">
                     <button
                         type="button"
                         wire:click="startNewChat"
-                        class="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-200/70 hover:text-zinc-950"
+                        class="neo-btn flex w-full items-center gap-2.5 rounded-xl bg-[#FFD56C] px-3 py-2 text-xs font-black text-[#1C1B1B]"
                     >
-                        <svg class="h-4 w-4 shrink-0 text-zinc-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v3A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75A2.25 2.25 0 016.75 4.5h3" />
                         </svg>
@@ -93,7 +93,7 @@
                 <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                     @if ($pinnedConversations->isNotEmpty())
                         <div x-ref="pinnedSection" class="mt-2">
-                            <p class="px-2.5 pb-1 text-[11px] font-medium text-zinc-400">Pinned</p>
+                            <p class="px-2.5 pb-1 text-[10px] font-black tracking-wider text-[#77716C] uppercase">Pinned</p>
                             <div class="space-y-0.5">
                                 @foreach ($pinnedConversations as $conv)
                                     @include('livewire.agent.partials.conversation-item', ['conv' => $conv, 'activeConversation' => $activeConversation])
@@ -103,7 +103,7 @@
                     @endif
 
                     <div x-ref="recentsSection" class="mt-3">
-                        <p class="px-2.5 pb-1 text-[11px] font-medium text-zinc-400">Recents</p>
+                        <p class="px-2.5 pb-1 text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents</p>
                         @if ($recentConversations->isNotEmpty())
                             <div class="space-y-0.5">
                                 @foreach ($recentConversations as $conv)
@@ -111,7 +111,7 @@
                                 @endforeach
                             </div>
                         @elseif ($pinnedConversations->isEmpty())
-                            <p class="px-2.5 py-2 text-[11px] text-zinc-400">
+                            <p class="px-2.5 py-2 text-[11px] font-medium text-[#77716C]">
                                 {{ trim($searchQuery) !== '' ? 'Obrolan tidak ditemukan.' : 'Belum ada riwayat chat.' }}
                             </p>
                         @endif
@@ -133,17 +133,17 @@
                         type="button"
                         @click="expand()"
                         aria-label="Buka panel Solve"
-                        class="inline-flex h-9 w-9 cursor-e-resize items-center justify-center rounded-xl text-zinc-700 transition hover:bg-zinc-200/80 hover:text-zinc-950"
+                        class="inline-flex h-9 w-9 cursor-e-resize items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] transition hover:bg-[#FFF5D6]"
                     >
-                        <svg x-show="!railHovered" class="h-4 w-4 text-zinc-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg x-show="!railHovered" class="h-4 w-4 text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                         </svg>
-                        <svg x-show="railHovered" style="display: none;" class="h-4 w-4 text-zinc-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <svg x-show="railHovered" style="display: none;" class="h-4 w-4 text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                             <rect x="3" y="4" width="18" height="16" rx="3" />
                             <path stroke-linecap="round" d="M9 4v16" />
                         </svg>
                     </button>
-                    <span class="pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover/tip:opacity-100">
+                    <span class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold opacity-0 transition group-hover/tip:opacity-100">
                         Buka sidebar
                     </span>
                 </div>
@@ -155,14 +155,14 @@
                             type="button"
                             wire:click="startNewChat"
                             aria-label="New chat"
-                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-zinc-600 transition hover:bg-zinc-200/80 hover:text-zinc-950"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                         >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v3A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75A2.25 2.25 0 016.75 4.5h3" />
                             </svg>
                         </button>
-                        <span class="pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover/tip:opacity-100">
+                        <span class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold opacity-0 transition group-hover/tip:opacity-100">
                             New chat
                         </span>
                     </div>
@@ -172,13 +172,13 @@
                             type="button"
                             @click="expandAndSearch()"
                             aria-label="Cari chat"
-                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-zinc-600 transition hover:bg-zinc-200/80 hover:text-zinc-950"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                         >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                         </button>
-                        <span class="pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover/tip:opacity-100">
+                        <span class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold opacity-0 transition group-hover/tip:opacity-100">
                             Cari chat
                         </span>
                     </div>
@@ -188,13 +188,13 @@
                             type="button"
                             @click="expandToSection('pinned')"
                             aria-label="Pinned"
-                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-zinc-600 transition hover:bg-zinc-200/80 hover:text-zinc-950"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                         >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 3l5 5-3 3 1 5-4-4-5 5-1-1 5-5-4-4 5 1 3-3z" />
                             </svg>
                         </button>
-                        <span class="pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover/tip:opacity-100">
+                        <span class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold opacity-0 transition group-hover/tip:opacity-100">
                             Pinned
                         </span>
                     </div>
@@ -204,13 +204,13 @@
                             type="button"
                             @click="expandToSection('recents')"
                             aria-label="Recents"
-                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-zinc-600 transition hover:bg-zinc-200/80 hover:text-zinc-950"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]"
                         >
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
                             </svg>
                         </button>
-                        <span class="pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg transition group-hover/tip:opacity-100">
+                        <span class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-40 ml-2 -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-[11px] font-bold opacity-0 transition group-hover/tip:opacity-100">
                             Recents
                         </span>
                     </div>
@@ -233,18 +233,18 @@
             x-transition.opacity
             @click="mobileOpen = false"
             style="display: none;"
-            class="fixed inset-0 z-40 bg-zinc-950/40 backdrop-blur-xs lg:hidden"
+            class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
         >
             <div
                 @click.stop
-                class="flex h-full w-72 max-w-[85vw] flex-col bg-zinc-50 shadow-2xl"
+                class="flex h-full w-72 max-w-[85vw] flex-col border-r-2 border-[#1C1B1B] bg-[#FFFBF4] shadow-[6px_0_0_#1C1B1B]"
             >
-                <div class="flex items-center justify-between border-b border-zinc-200 px-3.5 py-3">
-                    <span class="text-sm font-bold text-zinc-950">Solve · Recents</span>
+                <div class="flex items-center justify-between border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-3.5 py-3">
+                    <span class="text-sm font-black text-[#1C1B1B]">Solve · Recents</span>
                     <button
                         type="button"
                         @click="mobileOpen = false"
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-200"
+                        class="inline-flex h-8 w-8 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-white font-bold text-[#1C1B1B] hover:bg-[#FFE8E3]"
                     >
                         ✕
                     </button>
@@ -254,7 +254,7 @@
                         type="button"
                         wire:click="startNewChat"
                         @click="mobileOpen = false"
-                        class="flex w-full items-center gap-2 rounded-xl bg-zinc-950 px-3 py-2 text-xs font-semibold text-white"
+                        class="neo-btn flex w-full items-center gap-2 rounded-xl bg-[#FFD56C] px-3 py-2 text-xs font-black text-[#1C1B1B]"
                     >
                         <span>✎</span>
                         <span>New chat</span>
@@ -262,20 +262,20 @@
                 </div>
                 <div class="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">
                     @if ($pinnedConversations->isNotEmpty())
-                        <p class="px-2 pb-1 text-[11px] font-medium text-zinc-400">Pinned</p>
+                        <p class="px-2 pb-1 text-[10px] font-black tracking-wider text-[#77716C] uppercase">Pinned</p>
                         <div class="space-y-0.5">
                             @foreach ($pinnedConversations as $conv)
                                 @include('livewire.agent.partials.conversation-item', ['conv' => $conv, 'activeConversation' => $activeConversation])
                             @endforeach
                         </div>
                     @endif
-                    <p class="mt-3 px-2 pb-1 text-[11px] font-medium text-zinc-400">Recents</p>
+                    <p class="mt-3 px-2 pb-1 text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents</p>
                     <div class="space-y-0.5">
                         @forelse ($recentConversations as $conv)
                             @include('livewire.agent.partials.conversation-item', ['conv' => $conv, 'activeConversation' => $activeConversation])
                         @empty
                             @if ($pinnedConversations->isEmpty())
-                                <p class="px-2 py-2 text-[11px] text-zinc-400">Belum ada riwayat chat.</p>
+                                <p class="px-2 py-2 text-[11px] font-medium text-[#77716C]">Belum ada riwayat chat.</p>
                             @endif
                         @endforelse
                     </div>
@@ -294,24 +294,24 @@
     >
         @if ($embedded)
             {{-- Header Panel Sempit (/chat kanan & drawer mengambang) --}}
-            <div x-data="{ recentsOpen: false }" class="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-100 px-4 py-2.5">
+            <div x-data="{ recentsOpen: false }" class="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/12 bg-[#FFFBF4] px-4 py-2.5">
                 <div class="min-w-0">
-                    <p class="truncate text-xs font-semibold text-zinc-900">
+                    <p class="truncate text-xs font-extrabold text-[#1C1B1B]">
                         {{ $activeConversation?->title ?? 'Diskusi Privat dengan Solve' }}
                     </p>
-                    <p class="truncate text-[11px] text-zinc-500">
+                    <p class="truncate text-[11px] font-medium text-[#77716C]">
                         Klien tidak pernah melihat obrolan ini
                     </p>
                 </div>
-                <div class="flex shrink-0 items-center gap-1">
+                <div class="flex shrink-0 items-center gap-1.5">
                     <button
                         type="button"
                         wire:click="startNewChat"
                         title="New chat"
                         aria-label="New chat"
-                        class="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-zinc-950 hover:text-zinc-950"
+                        class="neo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFD56C] text-[#1C1B1B]"
                     >
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v3A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75A2.25 2.25 0 016.75 4.5h3" />
                         </svg>
@@ -321,11 +321,11 @@
                         <button
                             type="button"
                             @click="recentsOpen = !recentsOpen"
-                            class="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                            class="neo-btn inline-flex h-7 items-center gap-1 rounded-lg bg-white px-2 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                         >
                             <span>Recents</span>
                             @if ($allEmbeddedConversations->isNotEmpty())
-                                <span class="rounded bg-zinc-100 px-1 text-[10px] font-semibold text-zinc-600">{{ $allEmbeddedConversations->count() }}</span>
+                                <span class="rounded bg-[#FFF5D6] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums">{{ $allEmbeddedConversations->count() }}</span>
                             @endif
                         </button>
 
@@ -333,16 +333,16 @@
                             x-show="recentsOpen"
                             x-transition.origin.top.right
                             style="display: none;"
-                            class="absolute top-full right-0 z-30 mt-1.5 w-64 overflow-hidden rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-xl"
+                            class="neo-card absolute top-full right-0 z-30 mt-1.5 w-64 overflow-hidden rounded-2xl p-1.5"
                         >
                             <div class="px-2 py-1">
-                                <span class="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">Recents</span>
+                                <span class="text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents</span>
                             </div>
                             <div class="max-h-56 space-y-0.5 overflow-y-auto">
                                 @forelse ($allEmbeddedConversations as $conv)
                                     <div
                                         wire:key="embedded-conv-{{ $conv->id }}"
-                                        class="group flex items-center justify-between gap-1 rounded-xl px-2 py-1.5 text-xs transition {{ $activeConversation?->id === $conv->id ? 'bg-zinc-100 font-semibold text-zinc-950' : 'text-zinc-700 hover:bg-zinc-50' }}"
+                                        class="group flex items-center justify-between gap-1 rounded-xl border-2 px-2 py-1.5 text-xs transition {{ $activeConversation?->id === $conv->id ? 'border-[#1C1B1B] bg-[#1C1B1B] font-extrabold text-[#FFFBF4]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                                     >
                                         <button
                                             type="button"
@@ -352,7 +352,7 @@
                                             title="{{ $conv->title }}"
                                         >
                                             @if ($conv->is_pinned)
-                                                <span class="mr-1 text-[10px] text-zinc-400">📌</span>
+                                                <span class="mr-1 text-[10px]">📌</span>
                                             @endif
                                             {{ $conv->title }}
                                         </button>
@@ -360,13 +360,13 @@
                                             type="button"
                                             wire:click="deleteConversation({{ $conv->id }})"
                                             aria-label="Hapus obrolan"
-                                            class="shrink-0 rounded-md p-1 text-zinc-400 opacity-0 transition group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600"
+                                            class="shrink-0 rounded-md p-1 opacity-0 transition group-hover:opacity-100 hover:bg-[#FFE8E3] hover:text-[#C93A2B] {{ $activeConversation?->id === $conv->id ? 'text-[#FFD56C]' : 'text-[#77716C]' }}"
                                         >
                                             ✕
                                         </button>
                                     </div>
                                 @empty
-                                    <p class="px-2 py-3 text-center text-[11px] text-zinc-400">Belum ada riwayat chat.</p>
+                                    <p class="px-2 py-3 text-center text-[11px] font-medium text-[#77716C]">Belum ada riwayat chat.</p>
                                 @endforelse
                             </div>
                         </div>
@@ -375,23 +375,23 @@
             </div>
         @else
             {{-- Header Halaman Penuh /assistant --}}
-            <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-3">
+            <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6]/60 px-5 py-3">
                 <div class="flex min-w-0 items-center gap-2.5">
                     <button
                         type="button"
                         @click="mobileOpen = true"
                         aria-label="Buka Recents"
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 lg:hidden"
+                        class="neo-btn inline-flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[#1C1B1B] lg:hidden"
                     >
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                         </svg>
                     </button>
                     <div class="min-w-0">
-                        <h2 class="truncate text-sm font-bold tracking-tight text-zinc-950">
+                        <h2 class="truncate text-sm font-black tracking-tight text-[#1C1B1B]">
                             {{ $activeConversation?->title ?? 'Solve' }}
                         </h2>
-                        <p class="truncate text-[11px] text-zinc-500">
+                        <p class="truncate text-[11px] font-medium text-[#77716C]">
                             Diskusi strategi negosiasi, cek tenggat &amp; risiko proyek, atau hitung simulasi biaya add-on.
                         </p>
                     </div>
@@ -400,7 +400,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <select
                         wire:model.live="selectedProjectFilter"
-                        class="rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-1.5 text-xs font-semibold text-zinc-800 focus:border-zinc-950 focus:bg-white focus:outline-none"
+                        class="neo-input-sm rounded-xl px-3 py-1.5 text-xs font-extrabold"
                     >
                         <option value="">Konteks: Semua Proyek (Global)</option>
                         @foreach ($projects as $proj)
@@ -412,13 +412,13 @@
         @endif
 
         @if (! $geminiConfigured)
-            <div class="mx-4 mt-3 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <div class="neo-card-sm mx-4 mt-3 shrink-0 rounded-2xl bg-[#FFF5D6] px-3.5 py-2.5 text-xs font-bold text-[#1C1B1B]">
                 Layanan AI belum dikonfigurasi pada server untuk mengaktifkan Solve.
             </div>
         @endif
 
         @if ($errorMessage)
-            <div class="mx-4 mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+            <div class="neo-card-sm mx-4 mt-3 shrink-0 rounded-2xl bg-[#FFE8E3] px-3.5 py-2.5 text-xs font-bold text-[#C93A2B]">
                 {{ $errorMessage }}
             </div>
         @endif
@@ -426,7 +426,7 @@
         <div
             x-show="clientError"
             style="display: none;"
-            class="mx-4 mt-3 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800"
+            class="neo-card-sm mx-4 mt-3 shrink-0 rounded-2xl bg-[#FFE8E3] px-3.5 py-2.5 text-xs font-bold text-[#C93A2B]"
             x-text="clientError || ''"
         ></div>
 
@@ -439,11 +439,11 @@
             >
                 @forelse ($messages as $msg)
                     <div wire:key="copilot-msg-{{ $msg->id }}" class="flex {{ $msg->role === 'user' ? 'justify-end' : 'justify-start' }}">
-                        <div class="{{ $msg->role === 'user' ? 'max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-xs leading-relaxed text-white' : 'max-w-[92%] rounded-2xl rounded-tl-sm border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-800 shadow-2xs' }}">
+                        <div class="{{ $msg->role === 'user' ? 'max-w-[85%] rounded-2xl rounded-tr-sm border-2 border-[#1C1B1B] bg-[#1C1B1B] px-3.5 py-2.5 text-xs leading-relaxed text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]' : 'max-w-[92%] rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3 text-xs text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]' }}">
                             @if ($msg->role === 'assistant' && ! empty($msg->tool_calls))
-                                <div class="mb-2 flex flex-wrap items-center gap-1 border-b border-zinc-200/70 pb-2">
+                                <div class="mb-2 flex flex-wrap items-center gap-1.5 border-b-2 border-dashed border-[#1C1B1B]/12 pb-2">
                                     @foreach ($msg->tool_calls as $toolName)
-                                        <span class="inline-flex items-center rounded-md bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-800">
+                                        <span class="inline-flex items-center rounded-md border border-[#1C1B1B] bg-[#E5F4F2] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1C1B1B]">
                                             ✓ {{ $toolName }}()
                                         </span>
                                     @endforeach
@@ -462,7 +462,7 @@
                                             <button
                                                 type="button"
                                                 @click="openLightbox(@js($attachmentUrl), @js($msg->attachment_name))"
-                                                class="block overflow-hidden rounded-xl border border-white/15 bg-white/5"
+                                                class="block overflow-hidden rounded-xl border border-white/20 bg-white/5"
                                             >
                                                 <img
                                                     src="{{ $attachmentUrl }}"
@@ -472,7 +472,7 @@
                                                 >
                                             </button>
                                         @elseif ($msg->attachment_kind === \App\Models\CopilotMessage::ATTACHMENT_VIDEO)
-                                            <div class="overflow-hidden rounded-xl border border-white/15 bg-black">
+                                            <div class="overflow-hidden rounded-xl border border-white/20 bg-black">
                                                 <video
                                                     src="{{ $attachmentUrl }}"
                                                     controls
@@ -483,16 +483,16 @@
                                         @else
                                             <a
                                                 href="{{ $attachmentUrl }}"
-                                                class="flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-white transition hover:bg-white/15"
+                                                class="flex items-center gap-2.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-left text-[#FFFBF4] transition hover:bg-white/15"
                                             >
-                                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/25 text-violet-200">
-                                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFD56C] text-[#1C1B1B]">
+                                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                                                     </svg>
                                                 </span>
                                                 <span class="min-w-0 flex-1">
-                                                    <span class="block truncate text-[11px] font-semibold text-white">{{ $msg->attachment_name }}</span>
-                                                    <span class="block text-[10px] text-zinc-300">{{ $msg->formattedAttachmentSize() }}</span>
+                                                    <span class="block truncate text-[11px] font-bold text-[#FFFBF4]">{{ $msg->attachment_name }}</span>
+                                                    <span class="block text-[10px] text-[#E5DFD6]">{{ $msg->formattedAttachmentSize() }}</span>
                                                 </span>
                                             </a>
                                         @endif
@@ -505,7 +505,7 @@
                             @endif
 
                             <div class="mt-2 flex items-center justify-between gap-3">
-                                <span class="text-[10px] text-zinc-400">
+                                <span class="text-[10px] font-semibold {{ $msg->role === 'user' ? 'text-[#C8C1B8]' : 'text-[#77716C]' }}">
                                     {{ $msg->created_at?->format('H:i') }}
                                 </span>
 
@@ -514,16 +514,16 @@
                                         <button
                                             type="button"
                                             x-on:click="copyReply({{ $msg->id }}, @js($msg->content))"
-                                            class="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 transition hover:text-zinc-950"
+                                            class="inline-flex items-center gap-1 text-[11px] font-bold text-[#4D4844] transition hover:text-[#1C1B1B]"
                                         >
-                                            <svg x-show="copiedMessageId !== {{ $msg->id }}" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                            <svg x-show="copiedMessageId !== {{ $msg->id }}" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75" />
                                             </svg>
-                                            <svg x-show="copiedMessageId === {{ $msg->id }}" style="display: none;" class="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                            <svg x-show="copiedMessageId === {{ $msg->id }}" style="display: none;" class="h-3.5 w-3.5 text-[#256D67]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                                             </svg>
                                             <span
-                                                :class="copiedMessageId === {{ $msg->id }} ? 'text-emerald-700 font-semibold' : ''"
+                                                :class="copiedMessageId === {{ $msg->id }} ? 'text-[#256D67] font-black' : ''"
                                                 x-text="copiedMessageId === {{ $msg->id }} ? 'Tersalin' : 'Salin'"
                                             ></span>
                                         </button>
@@ -532,7 +532,7 @@
                                             <button
                                                 type="button"
                                                 x-on:click="window.dispatchEvent(new CustomEvent('sonex-fill-chat-draft', { detail: { text: @js($msg->content) } }))"
-                                                class="text-[11px] font-semibold text-zinc-900 underline decoration-zinc-300 underline-offset-2 hover:decoration-zinc-950"
+                                                class="text-[11px] font-black text-[#1C1B1B] underline decoration-2 decoration-[#FFD56C] underline-offset-2 hover:decoration-[#1C1B1B]"
                                             >
                                                 Masukkan ke Chat →
                                             </button>
@@ -543,34 +543,34 @@
                         </div>
                     </div>
                 @empty
-                    <div x-show="!sending && pendingPrompt === null && pendingOutgoingAttachment === null" class="my-6 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 p-5 text-center">
-                        <p class="text-xs font-semibold text-zinc-900">
+                    <div x-show="!sending && pendingPrompt === null && pendingOutgoingAttachment === null" class="my-6 rounded-3xl border-2 border-dashed border-[#1C1B1B]/25 bg-[#FFFBF4] p-6 text-center">
+                        <p class="text-sm font-black text-[#1C1B1B]">
                             {{ $activeProject ? 'Tanya Solve soal proyek "'.$activeProject->title.'"' : 'Tanya Solve tentang seluruh proyek Anda' }}
                         </p>
-                        <p class="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                        <p class="mt-1 text-xs font-medium leading-relaxed text-[#77716C]">
                             Solve membaca data nyata dari database proyek &amp; kalkulator tarif Anda saat diminta.
                         </p>
 
-                        <div class="mt-3.5 flex flex-wrap justify-center gap-1.5">
+                        <div class="mt-4 flex flex-wrap justify-center gap-2">
                             @if ($activeProject)
                                 <button
                                     type="button"
                                     wire:click="useQuickPrompt('Buatkan draf chat sopan ke klien untuk mengabarkan progres dan mengingatkan sisa kuota revisi.')"
-                                    class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                                    class="neo-btn rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Draf update progres
                                 </button>
                                 <button
                                     type="button"
                                     wire:click="useQuickPrompt('Kalau klien minta tambahan fitur sekitar 4 jam kompleksitas medium, berapa harga add-on sesuai rate card saya?')"
-                                    class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                                    class="neo-btn rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Hitung simulasi 4 jam
                                 </button>
                                 <button
                                     type="button"
                                     wire:click="useQuickPrompt('Jelaskan potensi risiko atau red flag pada kesepakatan awal proyek ini beserta cara mengatasinya.')"
-                                    class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                                    class="neo-btn rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Bedah risiko kontrak
                                 </button>
@@ -578,21 +578,21 @@
                                 <button
                                     type="button"
                                     wire:click="useQuickPrompt('Ringkas seluruh proyek aktif saya, proyek mana yang paling dekat deadline dan paling berisiko tinggi?')"
-                                    class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                                    class="neo-btn rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Ringkasan semua proyek
                                 </button>
                                 <button
                                     type="button"
                                     wire:click="useQuickPrompt('Kalau klien baru minta tambah modul laporan 6 jam kompleksitas high, berapa estimasi harga wajar sesuai rate card saya?')"
-                                    class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                                    class="neo-btn rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Simulasi harga 6 jam
                                 </button>
                                 <button
                                     type="button"
                                     wire:click="useQuickPrompt('Bagaimana strategi menolak permintaan revisi gratis yang sudah melewati batas kuota tanpa merusak hubungan dengan klien?')"
-                                    class="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                                    class="neo-btn rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Tips negosiasi revisi
                                 </button>
@@ -607,7 +607,7 @@
                     style="display: none;"
                     class="flex justify-end"
                 >
-                    <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950 px-3.5 py-2.5 text-xs leading-relaxed text-white">
+                    <div class="max-w-[85%] rounded-2xl rounded-tr-sm border-2 border-[#1C1B1B] bg-[#1C1B1B] px-3.5 py-2.5 text-xs leading-relaxed text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]">
                         <div x-show="pendingOutgoingAttachment !== null" class="mb-2">
                             <div x-show="pendingOutgoingAttachment?.kind === 'image' && pendingOutgoingAttachment?.previewUrl" class="relative overflow-hidden rounded-xl border border-white/15">
                                 <img
@@ -626,14 +626,14 @@
                                     <p class="text-[10px] text-zinc-300" x-text="pendingOutgoingAttachment?.formattedSize || ''"></p>
                                 </div>
                             </div>
-                            <div x-show="uploadProgress > 0 && uploadProgress < 100" class="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-white/15">
-                                <div class="h-full rounded-full bg-emerald-400 transition-all duration-150" :style="`width: ${uploadProgress}%`"></div>
+                            <div x-show="uploadProgress > 0 && uploadProgress < 100" class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                                <div class="h-full rounded-full bg-[#60B2AB] transition-all duration-150" :style="`width: ${uploadProgress}%`"></div>
                             </div>
                         </div>
 
                         <div x-show="Boolean(pendingPrompt)" class="whitespace-pre-line break-words" x-text="pendingPrompt || ''"></div>
                         <div class="mt-2 flex items-center justify-end gap-1.5">
-                            <span class="text-[10px] text-zinc-400" x-text="pendingTime"></span>
+                            <span class="text-[10px] text-[#C8C1B8]" x-text="pendingTime"></span>
                         </div>
                     </div>
                 </div>
@@ -646,13 +646,13 @@
                     role="status"
                     aria-live="polite"
                 >
-                    <div class="inline-flex max-w-[92%] items-center gap-2.5 rounded-2xl rounded-tl-sm border border-zinc-200/90 bg-zinc-50/90 px-4 py-3 text-xs text-zinc-600 shadow-2xs">
+                    <div class="inline-flex max-w-[92%] items-center gap-2.5 rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3 text-xs text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
                         <span class="inline-flex items-center gap-1" aria-hidden="true">
-                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500" style="animation-delay: -0.3s"></span>
-                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500" style="animation-delay: -0.15s"></span>
-                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-zinc-500"></span>
+                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.3s"></span>
+                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.15s"></span>
+                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]"></span>
                         </span>
-                        <span class="font-medium text-zinc-600" x-text="uploadStage || 'Solve sedang menyiapkan jawaban…'"></span>
+                        <span class="font-bold text-[#1C1B1B]" x-text="uploadStage || 'Solve sedang menyiapkan jawaban…'"></span>
                     </div>
                 </div>
             </div>
@@ -664,42 +664,42 @@
                 x-transition
                 @click="jumpToLatest()"
                 style="display: none;"
-                class="absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-zinc-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-md transition hover:bg-zinc-800"
+                class="neo-btn absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#1C1B1B] px-3 py-1.5 text-[11px] font-black text-[#FFD56C]"
             >
                 <span>↓ Pesan terbaru</span>
             </button>
         </div>
 
         {{-- Stable Bottom Composer with Auto-Resize & Multimodal Attachment (+) --}}
-        <form @submit.prevent="submitPrompt()" class="shrink-0 border-t border-zinc-200/80 bg-zinc-50/80 p-3">
+        <form @submit.prevent="submitPrompt()" class="shrink-0 border-t-2 border-[#1C1B1B]/12 bg-[#FFFBF4] p-3">
             <div class="{{ ! $embedded ? 'mx-auto w-full max-w-3xl' : '' }}">
                 {{-- Pratinjau Lampiran Terpilih --}}
                 <div
                     x-show="pendingAttachment !== null"
                     style="display: none;"
-                    class="mb-2 flex items-center justify-between gap-2.5 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs shadow-2xs"
+                    class="mb-2 flex items-center justify-between gap-2.5 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-xs"
                 >
                     <div class="flex min-w-0 items-center gap-2.5">
                         <img
                             x-show="pendingAttachment?.kind === 'image' && pendingAttachment?.previewUrl"
                             :src="pendingAttachment?.previewUrl || ''"
                             :alt="pendingAttachment?.name || ''"
-                            class="h-10 w-10 shrink-0 rounded-lg border border-zinc-200 object-cover"
+                            class="h-10 w-10 shrink-0 rounded-xl border-2 border-[#1C1B1B] object-cover"
                         >
                         <span
                             x-show="pendingAttachment && !(pendingAttachment.kind === 'image' && pendingAttachment.previewUrl)"
-                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-700"
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C]"
                         >
-                            <svg x-show="pendingAttachment?.kind === 'video'" class="h-5 w-5 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <svg x-show="pendingAttachment?.kind === 'video'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
                             </svg>
-                            <svg x-show="pendingAttachment?.kind !== 'video'" class="h-5 w-5 text-violet-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <svg x-show="pendingAttachment?.kind !== 'video'" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                             </svg>
                         </span>
                         <div class="min-w-0">
-                            <p class="truncate text-xs font-semibold text-zinc-900" x-text="pendingAttachment?.name || ''"></p>
-                            <p class="text-[10px] text-zinc-500">
+                            <p class="truncate text-xs font-extrabold text-[#1C1B1B]" x-text="pendingAttachment?.name || ''"></p>
+                            <p class="text-[10px] font-semibold text-[#4D4844]">
                                 <span x-text="pendingAttachment?.kind === 'image' ? 'Foto' : (pendingAttachment?.kind === 'video' ? 'Video' : 'Dokumen')"></span>
                                 ·
                                 <span x-text="pendingAttachment?.formattedSize || ''"></span>
@@ -711,7 +711,7 @@
                         @click="clearPendingAttachment()"
                         :disabled="sending"
                         aria-label="Hapus lampiran terpilih"
-                        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40"
+                        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-transparent font-bold text-[#1C1B1B] transition hover:border-[#1C1B1B] hover:bg-white disabled:opacity-40"
                     >
                         ✕
                     </button>
@@ -726,9 +726,9 @@
                             :disabled="sending"
                             aria-label="Lampirkan foto, video, atau dokumen untuk Solve"
                             :aria-expanded="attachMenuOpen"
-                            class="inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border border-zinc-300 bg-white text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-50"
+                            class="neo-btn inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFF5D6] disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            <svg class="h-5 w-5 transition-transform duration-150" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <svg class="h-5 w-5 transition-transform duration-150" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                             </svg>
                         </button>
@@ -738,16 +738,16 @@
                             x-transition.origin.bottom.left
                             style="display: none;"
                             role="menu"
-                            class="absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 p-1.5 text-xs text-zinc-100 shadow-2xl backdrop-blur-md"
+                            class="absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
                         >
                             <button
                                 type="button"
                                 role="menuitem"
                                 @click="triggerFilePicker('doc')"
-                                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-zinc-100 transition hover:bg-white/10"
+                                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/12"
                             >
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-500/20 text-violet-300">
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFD56C] text-[#1C1B1B]">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                                     </svg>
                                 </span>
@@ -758,10 +758,10 @@
                                 type="button"
                                 role="menuitem"
                                 @click="triggerFilePicker('media')"
-                                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-zinc-100 transition hover:bg-white/10"
+                                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/12"
                             >
-                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/20 text-sky-300">
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#60B2AB] text-[#1C1B1B]">
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
                                     </svg>
                                 </span>
@@ -793,16 +793,16 @@
                         x-on:keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); submitPrompt(); }"
                         rows="1"
                         placeholder="Tanya Solve"
-                        class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-zinc-950 placeholder:text-zinc-400 focus:border-zinc-950 focus:outline-none"
+                        class="neo-input-sm block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl px-3.5 py-2.5 text-xs font-medium leading-relaxed"
                     ></textarea>
                     <button
                         type="submit"
                         :disabled="sending || (!draft.trim() && !pendingAttachment)"
-                        class="inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        class="neo-btn inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-[#FF7E67] px-4 text-xs font-black text-[#1C1B1B] disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         <span x-show="!sending">Tanya</span>
                         <span x-show="sending" style="display: none;" class="inline-flex items-center gap-1.5">
-                            <svg class="h-3.5 w-3.5 animate-spin text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <svg class="h-3.5 w-3.5 animate-spin text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
                                 <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
                             </svg>
@@ -810,9 +810,9 @@
                         </span>
                     </button>
                 </div>
-                <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-zinc-500">
+                <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-semibold text-[#77716C]">
                     <label class="inline-flex cursor-pointer items-center gap-1.5">
-                        <input type="checkbox" wire:model="maskPii" class="h-3.5 w-3.5 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950">
+                        <input type="checkbox" wire:model="maskPii" class="h-3.5 w-3.5 rounded border-2 border-[#1C1B1B] accent-[#60B2AB]">
                         <span>Auto-Masking PII aktif</span>
                     </label>
                 </div>
@@ -864,15 +864,15 @@
                     @click.stop
                     :style="menuConversation ? `left: ${menuConversation.x}px; top: ${menuConversation.y}px;` : ''"
                     role="menu"
-                    class="fixed w-44 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 p-1.5 text-xs text-zinc-100 shadow-2xl backdrop-blur-md"
+                    class="fixed w-44 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
                 >
                     <button
                         type="button"
                         role="menuitem"
                         @click="menuConversation && $wire.togglePinConversation(menuConversation.id); closeConversationMenu();"
-                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-zinc-100 transition hover:bg-white/10"
+                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/12"
                     >
-                        <svg class="h-4 w-4 shrink-0 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <svg class="h-4 w-4 shrink-0 text-[#FFD56C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16 3l5 5-3 3 1 5-4-4-5 5-1-1 5-5-4-4 5 1 3-3z" />
                         </svg>
                         <span x-text="menuConversation?.isPinned ? 'Lepas pin' : 'Pin obrolan'"></span>
@@ -882,23 +882,23 @@
                         type="button"
                         role="menuitem"
                         @click="openRenameModal()"
-                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-zinc-100 transition hover:bg-white/10"
+                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/12"
                     >
-                        <svg class="h-4 w-4 shrink-0 text-zinc-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <svg class="h-4 w-4 shrink-0 text-[#60B2AB]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
                         </svg>
                         <span>Ganti nama</span>
                     </button>
 
-                    <div class="my-1 border-t border-white/10"></div>
+                    <div class="my-1 border-t border-white/15"></div>
 
                     <button
                         type="button"
                         role="menuitem"
                         @click="menuConversation && $wire.deleteConversation(menuConversation.id); closeConversationMenu();"
-                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-medium text-rose-400 transition hover:bg-rose-500/15"
+                        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FF7E67] transition hover:bg-[#FF7E67]/15"
                     >
-                        <svg class="h-4 w-4 shrink-0 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <svg class="h-4 w-4 shrink-0 text-[#FF7E67]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                         </svg>
                         <span>Hapus</span>
@@ -912,7 +912,7 @@
                 x-transition.opacity
                 @click="closeRenameModal()"
                 style="display: none;"
-                class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1B1B]/50 p-4 backdrop-blur-xs"
             >
                 <form
                     @submit.prevent="submitRename()"
@@ -920,30 +920,30 @@
                     role="dialog"
                     aria-modal="true"
                     aria-label="Ganti nama obrolan"
-                    class="w-full max-w-xs rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl"
+                    class="w-full max-w-xs rounded-3xl border-2 border-[#1C1B1B] bg-white p-5 shadow-[6px_6px_0_#1C1B1B]"
                 >
-                    <h3 class="text-sm font-semibold text-zinc-950">Ganti nama obrolan</h3>
+                    <h3 class="text-sm font-black text-[#1C1B1B]">Ganti nama obrolan</h3>
                     <input
                         x-ref="renameInput"
                         type="text"
                         maxlength="120"
                         :value="renameModal?.title || ''"
                         @input="if (renameModal) renameModal.title = $event.target.value"
-                        class="mt-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs text-zinc-950 focus:border-zinc-950 focus:outline-none"
+                        class="neo-input-sm mt-3 w-full rounded-xl px-3 py-2 text-xs font-semibold"
                         placeholder="Judul obrolan..."
                     >
                     <div class="mt-4 flex items-center justify-end gap-2">
                         <button
                             type="button"
                             @click="closeRenameModal()"
-                            class="rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100"
+                            class="rounded-xl px-3 py-1.5 text-xs font-bold text-[#77716C] transition hover:bg-[#FFFBF4] hover:text-[#1C1B1B]"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             :disabled="savingRename || !(renameModal?.title || '').trim()"
-                            class="rounded-xl bg-zinc-950 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                            class="neo-btn rounded-xl bg-[#FFD56C] px-3.5 py-1.5 text-xs font-black text-[#1C1B1B] disabled:opacity-50"
                         >
                             Simpan
                         </button>

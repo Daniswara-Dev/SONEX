@@ -16,7 +16,7 @@
             :style="contextMenu ? `left: ${contextMenu.x}px; top: ${contextMenu.y}px;` : ''"
             role="menu"
             aria-label="Aksi pesan chat"
-            class="fixed w-48 overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 p-1.5 text-xs text-zinc-100 shadow-2xl backdrop-blur-md"
+            class="fixed w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
         >
             <div x-show="contextMenu && !contextMenu.isDeletedForEveryone">
                 <button
@@ -88,11 +88,11 @@
             role="dialog"
             aria-modal="true"
             aria-label="Hapus pesan"
-            class="w-full max-w-xs overflow-hidden rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl"
+            class="w-full max-w-xs overflow-hidden rounded-3xl border-2 border-[#1C1B1B] bg-white p-5 shadow-[6px_6px_0_#1C1B1B]"
         >
-            <h3 class="text-sm font-semibold text-zinc-950">Hapus pesan?</h3>
+            <h3 class="text-sm font-black text-[#1C1B1B]">Hapus pesan?</h3>
             <p
-                class="mt-1.5 text-xs leading-relaxed text-zinc-500"
+                class="mt-1.5 text-xs font-medium leading-relaxed text-[#77716C]"
                 x-text="deleteModal?.canDeleteForEveryone
                     ? 'Pilih apakah pesan ini dihapus untuk semua orang di ruang chat atau hanya untuk Anda.'
                     : 'Pesan ini hanya akan dihapus dari tampilan chat Anda.'"
@@ -104,7 +104,7 @@
                     x-show="deleteModal?.canDeleteForEveryone"
                     @click="executeDeleteMessage('everyone')"
                     :disabled="deletingMessageId !== null"
-                    class="w-full rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                    class="neo-btn w-full rounded-xl bg-[#FF7E67] px-3.5 py-2.5 text-xs font-black text-[#1C1B1B] disabled:opacity-50"
                 >
                     Hapus untuk semua orang
                 </button>
@@ -113,7 +113,7 @@
                     type="button"
                     @click="executeDeleteMessage('me')"
                     :disabled="deletingMessageId !== null"
-                    class="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-100 disabled:opacity-50"
+                    class="neo-btn w-full rounded-xl bg-[#FFF5D6] px-3.5 py-2.5 text-xs font-extrabold text-[#1C1B1B] disabled:opacity-50"
                 >
                     Hapus untuk saya
                 </button>
@@ -121,7 +121,7 @@
                 <button
                     type="button"
                     @click="closeDeleteModal()"
-                    class="w-full rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                    class="w-full rounded-xl px-3.5 py-2 text-xs font-bold text-[#77716C] transition hover:bg-[#FFFBF4] hover:text-[#1C1B1B]"
                 >
                     Batal
                 </button>
@@ -143,11 +143,11 @@
         aria-live="polite"
         class="fixed bottom-5 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2"
     >
-        <div class="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zinc-900/95 px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-md">
+        <div class="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] px-4 py-3 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]">
             <div class="flex min-w-0 items-center gap-2">
-                <span class="truncate font-medium text-zinc-100" x-text="undoToast?.label || ''"></span>
+                <span class="truncate font-bold text-[#FFFBF4]" x-text="undoToast?.label || ''"></span>
                 <span
-                    class="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-300 tabular-nums"
+                    class="shrink-0 rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#FFD56C] tabular-nums"
                     x-text="(undoToast?.remainingSeconds ?? 0) + 'd'"
                 ></span>
             </div>
@@ -156,7 +156,7 @@
                     type="button"
                     @click="undoDelete()"
                     :disabled="undoingDelete"
-                    class="rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-400 transition hover:bg-emerald-500/25 hover:text-emerald-300 disabled:opacity-50"
+                    class="rounded-lg bg-[#60B2AB] px-2.5 py-1 text-xs font-black text-[#1C1B1B] transition hover:bg-[#FFD56C] disabled:opacity-50"
                 >
                     <span x-text="undoingDelete ? 'Mengembalikan...' : 'Urungkan'"></span>
                 </button>
@@ -164,7 +164,7 @@
                     type="button"
                     @click="dismissUndoToast()"
                     aria-label="Tutup notifikasi"
-                    class="inline-flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                    class="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#E5DFD6] transition hover:bg-white/15 hover:text-white"
                 >
                     ✕
                 </button>
@@ -178,7 +178,7 @@
         x-transition.opacity
         @click="closeMessageInfo()"
         style="display: none;"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 backdrop-blur-xs"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1B1B]/50 p-4 backdrop-blur-xs"
     >
         <div
             x-show="infoModal !== null"
@@ -186,30 +186,30 @@
             role="dialog"
             aria-modal="true"
             aria-label="Info pesan"
-            class="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl"
+            class="w-full max-w-sm overflow-hidden rounded-3xl border-2 border-[#1C1B1B] bg-white shadow-[6px_6px_0_#1C1B1B]"
         >
             {{-- Header --}}
-            <div class="flex items-center gap-3 border-b border-zinc-100 px-4 py-3.5">
+            <div class="flex items-center gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3.5">
                 <button
                     type="button"
                     @click="closeMessageInfo()"
                     aria-label="Tutup info pesan"
-                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-950"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-lg border-2 border-transparent text-[#1C1B1B] transition hover:border-[#1C1B1B] hover:bg-white"
                 >
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>
                 </button>
-                <h3 class="text-sm font-semibold text-zinc-950">Info pesan</h3>
+                <h3 class="text-sm font-black text-[#1C1B1B]">Info pesan</h3>
             </div>
 
             <div>
                 {{-- Preview Bubble Pesan --}}
-                <div class="border-b border-zinc-100 bg-zinc-50/90 px-4 py-4">
+                <div class="border-b-2 border-[#1C1B1B]/12 bg-[#FFFBF4] px-4 py-4">
                     <div class="flex" :class="infoModal?.isOwn ? 'justify-end' : 'justify-start'">
                         <div
-                            class="max-w-[85%] rounded-2xl px-3.5 py-2 shadow-2xs"
-                            :class="infoModal?.isOwn ? 'rounded-tr-sm bg-zinc-950 text-white' : 'rounded-tl-sm border border-zinc-200 bg-white text-zinc-900'"
+                            class="max-w-[85%] rounded-2xl border-2 border-[#1C1B1B] px-3.5 py-2"
+                            :class="infoModal?.isOwn ? 'rounded-tr-sm bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]' : 'rounded-tl-sm bg-white text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]'"
                         >
                             <p class="max-h-28 overflow-y-auto text-xs leading-relaxed whitespace-pre-wrap break-words" x-text="infoModal?.preview || ''"></p>
                             <div class="mt-1 flex items-center justify-end gap-1 text-[10px] text-zinc-400 tabular-nums">

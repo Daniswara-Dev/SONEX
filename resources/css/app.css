@@ -92,10 +92,10 @@
     margin-top: 0.875rem;
     margin-bottom: 0.375rem;
     font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #09090b;
-    border-bottom: 1px solid #e4e4e7;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #1C1B1B;
+    border-bottom: 2px solid rgba(28, 27, 27, 0.14);
     padding-bottom: 0.25rem;
 }
 
@@ -103,17 +103,17 @@
     margin-top: 0.875rem;
     margin-bottom: 0.375rem;
     font-size: 0.875rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #09090b;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    color: #1C1B1B;
 }
 
 .sonex-markdown h3 {
     margin-top: 0.75rem;
     margin-bottom: 0.25rem;
     font-size: 0.8125rem;
-    font-weight: 700;
-    color: #18181b;
+    font-weight: 800;
+    color: #1C1B1B;
 }
 
 .sonex-markdown h4 {
@@ -121,12 +121,12 @@
     margin-bottom: 0.2rem;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #27272a;
+    color: #4D4844;
 }
 
 .sonex-markdown strong {
-    font-weight: 700;
-    color: #09090b;
+    font-weight: 800;
+    color: #1C1B1B;
 }
 
 .sonex-markdown em {
@@ -177,23 +177,24 @@
 .sonex-markdown blockquote {
     margin-top: 0.625rem;
     margin-bottom: 0.625rem;
-    border-left: 3px solid #f59e0b;
-    background-color: #fffbeb;
+    border-left: 3px solid #1C1B1B;
+    background-color: #FFF5D6;
     padding: 0.5rem 0.75rem;
     border-radius: 0 0.75rem 0.75rem 0;
-    color: #78350f;
+    color: #1C1B1B;
 }
 
 .sonex-markdown blockquote strong {
-    color: #451a03;
+    color: #1C1B1B;
 }
 
 .sonex-markdown code {
     font-family: var(--font-mono);
     font-size: 0.875em;
-    background-color: #e4e4e7;
-    color: #18181b;
-    padding: 0.1rem 0.35rem;
+    background-color: #FFF5D6;
+    color: #1C1B1B;
+    border: 1px solid rgba(28, 27, 27, 0.2);
+    padding: 0.08rem 0.35rem;
     border-radius: 0.375rem;
 }
 
@@ -202,8 +203,9 @@
     margin-bottom: 0.625rem;
     overflow-x: auto;
     border-radius: 0.75rem;
-    background-color: #09090b;
-    color: #f4f4f5;
+    border: 2px solid #1C1B1B;
+    background-color: #1C1B1B;
+    color: #FFFBF4;
     padding: 0.75rem 0.875rem;
     font-family: var(--font-mono);
     font-size: 11px;
@@ -213,6 +215,7 @@
 .sonex-markdown pre code {
     background-color: transparent;
     color: inherit;
+    border: 0;
     padding: 0;
     border-radius: 0;
     font-size: inherit;
@@ -222,19 +225,20 @@
     margin-top: 0.75rem;
     margin-bottom: 0.75rem;
     border: 0;
-    border-top: 1px solid #e4e4e7;
+    border-top: 2px dashed rgba(28, 27, 27, 0.14);
 }
 
 .sonex-markdown a {
-    color: #09090b;
-    font-weight: 600;
+    color: #1C1B1B;
+    font-weight: 700;
     text-decoration: underline;
-    text-decoration-color: #a1a1aa;
+    text-decoration-color: #FF7E67;
+    text-decoration-thickness: 2px;
     text-underline-offset: 2px;
 }
 
 .sonex-markdown a:hover {
-    text-decoration-color: #09090b;
+    text-decoration-color: #1C1B1B;
 }
 
 .sonex-markdown .sonex-md-table-wrap {
@@ -242,7 +246,7 @@
     margin-bottom: 0.625rem;
     overflow-x: auto;
     border-radius: 0.75rem;
-    border: 1px solid #e4e4e7;
+    border: 2px solid #1C1B1B;
     background-color: #ffffff;
 }
 
@@ -254,21 +258,21 @@
 }
 
 .sonex-markdown thead {
-    background-color: #f4f4f5;
+    background-color: #FFF5D6;
 }
 
 .sonex-markdown th {
     padding: 0.45rem 0.65rem;
-    font-weight: 700;
-    color: #27272a;
-    border-bottom: 1px solid #e4e4e7;
+    font-weight: 800;
+    color: #1C1B1B;
+    border-bottom: 2px solid #1C1B1B;
     white-space: nowrap;
 }
 
 .sonex-markdown td {
     padding: 0.45rem 0.65rem;
-    color: #3f3f46;
-    border-top: 1px solid #f4f4f5;
+    color: #4D4844;
+    border-top: 1px solid rgba(28, 27, 27, 0.1);
     vertical-align: top;
 }
 
@@ -741,5 +745,190 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
 
     .sonex-float-slow {
         animation: sonexSpaceFloatReverse 7.4s ease-in-out infinite;
+    }
+}
+
+/* Neo-Brutalist Form Inputs & Toggle Switches */
+.neo-input {
+    border: 2px solid var(--sonex-ink);
+    background-color: #FFFEFC;
+    color: var(--sonex-ink);
+    transition:
+        box-shadow 0.18s ease,
+        background-color 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.neo-input::placeholder {
+    color: #9A938C;
+}
+
+.neo-input:focus {
+    outline: none;
+    background-color: #FFFFFF;
+    box-shadow: 4px 4px 0 var(--sonex-yellow);
+}
+
+.neo-input-sm {
+    border: 2px solid var(--sonex-ink);
+    background-color: #FFFEFC;
+    color: var(--sonex-ink);
+    transition:
+        box-shadow 0.18s ease,
+        background-color 0.18s ease;
+}
+
+.neo-input-sm::placeholder {
+    color: #9A938C;
+}
+
+.neo-input-sm:focus {
+    outline: none;
+    background-color: #FFFFFF;
+    box-shadow: 3px 3px 0 var(--sonex-yellow);
+}
+
+/* Floating Draggable Solve AI Mascot Avatar */
+.sonex-ai-avatar {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 40;
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sonex-ai-avatar.is-dragging {
+    cursor: grabbing;
+}
+
+.sonex-ai-avatar-shell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    border-radius: 9999px;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sonex-ai-avatar:hover .sonex-ai-avatar-shell {
+    transform: scale(1.07) rotate(-4deg);
+}
+
+.sonex-ai-avatar:active .sonex-ai-avatar-shell,
+.sonex-ai-avatar.is-dragging .sonex-ai-avatar-shell {
+    transform: scale(0.95) rotate(3deg);
+}
+
+.sonex-ai-avatar-label {
+    pointer-events: none;
+    position: absolute;
+    right: 76px;
+    top: 50%;
+    transform: translateY(-50%) translateX(6px);
+    opacity: 0;
+    white-space: nowrap;
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-ink);
+    color: var(--sonex-cream);
+    box-shadow: 3px 3px 0 var(--sonex-yellow);
+    transition:
+        opacity 0.16s ease,
+        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sonex-ai-avatar[data-side='left'] .sonex-ai-avatar-label {
+    right: auto;
+    left: 76px;
+    transform: translateY(-50%) translateX(-6px);
+}
+
+.sonex-ai-avatar:not(.is-dragging):hover .sonex-ai-avatar-label,
+.sonex-ai-avatar:not(.is-dragging):focus-visible .sonex-ai-avatar-label {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+}
+
+.sonex-ai-avatar-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.sonex-ai-avatar-sparkle {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.sonex-ai-avatar-badge {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes sonexAvatarFloat {
+        0%,
+        100% {
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+        50% {
+            transform: translate3d(0, -7px, 0) scale(1.03);
+        }
+    }
+
+    @keyframes sonexAvatarBlink {
+        0%,
+        44%,
+        48%,
+        92%,
+        96%,
+        100% {
+            transform: scaleY(1);
+        }
+        46%,
+        94% {
+            transform: scaleY(0.12);
+        }
+    }
+
+    @keyframes sonexAvatarSparkle {
+        0%,
+        100% {
+            transform: rotate(0deg) scale(1);
+        }
+        50% {
+            transform: rotate(18deg) scale(1.16);
+        }
+    }
+
+    .sonex-ai-avatar:not(.is-dragging) .sonex-ai-avatar-float {
+        animation: sonexAvatarFloat 3.8s ease-in-out infinite;
+    }
+
+    .sonex-ai-avatar-eye {
+        animation: sonexAvatarBlink 5.2s ease-in-out infinite;
+    }
+
+    .sonex-ai-avatar-sparkle {
+        animation: sonexAvatarSparkle 2.8s ease-in-out infinite;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .sonex-ai-avatar {
+        right: 16px;
+        bottom: 16px;
+    }
+
+    .sonex-ai-avatar-shell {
+        width: 60px;
+        height: 60px;
+    }
+
+    .sonex-ai-avatar-label {
+        display: none;
     }
 }

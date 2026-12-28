@@ -1,7 +1,7 @@
 {{-- Antrean Optimistic Bubble dengan Animasi Loading saat Mengirim Chat / Foto / Video / Dokumen --}}
 <template x-for="item in pendingOutgoingQueue" :key="item.clientId">
     <div class="flex justify-end" aria-live="polite">
-        <div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-zinc-950/90 px-3.5 py-2.5 text-white shadow-2xs">
+        <div class="max-w-[85%] rounded-2xl rounded-tr-sm border-2 border-[#1C1B1B] bg-[#1C1B1B]/95 px-3.5 py-2.5 text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]">
             <template x-if="item.replyTo">
                 <div class="mb-2 rounded-lg border-l-2 border-zinc-400 bg-white/10 px-2.5 py-1.5 text-[11px]">
                     <p class="font-semibold text-zinc-200" x-text="item.replyTo.senderName"></p>
