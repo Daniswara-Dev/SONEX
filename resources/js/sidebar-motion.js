@@ -11,6 +11,20 @@ const WIDTH_COLLAPSED = 70;
 const WIDTH_EXPANDED = 240;
 export const SIDEBAR_STORAGE_KEY = 'sonex_sidebar_expanded';
 
+// Always include complementary viewport queries so gsap.matchMedia() ALWAYS executes
+// its callback at every screen width (otherwise GSAP skips the callback when all conditions are false).
+export const SIDEBAR_MEDIA_QUERIES = Object.freeze({
+    isDesktop: '(min-width: 1024px)',
+    isMobile: '(max-width: 1023.98px)',
+    reduceMotion: '(prefers-reduced-motion: reduce)',
+});
+
+export const SOLVE_DRAWER_MEDIA_QUERIES = Object.freeze({
+    isXl: '(min-width: 1280px)',
+    isCompact: '(max-width: 1279.98px)',
+    reduceMotion: '(prefers-reduced-motion: reduce)',
+});
+
 let activeSidebarMm = null;
 let activeAside = null;
 let lastActiveNavOffsetTop = null;
@@ -296,10 +310,7 @@ export function initSidebarMotion() {
     activeSidebarMm = gsap.matchMedia();
 
     activeSidebarMm.add(
-        {
-            isDesktop: '(min-width: 1024px)',
-            reduceMotion: '(prefers-reduced-motion: reduce)',
-        },
+        SIDEBAR_MEDIA_QUERIES,
         (context) => {
             const { isDesktop, reduceMotion } = context.conditions;
             const cleanups = [];
@@ -577,10 +588,7 @@ export function initSolveDrawerMotion() {
     activeSolveMm = gsap.matchMedia();
 
     activeSolveMm.add(
-        {
-            isXl: '(min-width: 1280px)',
-            reduceMotion: '(prefers-reduced-motion: reduce)',
-        },
+        SOLVE_DRAWER_MEDIA_QUERIES,
         (context) => {
             const { isXl, reduceMotion } = context.conditions;
             const DESKTOP_WIDTH = 400; // 396px card + 4px hard ink shadow clearance
@@ -590,11 +598,19 @@ export function initSolveDrawerMotion() {
 
             const setClosedState = () => {
                 if (isXl) {
-                    gsap.set(drawer, { width: 0, marginRight: 0, x: 0, xPercent: 0, pointerEvents: 'none' });
+                    gsap.set(drawer, {
+                        width: 0,
+                        marginRight: 0,
+                        x: 0,
+                        xPercent: 0,
+                        autoAlpha: 1,
+                        pointerEvents: 'none',
+                    });
                     gsap.set(card, { autoAlpha: 0, x: 28, scale: 0.985, transformOrigin: 'right center' });
                 } else {
-                    gsap.set(drawer, { clearProps: 'width,marginRight,x', xPercent: 100, pointerEvents: 'none' });
-                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                    gsap.set(drawer, { clearProps: 'width,marginRight' });
+                    gsap.set(drawer, { x: 0, xPercent: 100, autoAlpha: 0, pointerEvents: 'none' });
+                    gsap.set(card, { clearProps: 'transform,opacity,visibility' });
                 }
                 if (innerSections.length > 0) {
                     gsap.set(innerSections, { autoAlpha: 0, y: 0 });
@@ -608,12 +624,15 @@ export function initSolveDrawerMotion() {
                         marginRight: DESKTOP_MARGIN_RIGHT,
                         x: 0,
                         xPercent: 0,
+                        autoAlpha: 1,
                         pointerEvents: 'auto',
                     });
                     gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                    gsap.set(card, { clearProps: 'transform' });
                 } else {
-                    gsap.set(drawer, { clearProps: 'width,marginRight,x', xPercent: 0, pointerEvents: 'auto' });
-                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                    gsap.set(drawer, { clearProps: 'width,marginRight' });
+                    gsap.set(drawer, { x: 0, xPercent: 0, autoAlpha: 1, pointerEvents: 'auto' });
+                    gsap.set(card, { clearProps: 'transform,opacity,visibility' });
                 }
                 if (innerSections.length > 0) {
                     gsap.set(innerSections, { clearProps: 'transform,opacity,visibility' });
@@ -667,6 +686,7 @@ export function initSolveDrawerMotion() {
                 activeTl = tl;
 
                 if (isXl) {
+                    gsap.set(drawer, { autoAlpha: 1, x: 0, xPercent: 0 });
                     if (open) {
                         const cardOpacity = Number(gsap.getProperty(card, 'opacity')) || 0;
                         if (cardOpacity < 0.05) {
@@ -766,6 +786,8 @@ export function initSolveDrawerMotion() {
                         );
                     }
                 } else if (open) {
+                    gsap.set(drawer, { clearProps: 'width,marginRight' });
+                    gsap.set(drawer, { autoAlpha: 1 });
                     gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
                     if (header) {
                         gsap.set(header, { autoAlpha: 0, y: -6 });
@@ -777,6 +799,7 @@ export function initSolveDrawerMotion() {
                     tl.addLabel('open', 0).to(
                         drawer,
                         {
+                            x: 0,
                             xPercent: 0,
                             duration: 0.42,
                             ease: SOLVE_OPEN_EASE,
@@ -794,6 +817,7 @@ export function initSolveDrawerMotion() {
                     tl.addLabel('close', 0).to(
                         drawer,
                         {
+                            x: 0,
                             xPercent: 100,
                             duration: 0.32,
                             ease: SOLVE_CLOSE_EASE,
@@ -812,6 +836,10 @@ export function initSolveDrawerMotion() {
             return () => {
                 window.removeEventListener('sonex:solve-drawer-before-toggle', onToggle);
                 activeTl?.kill();
+                activeTl = null;
+                gsap.killTweensOf([drawer, card, ...innerSections]);
+                drawer.style.willChange = '';
+                card.style.willChange = '';
             };
         },
         drawer,
