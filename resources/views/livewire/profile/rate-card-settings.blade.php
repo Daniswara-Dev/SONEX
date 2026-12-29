@@ -1,5 +1,5 @@
 <div class="mx-auto max-w-4xl space-y-6">
-    <div data-aos="fade-up" data-aos-duration="600">
+    <div>
         <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
             Profil Freelancer &amp; Engine Pricing
         </span>
@@ -11,7 +11,7 @@
 
     <x-toast />
 
-    <form wire:submit="save" data-aos="fade-up" data-aos-duration="600" class="neo-card space-y-6 rounded-3xl p-5 sm:p-7">
+    <form wire:submit="save" class="neo-card space-y-6 rounded-3xl p-5 sm:p-7">
         {{-- Profil Dasar --}}
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
@@ -244,27 +244,27 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-                    <select wire:model.live="sim_task_type" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
+                    <select wire:key="sim-task-type-{{ $activePreset }}" wire:model.live="sim_task_type" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
                         @foreach ($categoryDefinitions as $catKey => $catMeta)
-                            <option value="{{ $catKey }}">{{ $catMeta['label'] }}</option>
+                            <option wire:key="sim-cat-{{ $catKey }}" value="{{ $catKey }}" @selected($sim_task_type === $catKey)>{{ $catMeta['label'] }}</option>
                         @endforeach
                     </select>
-                    <select wire:model.live="sim_task_scope" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
-                        <option value="narrow">Scope: Terbatas (0.85×)</option>
-                        <option value="standard">Scope: Standar (1.0×)</option>
-                        <option value="broad">Scope: Luas (1.35×)</option>
+                    <select wire:key="sim-task-scope" wire:model.live="sim_task_scope" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
+                        <option value="narrow" @selected($sim_task_scope === 'narrow')>Scope: Terbatas (0.85×)</option>
+                        <option value="standard" @selected($sim_task_scope === 'standard')>Scope: Standar (1.0×)</option>
+                        <option value="broad" @selected($sim_task_scope === 'broad')>Scope: Luas (1.35×)</option>
                     </select>
-                    <select wire:model.live="sim_complexity" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
-                        <option value="low">Kompleksitas: Low</option>
-                        <option value="medium">Kompleksitas: Medium</option>
-                        <option value="high">Kompleksitas: High</option>
+                    <select wire:key="sim-complexity" wire:model.live="sim_complexity" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
+                        <option value="low" @selected($sim_complexity === 'low')>Kompleksitas: Low</option>
+                        <option value="medium" @selected($sim_complexity === 'medium')>Kompleksitas: Medium</option>
+                        <option value="high" @selected($sim_complexity === 'high')>Kompleksitas: High</option>
                     </select>
-                    <select wire:model.live="sim_effort_band" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
-                        <option value="xs">Effort: Ringan (≤2 jam)</option>
-                        <option value="s">Effort: Kecil (~½ hari)</option>
-                        <option value="m">Effort: Menengah (~1 hari)</option>
-                        <option value="l">Effort: Besar (~2 hari)</option>
-                        <option value="xl">Effort: Multi-hari (4+ hari)</option>
+                    <select wire:key="sim-effort-band" wire:model.live="sim_effort_band" class="neo-input-sm rounded-xl px-2.5 py-2 text-xs font-bold">
+                        <option value="xs" @selected($sim_effort_band === 'xs')>Effort: Ringan (≤2 jam)</option>
+                        <option value="s" @selected($sim_effort_band === 's')>Effort: Kecil (~½ hari)</option>
+                        <option value="m" @selected($sim_effort_band === 'm')>Effort: Menengah (~1 hari)</option>
+                        <option value="l" @selected($sim_effort_band === 'l')>Effort: Besar (~2 hari)</option>
+                        <option value="xl" @selected($sim_effort_band === 'xl')>Effort: Multi-hari (4+ hari)</option>
                     </select>
                 </div>
 
