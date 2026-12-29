@@ -1,11 +1,11 @@
-<div class="mx-auto max-w-5xl space-y-6">
-    <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+<div data-sonex-projects="intake" class="mx-auto max-w-5xl space-y-6">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
-            <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
+            <span data-gsap-hero-item data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                 Modul 1 · Smart Brief Audit
             </span>
-            <h2 class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
-            <p class="mt-1 text-sm font-medium text-[#77716C]">
+            <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
+            <p data-gsap-hero-item data-projects-reveal class="mt-1 text-sm font-medium text-[#77716C]">
                 Paste chat kesepakatan atau unggah PDF brief. AI SONEX akan mengekstrak struktur proyek, mendeteksi red flags,
                 dan menghitung skor risiko. Kamu tetap bisa mengedit semua hasil sebelum menyimpan baseline.
             </p>
@@ -13,6 +13,8 @@
 
         <a
             href="{{ route('projects.index') }}"
+            data-gsap-hero-item
+            data-projects-reveal
             class="neo-btn inline-flex shrink-0 items-center gap-2 self-start rounded-2xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6] sm:self-end"
         >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -37,7 +39,7 @@
         </div>
     @enderror
 
-    <section data-aos="fade-up" data-aos-duration="600" class="neo-card overflow-hidden rounded-3xl">
+    <section data-projects-panel="intake" data-projects-reveal class="neo-card overflow-hidden rounded-3xl">
         <div class="flex flex-wrap gap-2 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] p-3">
             <button
                 type="button"
@@ -57,7 +59,7 @@
 
         <div class="space-y-4 p-5 sm:p-6">
             @if ($mode === 'paste')
-                <div>
+                <div wire:key="intake-mode-paste" data-intake-mode-panel>
                     <label for="brief-text" class="block text-xs font-extrabold tracking-wide text-[#4D4844] uppercase">Teks chat / kesepakatan awal</label>
                     <textarea
                         id="brief-text"
@@ -69,7 +71,7 @@
                     @error('briefText') <p class="mt-1.5 text-xs font-bold text-[#C93A2B]">{{ $message }}</p> @enderror
                 </div>
             @else
-                <div>
+                <div wire:key="intake-mode-pdf" data-intake-mode-panel>
                     <label for="brief-pdf" class="block text-xs font-extrabold tracking-wide text-[#4D4844] uppercase">File PDF brief / kontrak</label>
                     <div class="mt-2 rounded-2xl border-2 border-dashed border-[#1C1B1B] bg-[#FFFBF4] p-5 transition hover:bg-[#FFF5D6]/55">
                         <div class="flex flex-col items-center justify-center gap-3 py-2 text-center sm:flex-row sm:justify-start sm:text-left">
@@ -156,7 +158,7 @@
             };
         @endphp
 
-        <section class="neo-card space-y-5 rounded-3xl p-5 sm:p-6">
+        <section data-intake-audit-result class="neo-card space-y-5 rounded-3xl p-5 sm:p-6">
             <div class="flex flex-col gap-3 border-b-2 border-[#1C1B1B]/12 pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <span class="inline-flex rounded-lg border-2 border-[#1C1B1B] bg-[#E5F4F2] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase">
@@ -166,7 +168,7 @@
                     <p class="mt-1 text-xs font-medium text-[#77716C]">Semua field di bawah bisa kamu ubah manual. Skor risiko menentukan level: 0–34 aman, 35–64 waspada, 65–100 berisiko tinggi.</p>
                 </div>
                 @if ($risk)
-                    <span class="inline-flex shrink-0 items-center rounded-xl border-2 border-[#1C1B1B] px-3 py-1.5 text-xs font-black tabular-nums shadow-[2px_2px_0_#1C1B1B] {{ $riskNeoBadge }}">
+                    <span data-intake-risk-badge class="inline-flex shrink-0 items-center rounded-xl border-2 border-[#1C1B1B] px-3 py-1.5 text-xs font-black tabular-nums shadow-[2px_2px_0_#1C1B1B] {{ $riskNeoBadge }}">
                         {{ $risk->label() }} · {{ $riskScore }}/100
                     </span>
                 @endif
@@ -249,7 +251,7 @@
 
                 <div class="space-y-3">
                     @foreach ($scopeItems as $index => $item)
-                        <div class="rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] p-3.5" wire:key="scope-item-{{ $index }}">
+                        <div data-intake-scope-item class="rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] p-3.5" wire:key="scope-item-{{ $index }}">
                             <div class="flex items-start gap-3">
                                 <span class="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B] tabular-nums">{{ $index + 1 }}</span>
                                 <div class="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -284,7 +286,7 @@
                 </div>
 
                 @forelse ($redFlags as $index => $flag)
-                    <div class="rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 shadow-[2px_2px_0_#1C1B1B]" wire:key="red-flag-{{ $index }}">
+                    <div data-intake-red-flag class="rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 shadow-[2px_2px_0_#1C1B1B]" wire:key="red-flag-{{ $index }}">
                         <div class="flex items-start gap-3">
                             <div class="grid flex-1 grid-cols-1 gap-2.5 sm:grid-cols-4">
                                 <div class="sm:col-span-3">
