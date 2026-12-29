@@ -230,8 +230,8 @@ export function canInterruptGesture(currentGesture = 'idle', nextGesture = 'idle
 export function computeCenterPopTransform({
     rectLeft = 0,
     rectTop = 0,
-    rectWidth = 68,
-    rectHeight = 68,
+    rectWidth = 88,
+    rectHeight = 88,
     viewportWidth = 1280,
     viewportHeight = 720,
 } = {}) {
@@ -261,8 +261,8 @@ export function formatAvatarWelcomeGreeting(rawName = '') {
 export function clampAvatarPosition({
     left,
     top,
-    width = 68,
-    height = 68,
+    width = 88,
+    height = 88,
     viewportWidth = 1280,
     viewportHeight = 720,
     margin = DEFAULT_MARGIN,
@@ -366,8 +366,8 @@ export function initAiAvatar() {
     const getSize = () => {
         const rect = avatar.getBoundingClientRect();
         return {
-            width: rect.width || (window.innerWidth < 640 ? 60 : 68),
-            height: rect.height || (window.innerWidth < 640 ? 60 : 68),
+            width: rect.width || (window.innerWidth < 640 ? 78 : 88),
+            height: rect.height || (window.innerWidth < 640 ? 78 : 88),
         };
     };
 
@@ -658,8 +658,8 @@ export function initAiAvatar() {
         const { deltaX, deltaY, scale } = computeCenterPopTransform({
             rectLeft: rect.left,
             rectTop: rect.top,
-            rectWidth: rect.width || 68,
-            rectHeight: rect.height || 68,
+            rectWidth: rect.width || (window.innerWidth < 640 ? 78 : 88),
+            rectHeight: rect.height || (window.innerWidth < 640 ? 78 : 88),
             viewportWidth: window.innerWidth,
             viewportHeight: window.innerHeight,
         });

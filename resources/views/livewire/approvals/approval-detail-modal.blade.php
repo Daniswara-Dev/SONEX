@@ -84,7 +84,7 @@
                     </div>
 
                     {{-- Scrollable Modal Body --}}
-                    <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+                    <div data-lenis-prevent class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
                     {{-- Alerts --}}
                     @if (session('status'))
                 <div class="neo-card-sm mx-5 mt-4 rounded-2xl bg-[#E5F4F2] px-4 py-3 text-sm font-bold text-[#1C1B1B]">

@@ -46,8 +46,8 @@
             try {
                 var st = Number(sessionStorage.getItem('sonex_sidebar_transition') || 0);
                 if (st && Date.now() - st < 10000) {
-                    var sd = sessionStorage.getItem('sonex_sidebar_transition_dir') === '-1' ? '-14px' : '16px';
-                    d.style.setProperty('--sonex-page-enter-y', sd);
+                    var sd = sessionStorage.getItem('sonex_sidebar_transition_dir') === '-1' ? '-56px' : '56px';
+                    d.style.setProperty('--sonex-page-enter-x', sd);
                     d.dataset.sidebarTransition = 'in';
                 }
             } catch (_) {}
@@ -73,14 +73,14 @@
             window.setTimeout(function () {
                 if (!window.__sonexWorkspaceReady) {
                     delete d.dataset.sidebarTransition;
-                    d.style.removeProperty('--sonex-page-enter-y');
+                    d.style.removeProperty('--sonex-page-enter-x');
                     d.dataset.dashboardReady = 'true';
                 }
             }, 2500);
             try {
                 var ap = JSON.parse(localStorage.getItem('sonex_ai_avatar_pos') || 'null');
                 if (ap && typeof ap.left === 'number' && typeof ap.top === 'number' && isFinite(ap.left) && isFinite(ap.top)) {
-                    var aw = window.innerWidth < 640 ? 60 : 68;
+                    var aw = window.innerWidth < 640 ? 78 : 88;
                     var maxL = Math.max(12, window.innerWidth - aw - 12);
                     var maxT = Math.max(12, window.innerHeight - aw - 12);
                     var al = Math.round(Math.max(12, Math.min(ap.left, maxL)));
@@ -115,16 +115,12 @@
         @media (prefers-reduced-motion: no-preference) {
             html.sonex-js[data-sidebar-transition='in'] [data-sonex-main] {
                 opacity: 0;
-                transform: translateY(var(--sonex-page-enter-y, 16px));
-            }
-            html.sonex-js[data-sidebar-transition='in'] [data-sonex-main]:has([data-sonex-dashboard]) {
-                opacity: 1;
-                transform: translateY(var(--sonex-page-enter-y, 16px));
+                transform: translate3d(var(--sonex-page-enter-x, 56px), 0, 0);
             }
             html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
                 opacity: 0;
                 visibility: hidden;
-                transform: translate3d(0, 16px, 0);
+                transform: translate3d(0, 14px, 0);
             }
         }
     </style>
@@ -168,7 +164,16 @@
     }"
     @keydown.escape.window="setSolveDrawer(false); userPopoverOpen = false; mobileMenuOpen = false;"
 >
-    <div class="min-h-full overflow-x-clip lg:flex">
+    {{-- Three.js 3D Space × Neubrutalism Background (persistent singleton canvas behind all workspace UI) --}}
+    <div
+        id="sonex-three-bg"
+        data-sonex-three-bg
+        wire:ignore
+        aria-hidden="true"
+        class="sonex-three-bg pointer-events-none fixed inset-0 z-0 overflow-hidden"
+    ></div>
+
+    <div class="relative z-10 min-h-full overflow-x-clip lg:flex">
         {{-- Mobile Sidebar Overlay --}}
         <div
             x-show="mobileMenuOpen"
@@ -593,6 +598,7 @@
             <aside
                 x-cloak
                 data-solve-drawer
+                data-lenis-prevent
                 aria-label="Panel Asisten AI Solve"
                 :aria-hidden="!solveDrawerOpen"
                 :inert="!solveDrawerOpen"

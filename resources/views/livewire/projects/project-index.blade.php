@@ -1,6 +1,6 @@
 <div class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
-    {{-- Dekorasi Luar Angkasa Halus (selaras Dashboard & Login) --}}
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
+    {{-- Fallback dekorasi statis (otomatis disembunyikan saat Three.js 3D WebGL aktif) --}}
+    <div data-sonex-bg-fallback aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
         <div class="sonex-space-item sonex-float opacity-75" style="top: 6px; right: 240px;">
             <span class="sonex-space-star text-[24px]">✦</span>
         </div>
@@ -10,7 +10,7 @@
     </div>
 
     <div class="relative z-10 space-y-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
                 <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                     Manajemen Proyek
@@ -36,7 +36,7 @@
         <x-toast />
 
         {{-- Filter Card --}}
-        <div class="neo-card rounded-3xl p-4 sm:p-5">
+        <div data-aos="fade-up" data-aos-duration="600" class="neo-card rounded-3xl p-4 sm:p-5">
             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="lg:col-span-2">
                     <label for="search" class="block text-xs font-extrabold tracking-wide text-[#4D4844] uppercase">Cari proyek / klien</label>
@@ -90,6 +90,8 @@
 
         {{-- List Card --}}
         <div
+            data-aos="fade-up"
+            data-aos-duration="600"
             class="neo-card overflow-hidden rounded-3xl transition-opacity duration-150"
             wire:loading.class="opacity-60"
             wire:target="search,status,riskLevel,resetFilters"

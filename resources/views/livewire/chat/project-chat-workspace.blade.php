@@ -39,6 +39,8 @@
             :style="gridStyle"
             :data-right-panel="rightPanelOpen ? 'open' : 'closed'"
             :data-resizing="isResizing ? 'true' : 'false'"
+            data-aos="fade-up"
+            data-aos-duration="600"
             class="sonex-chat-grid grid grid-cols-1 gap-4"
         >
             {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK --}}
@@ -60,7 +62,7 @@
                     </div>
                 </div>
 
-                <div class="flex-1 divide-y-2 divide-[#1C1B1B]/10 overflow-y-auto">
+                <div data-lenis-prevent class="flex-1 divide-y-2 divide-[#1C1B1B]/10 overflow-y-auto">
                     @forelse ($projects as $item)
                         @php
                             $isSelected = $activeProject && $activeProject->id === $item->id;
@@ -346,6 +348,7 @@
                     >
                         <div
                             x-ref="scrollBox"
+                            data-lenis-prevent
                             @scroll.passive="onScroll()"
                             class="h-full space-y-3 overflow-y-auto p-4"
                         >
@@ -806,7 +809,7 @@
                             />
                         </div>
                     @elseif ($rightTab === 'radar')
-                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                        <div data-lenis-prevent class="flex-1 space-y-4 overflow-y-auto p-4">
                             <div data-chat-stagger-item class="flex items-center justify-between rounded-2xl border-2 border-[#1C1B1B] bg-[#E5F4F2] px-3.5 py-2.5 text-xs">
                                 <span class="font-extrabold text-[#1C1B1B]">Auto-Masking PII sebelum analisis</span>
                                 <input type="checkbox" wire:model="maskPii" class="h-4 w-4 rounded border-2 border-[#1C1B1B] accent-[#60B2AB]">
@@ -895,7 +898,7 @@
                         </div>
                     @else
                         {{-- TAB 3: CHECKLIST DELIVERABLE (SINKRON KE PORTAL KLIEN) + LIVE AGENT TRACE --}}
-                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
+                        <div data-lenis-prevent class="flex-1 space-y-4 overflow-y-auto p-4">
                             <div data-chat-stagger-item class="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
                                 <div class="flex items-center justify-between">
                                     <div>

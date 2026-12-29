@@ -2,6 +2,8 @@
     @if (! $embedded)
         x-data="sonexSolveSidebar()"
         x-on:keydown.escape.window="closeConversationMenu(); closeRenameModal(); mobileOpen = false;"
+        data-aos="fade-up"
+        data-aos-duration="600"
     @endif
     class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'neo-card mx-auto flex h-[calc(100vh-8.25rem)] min-h-[580px] w-full max-w-[1440px] overflow-hidden rounded-3xl' }}"
 >
@@ -93,7 +95,7 @@
                 </div>
 
                 {{-- Daftar Pinned & Recents --}}
-                <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+                <div data-lenis-prevent class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
                     @if ($pinnedConversations->isNotEmpty())
                         <div x-ref="pinnedSection" class="mt-2">
                             <p class="px-2.5 pb-1 text-[10px] font-black tracking-wider text-[#77716C] uppercase">Pinned</p>
@@ -455,6 +457,7 @@
         <div class="relative min-h-0 flex-1">
             <div
                 x-ref="scrollBox"
+                data-lenis-prevent
                 @scroll.passive="onScroll()"
                 class="h-full space-y-3.5 overflow-y-auto p-4 {{ ! $embedded ? 'mx-auto w-full max-w-3xl px-5' : '' }}"
             >

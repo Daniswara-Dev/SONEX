@@ -1,55 +1,58 @@
-import { animate, hover, inView, press, stagger } from 'motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export const MOTION_EASE = [0.22, 1, 0.36, 1];
 export const MOTION_EASE_EXIT = [0.4, 0, 0.9, 0.55];
+export const MOTION_EASE_GSAP = 'power3.out';
+export const MOTION_EASE_INOUT = 'power3.inOut';
+export const MOTION_EASE_MOMENTUM = 'expo.out';
+export const MOTION_EASE_POP = 'back.out(1.3)';
 
 export const MOTION_SPRING_SMOOTH = {
-    type: 'spring',
-    stiffness: 130,
-    damping: 24,
-    mass: 1,
+    type: 'gsap',
+    ease: MOTION_EASE_GSAP,
+    duration: 0.65,
 };
 
 export const MOTION_SPRING_BUTTON = {
-    type: 'spring',
-    stiffness: 280,
-    damping: 18,
-    mass: 0.9,
+    type: 'gsap',
+    ease: MOTION_EASE_GSAP,
+    duration: 0.24,
 };
 
 export const MOTION_SPRING_CARD = {
-    type: 'spring',
-    stiffness: 220,
-    damping: 22,
-    mass: 0.95,
+    type: 'gsap',
+    ease: MOTION_EASE_GSAP,
+    duration: 0.28,
 };
 
 export const MOTION_SPRING_ICON = {
-    type: 'spring',
-    stiffness: 320,
-    damping: 16,
-    mass: 0.8,
+    type: 'gsap',
+    ease: MOTION_EASE_POP,
+    duration: 0.3,
 };
 
 export const MOTION_SPRING_TAB = {
-    type: 'spring',
-    stiffness: 240,
-    damping: 26,
-    mass: 0.9,
+    type: 'gsap',
+    ease: MOTION_EASE_INOUT,
+    duration: 0.62,
 };
 
 export const MOTION_DURATIONS = {
-    pageExit: 0.85,
-    pageEnter: 0.85,
-    modal: 0.72,
-    drawer: 0.78,
-    dropdown: 0.55,
-    tab: 0.62,
-    card: 0.66,
+    workspaceTransition: 0.8,
+    pageExit: 0.35,
+    pageEnter: 0.55,
+    modal: 0.68,
+    drawer: 0.76,
+    dropdown: 0.48,
+    tab: 0.58,
+    card: 0.68,
     scrollReveal: 0.7,
-    chatMsg: 0.52,
-    button: 0.28,
-    icon: 0.34,
+    chatMsg: 0.46,
+    button: 0.24,
+    icon: 0.3,
     stagger: 0.06,
 };
 
@@ -57,6 +60,7 @@ const EXCLUDED_SELECTOR =
     '.sonex-ai-avatar, [data-sonex-ai-avatar], [data-sonex-welcome-screen], [data-sonex-ghost], [data-auth-card], .auth-card';
 
 const activeCleanups = [];
+let activeCtx = null;
 let mutationObserver = null;
 let livewireHookBound = false;
 let initializedScope = null;
@@ -112,7 +116,7 @@ export function parseStatCounterText(rawText = '') {
     const prefix = match[1] || '';
     const digits = match[2].replace(/\./g, '');
     const suffix = match[3] || '';
-    // Avoid animating ratios/dates/times like "12/20", "14:30", or decimals like "2.5 jam"
+    // Avoid animating ratios/dates/times like "12/20", "14:30", or percentages
     if (/^[/:,\d]/.test(suffix.trim()) || suffix.includes('%')) {
         return null;
     }
@@ -157,50 +161,85 @@ export function bindButtonReactions(scope) {
             btn.getAttribute('aria-label')?.toLowerCase().includes('tutup') ||
             btn.classList.contains('hover:bg-[#FFE8E3]');
 
-        const stopHover = hover(btn, (target) => {
-            if (!shouldAnimateElement(target)) {
-                return undefined;
-            }
-            const hoverAnim = animate(
-                target,
-                { y: -2, scale: 1.018 },
-                { ...MOTION_SPRING_BUTTON },
-            );
-            if (icon) {
-                animate(
-                    icon,
-                    isDangerOrClose ? { rotate: 90, scale: 1.08 } : { x: 1.5, scale: 1.08 },
-                    { ...MOTION_SPRING_ICON },
-                );
-            }
-            return () => {
-                hoverAnim.stop?.();
-                animate(target, { y: 0, scale: 1 }, { ...MOTION_SPRING_BUTTON });
-                if (icon) {
-                    animate(icon, { x: 0, rotate: 0, scale: 1 }, { ...MOTION_SPRING_ICON });
-                }
-            };
-        });
+        const yTo = gsap.quickTo(btn, 'y', { duration: 0.24, ease: MOTION_EASE_GSAP });
+        const scaleTo = gsap.quickTo(btn, 'scale', { duration: 0.24, ease: MOTION_EASE_GSAP });
+        const iconX = icon ? gsap.quickTo(icon, 'x', { duration: 0.26, ease: MOTION_EASE_GSAP }) : null;
+        const iconRot = icon ? gsap.quickTo(icon, 'rotation', { duration: 0.28, ease: MOTION_EASE_POP }) : null;
+        const iconScale = icon ? gsap.quickTo(icon, 'scale', { duration: 0.26, ease: MOTION_EASE_POP }) : null;
 
-        const stopPress = press(btn, (target) => {
-            if (!shouldAnimateElement(target)) {
-                return undefined;
+        let hovered = false;
+
+        const onEnter = () => {
+            if (!shouldAnimateElement(btn)) {
+                return;
             }
-            animate(target, { y: 1.5, scale: 0.955 }, { duration: 0.12, ease: MOTION_EASE });
-            if (icon) {
-                animate(icon, { scale: 0.92 }, { duration: 0.12, ease: MOTION_EASE });
-            }
-            return () => {
-                animate(target, { y: 0, scale: 1 }, { ...MOTION_SPRING_BUTTON });
-                if (icon) {
-                    animate(icon, { scale: 1 }, { ...MOTION_SPRING_ICON });
+            hovered = true;
+            yTo(-2);
+            scaleTo(1.018);
+            if (iconScale && iconRot && iconX) {
+                if (isDangerOrClose) {
+                    iconRot(90);
+                    iconScale(1.08);
+                } else {
+                    iconX(1.5);
+                    iconScale(1.08);
                 }
-            };
-        });
+            }
+        };
+
+        const onLeave = () => {
+            hovered = false;
+            yTo(0);
+            scaleTo(1);
+            if (iconScale && iconRot && iconX) {
+                iconX(0);
+                iconRot(0);
+                iconScale(1);
+            }
+        };
+
+        const onDown = () => {
+            if (!shouldAnimateElement(btn)) {
+                return;
+            }
+            gsap.to(btn, { y: 1.5, scale: 0.955, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
+            if (icon) {
+                gsap.to(icon, { scale: 0.92, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
+            }
+        };
+
+        const onUp = () => {
+            if (hovered) {
+                yTo(-2);
+                scaleTo(1.018);
+                if (iconScale) {
+                    iconScale(1.08);
+                }
+            } else {
+                yTo(0);
+                scaleTo(1);
+                if (iconScale) {
+                    iconScale(1);
+                }
+            }
+        };
+
+        btn.addEventListener('pointerenter', onEnter);
+        btn.addEventListener('pointerleave', onLeave);
+        btn.addEventListener('pointerdown', onDown);
+        btn.addEventListener('pointerup', onUp);
+        btn.addEventListener('pointercancel', onLeave);
 
         activeCleanups.push(() => {
-            stopHover();
-            stopPress();
+            btn.removeEventListener('pointerenter', onEnter);
+            btn.removeEventListener('pointerleave', onLeave);
+            btn.removeEventListener('pointerdown', onDown);
+            btn.removeEventListener('pointerup', onUp);
+            btn.removeEventListener('pointercancel', onLeave);
+            gsap.killTweensOf(btn);
+            if (icon) {
+                gsap.killTweensOf(icon);
+            }
             delete btn.dataset.motionBtnBound;
             delete btn.dataset.motionBound;
         });
@@ -227,23 +266,49 @@ export function bindCardReactions(scope) {
         card.dataset.motionCardBound = '1';
         card.dataset.motionBound = '1';
 
-        const stopHover = hover(card, (target) => {
-            animate(target, { y: -4, scale: 1.008 }, { ...MOTION_SPRING_CARD });
-            return () => {
-                animate(target, { y: 0, scale: 1 }, { ...MOTION_SPRING_CARD });
-            };
-        });
+        const yTo = gsap.quickTo(card, 'y', { duration: 0.28, ease: MOTION_EASE_GSAP });
+        const scaleTo = gsap.quickTo(card, 'scale', { duration: 0.28, ease: MOTION_EASE_GSAP });
+        let hovered = false;
 
-        const stopPress = press(card, (target) => {
-            animate(target, { y: 1, scale: 0.986 }, { duration: 0.12, ease: MOTION_EASE });
-            return () => {
-                animate(target, { y: 0, scale: 1 }, { ...MOTION_SPRING_CARD });
-            };
-        });
+        const onEnter = () => {
+            hovered = true;
+            yTo(-4);
+            scaleTo(1.008);
+        };
+
+        const onLeave = () => {
+            hovered = false;
+            yTo(0);
+            scaleTo(1);
+        };
+
+        const onDown = () => {
+            gsap.to(card, { y: 1, scale: 0.988, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
+        };
+
+        const onUp = () => {
+            if (hovered) {
+                yTo(-4);
+                scaleTo(1.008);
+            } else {
+                yTo(0);
+                scaleTo(1);
+            }
+        };
+
+        card.addEventListener('pointerenter', onEnter);
+        card.addEventListener('pointerleave', onLeave);
+        card.addEventListener('pointerdown', onDown);
+        card.addEventListener('pointerup', onUp);
+        card.addEventListener('pointercancel', onLeave);
 
         activeCleanups.push(() => {
-            stopHover();
-            stopPress();
+            card.removeEventListener('pointerenter', onEnter);
+            card.removeEventListener('pointerleave', onLeave);
+            card.removeEventListener('pointerdown', onDown);
+            card.removeEventListener('pointerup', onUp);
+            card.removeEventListener('pointercancel', onLeave);
+            gsap.killTweensOf(card);
             delete card.dataset.motionCardBound;
             delete card.dataset.motionBound;
         });
@@ -263,20 +328,20 @@ export function bindInputReactions(scope) {
         input.dataset.motionInputBound = '1';
 
         const onFocus = () => {
-            animate(input, { y: -1, scale: 1.004 }, { ...MOTION_SPRING_BUTTON });
+            gsap.to(input, { y: -1, duration: 0.22, ease: 'power2.out', overwrite: 'auto' });
             const wrapper = input.closest('div');
             const label = wrapper?.querySelector('label');
             if (label && shouldAnimateElement(label)) {
-                animate(label, { x: 2 }, { duration: 0.24, ease: MOTION_EASE });
+                gsap.to(label, { x: 2, duration: 0.24, ease: 'power2.out', overwrite: 'auto' });
             }
         };
 
         const onBlur = () => {
-            animate(input, { y: 0, scale: 1 }, { ...MOTION_SPRING_BUTTON });
+            gsap.to(input, { y: 0, duration: 0.22, ease: 'power2.out', overwrite: 'auto', clearProps: 'transform' });
             const wrapper = input.closest('div');
             const label = wrapper?.querySelector('label');
             if (label && shouldAnimateElement(label)) {
-                animate(label, { x: 0 }, { duration: 0.22, ease: MOTION_EASE });
+                gsap.to(label, { x: 0, duration: 0.22, ease: 'power2.out', overwrite: 'auto', clearProps: 'transform' });
             }
         };
 
@@ -286,6 +351,7 @@ export function bindInputReactions(scope) {
         activeCleanups.push(() => {
             input.removeEventListener('focus', onFocus);
             input.removeEventListener('blur', onBlur);
+            gsap.killTweensOf(input);
             delete input.dataset.motionInputBound;
         });
     });
@@ -296,7 +362,6 @@ export function bindIconReactions(scope) {
         return;
     }
 
-    // Header brand badge & mobile menu button subtle spring reaction
     const headerButtons = scope.querySelectorAll('[data-sonex-header] button, [data-sonex-header] a');
     headerButtons.forEach((el) => {
         if (el.dataset.motionIconBound === '1' || !shouldAnimateElement(el)) {
@@ -307,14 +372,26 @@ export function bindIconReactions(scope) {
         if (!svg) {
             return;
         }
-        const stopHover = hover(el, () => {
-            animate(svg, { scale: 1.12, rotate: -6 }, { ...MOTION_SPRING_ICON });
-            return () => {
-                animate(svg, { scale: 1, rotate: 0 }, { ...MOTION_SPRING_ICON });
-            };
-        });
+
+        const scaleTo = gsap.quickTo(svg, 'scale', { duration: 0.26, ease: MOTION_EASE_POP });
+        const rotTo = gsap.quickTo(svg, 'rotation', { duration: 0.28, ease: MOTION_EASE_POP });
+
+        const onEnter = () => {
+            scaleTo(1.12);
+            rotTo(-6);
+        };
+        const onLeave = () => {
+            scaleTo(1);
+            rotTo(0);
+        };
+
+        el.addEventListener('pointerenter', onEnter);
+        el.addEventListener('pointerleave', onLeave);
+
         activeCleanups.push(() => {
-            stopHover();
+            el.removeEventListener('pointerenter', onEnter);
+            el.removeEventListener('pointerleave', onLeave);
+            gsap.killTweensOf(svg);
             delete el.dataset.motionIconBound;
         });
     });
@@ -329,11 +406,14 @@ export function bindScrollReveals(main) {
     }
 
     const candidates = Array.from(
-        main.querySelectorAll('.neo-card, .neo-card-sm, [data-motion-inview]'),
+        main.querySelectorAll('[data-motion-inview]'),
     ).filter((el) => {
         if (
             revealedElements.has(el) ||
             el.dataset?.motionRevealHandled === '1' ||
+            el.dataset?.gsapCardDone === '1' ||
+            el.hasAttribute('data-aos') ||
+            el.closest('[data-gsap-card-group]') ||
             !shouldAnimateElement(el)
         ) {
             return false;
@@ -343,38 +423,36 @@ export function bindScrollReveals(main) {
         }
         const rect = el.getBoundingClientRect();
         // STRICT ANTI-FLICKER: only scroll-reveal elements genuinely below the viewport fold
-        return rect.top >= window.innerHeight * 0.98;
+        return rect.top >= window.innerHeight * 0.96;
     });
 
     if (candidates.length === 0) {
         return;
     }
 
-    candidates.forEach((el) => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(18px)';
-    });
+    gsap.set(candidates, { autoAlpha: 0, y: 26, force3D: false });
 
-    const stopInView = inView(
-        candidates,
-        (el) => {
-            if (revealedElements.has(el)) {
-                return;
-            }
-            revealedElements.add(el);
-            animate(
-                el,
-                { opacity: [0, 1], y: [18, 0] },
-                { duration: MOTION_DURATIONS.scrollReveal, ease: MOTION_EASE },
-            ).finished?.finally?.(() => {
-                el.style.removeProperty('opacity');
-                el.style.removeProperty('transform');
+    const triggers = ScrollTrigger.batch(candidates, {
+        start: 'top 92%',
+        once: true,
+        onEnter: (batch) => {
+            batch.forEach((el) => revealedElements.add(el));
+            gsap.to(batch, {
+                autoAlpha: 1,
+                y: 0,
+                duration: MOTION_DURATIONS.scrollReveal,
+                stagger: MOTION_DURATIONS.stagger,
+                ease: MOTION_EASE_GSAP,
+                force3D: false,
+                overwrite: true,
+                clearProps: 'transform,opacity,visibility',
             });
         },
-        { amount: 0.08 },
-    );
+    });
 
-    activeCleanups.push(stopInView);
+    activeCleanups.push(() => {
+        triggers.forEach((st) => st.kill());
+    });
 }
 
 export function runStatCountUps(scope) {
@@ -386,11 +464,12 @@ export function runStatCountUps(scope) {
         '[data-motion-card="kpi"] p.tabular-nums, [data-sonex-stat], main .neo-card p.text-3xl.tabular-nums',
     );
 
+    const startDelay = window.__sonexTransitionController?.isTransitioning?.() ? 0.22 : 0;
+
     counters.forEach((el) => {
         if (countedElements.has(el) || !shouldAnimateElement(el)) {
             return;
         }
-        // Skip small captions like "Awal Rp ... · Add-on 12%"
         if (el.children.length > 0) {
             return;
         }
@@ -399,22 +478,26 @@ export function runStatCountUps(scope) {
             return;
         }
         countedElements.add(el);
-        const startText = formatStatCounterValue(parsed, 0);
-        el.textContent = startText;
+        el.textContent = formatStatCounterValue(parsed, 0);
 
-        animate(0, 1, {
-            duration: parsed.isRupiah ? 0.92 : 0.72,
-            ease: MOTION_EASE,
-            onUpdate: (progress) => {
+        const proxy = { progress: 0 };
+        const tween = gsap.to(proxy, {
+            progress: 1,
+            delay: startDelay,
+            duration: parsed.isRupiah ? 0.85 : 0.7,
+            ease: MOTION_EASE_GSAP,
+            onUpdate: () => {
                 el.textContent = formatStatCounterValue(
                     parsed,
-                    computeCountUpValue(parsed.value, progress),
+                    computeCountUpValue(parsed.value, proxy.progress),
                 );
             },
             onComplete: () => {
                 el.textContent = parsed.original;
             },
         });
+
+        activeCleanups.push(() => tween.kill());
     });
 }
 
@@ -428,21 +511,36 @@ function animateOverlayNode(node) {
             return;
         }
         node.dataset.motionModalAnimated = '1';
-        animate(
+
+        const tl = gsap.timeline();
+        tl.fromTo(
             node,
-            { opacity: [0, 1], y: [30, 0], scale: [0.94, 1] },
-            { type: 'spring', stiffness: 210, damping: 24, mass: 0.95 },
+            { autoAlpha: 0, y: 24, scale: 0.97 },
+            {
+                autoAlpha: 1,
+                y: 0,
+                scale: 1,
+                duration: MOTION_DURATIONS.modal,
+                ease: MOTION_EASE_GSAP,
+                clearProps: 'transform,opacity,visibility',
+            },
+            0,
         );
-        const items = node.querySelectorAll('section, [data-sonex-modal-item]');
+
+        const items = Array.from(node.querySelectorAll('section, [data-sonex-modal-item]')).slice(0, 8);
         if (items.length > 0) {
-            animate(
-                Array.from(items).slice(0, 8),
-                { opacity: [0, 1], y: [14, 0] },
+            tl.fromTo(
+                items,
+                { autoAlpha: 0, y: 12 },
                 {
-                    duration: 0.48,
-                    delay: stagger(0.055, { startDelay: 0.1 }),
-                    ease: MOTION_EASE,
+                    autoAlpha: 1,
+                    y: 0,
+                    duration: 0.46,
+                    stagger: 0.055,
+                    ease: MOTION_EASE_GSAP,
+                    clearProps: 'transform,opacity,visibility',
                 },
+                0.12,
             );
         }
         return;
@@ -453,15 +551,67 @@ function animateOverlayNode(node) {
             return;
         }
         node.dataset.motionModalAnimated = '1';
-        animate(node, { opacity: [0, 1] }, { duration: 0.44, ease: MOTION_EASE });
+        gsap.fromTo(
+            node,
+            { autoAlpha: 0 },
+            {
+                autoAlpha: 1,
+                duration: 0.36,
+                ease: 'power2.out',
+                clearProps: 'opacity,visibility',
+            },
+        );
+        return;
+    }
+
+    if (node.matches?.('[data-sonex-dropdown], [role="menu"]:not(.sonex-chat-scope [role="menu"])')) {
+        if (node.dataset.motionDropdownAnimated === '1') {
+            return;
+        }
+        node.dataset.motionDropdownAnimated = '1';
+        const tl = gsap.timeline();
+        tl.fromTo(
+            node,
+            { autoAlpha: 0, y: -10 },
+            {
+                autoAlpha: 1,
+                y: 0,
+                duration: MOTION_DURATIONS.dropdown,
+                ease: MOTION_EASE_GSAP,
+                clearProps: 'transform,opacity,visibility',
+            },
+            0,
+        );
+        const items = Array.from(node.querySelectorAll('[role="menuitem"], a, button')).slice(0, 10);
+        if (items.length > 0) {
+            tl.fromTo(
+                items,
+                { autoAlpha: 0, y: -6 },
+                {
+                    autoAlpha: 1,
+                    y: 0,
+                    duration: 0.34,
+                    stagger: 0.045,
+                    ease: MOTION_EASE_GSAP,
+                    clearProps: 'transform,opacity,visibility',
+                },
+                0.06,
+            );
+        }
         return;
     }
 
     if (node.matches?.('[role="status"].neo-card, [role="alert"].neo-card')) {
-        animate(
+        gsap.fromTo(
             node,
-            { opacity: [0, 1], y: [-14, 0], scale: [0.95, 1] },
-            { ...MOTION_SPRING_BUTTON },
+            { autoAlpha: 0, y: -14 },
+            {
+                autoAlpha: 1,
+                y: 0,
+                duration: 0.44,
+                ease: MOTION_EASE_GSAP,
+                clearProps: 'transform,opacity,visibility',
+            },
         );
     }
 }
@@ -476,10 +626,10 @@ function observeBadgeChanges(scope) {
         const prev = badgeTextCache.get(badge);
         badgeTextCache.set(badge, text);
         if (prev !== undefined && prev !== text && shouldAnimateElement(badge)) {
-            animate(
+            gsap.fromTo(
                 badge,
-                { scale: [1, 1.32, 0.92, 1] },
-                { duration: 0.44, ease: MOTION_EASE },
+                { scale: 0.84 },
+                { scale: 1, duration: 0.38, ease: MOTION_EASE_POP, clearProps: 'transform' },
             );
         }
     });
@@ -491,6 +641,10 @@ function bindDynamicObserver() {
     }
 
     mutationObserver = new MutationObserver((mutations) => {
+        // Never fire component entrance animations mid-page-swap
+        if (window.__sonexTransitionController?.getState?.() === 'exiting') {
+            return;
+        }
         let shouldRebind = false;
         for (const mutation of mutations) {
             if (mutation.type !== 'childList' || !mutation.addedNodes?.length) {
@@ -504,7 +658,7 @@ function bindDynamicObserver() {
                     continue;
                 }
                 animateOverlayNode(node);
-                node.querySelectorAll?.('[data-sonex-modal-card], [data-sonex-modal-backdrop]').forEach(
+                node.querySelectorAll?.('[data-sonex-modal-card], [data-sonex-modal-backdrop], [data-sonex-dropdown]').forEach(
                     animateOverlayNode,
                 );
                 if (
@@ -538,6 +692,10 @@ export function cleanupMotionSystem() {
             // Ignore cleanup errors on detached nodes
         }
     }
+    if (activeCtx) {
+        activeCtx.revert();
+        activeCtx = null;
+    }
     if (mutationObserver) {
         mutationObserver.disconnect();
         mutationObserver = null;
@@ -557,18 +715,23 @@ export function initMotionSystem() {
     cleanupMotionSystem();
     initializedScope = document.body;
 
-    // Bind interactive Framer Motion (motion v15) gestures across the entire workspace
-    bindButtonReactions(document.body);
-    bindCardReactions(document.body);
-    bindInputReactions(document.body);
-    bindIconReactions(document.body);
-    bindScrollReveals(main);
-    runStatCountUps(main);
-    observeBadgeChanges(document.body);
+    activeCtx = gsap.context(() => {
+        bindButtonReactions(document.body);
+        bindCardReactions(document.body);
+        bindInputReactions(document.body);
+        bindIconReactions(document.body);
+        bindScrollReveals(main);
+        runStatCountUps(main);
+        observeBadgeChanges(document.body);
+    }, document.body);
+
     bindDynamicObserver();
 
     if (!livewireHookBound) {
         livewireHookBound = true;
+        document.addEventListener('livewire:navigating', () => {
+            cleanupMotionSystem();
+        });
         document.addEventListener('livewire:navigated', () => {
             initMotionSystem();
         });

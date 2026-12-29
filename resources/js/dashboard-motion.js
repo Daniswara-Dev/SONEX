@@ -855,15 +855,31 @@ export function initDashboardMotion() {
                 ...(opsInView ? opsPanels : []),
             ];
 
-            if (immediateReveal.length > 0) {
-                gsap.set(immediateReveal, { autoAlpha: 0, y: 16, scale: 0.985 });
-            }
+            const isWorkspaceTransition = Boolean(
+                window.__sonexTransitionController?.isTransitioning?.() ||
+                    document.documentElement.dataset.sidebarTransition === 'in',
+            );
 
-            if (!stripInView && totalsStrip.length > 0) {
-                gsap.set(totalsStrip, { autoAlpha: 0, y: 18, scale: 0.985 });
+            const kpiGroup = root.querySelector('[data-gsap-card-group="dashboard-kpi"]');
+            const projectGrid = root.querySelector('[data-gsap-project-grid]');
+
+            if (heroItems.length > 0) {
+                gsap.set(heroItems, { autoAlpha: 0, y: 14 });
             }
-            if (!opsInView && opsPanels.length > 0) {
-                gsap.set(opsPanels, { autoAlpha: 0, y: 20, scale: 0.985 });
+            if (projectHeader.length > 0) {
+                gsap.set(projectHeader, { autoAlpha: 0, y: 14 });
+            }
+            if (kpiCards.length > 0) {
+                gsap.set(kpiCards, { autoAlpha: 0, y: 35, scale: 0.97 });
+            }
+            if (projectCards.length > 0) {
+                gsap.set(projectCards, { autoAlpha: 0, y: 35, scale: 0.97 });
+            }
+            if (totalsStrip.length > 0) {
+                gsap.set(totalsStrip, { autoAlpha: 0, y: 20 });
+            }
+            if (opsPanels.length > 0) {
+                gsap.set(opsPanels, { autoAlpha: 0, y: 35, scale: 0.97 });
             }
 
             // Prepare SplitText on greeting headline (words only, masked slide-up, accessible)
@@ -881,9 +897,10 @@ export function initDashboardMotion() {
 
             document.documentElement.dataset.dashboardReady = 'true';
 
-            // 1. Snappy, studio-grade entrance timeline (~0.68s total above-the-fold)
+            // 1. Hero opening timeline
             const tl = gsap.timeline({
-                defaults: { duration: 0.42, ease: 'power3.out' },
+                delay: isWorkspaceTransition ? 0.16 : 0,
+                defaults: { duration: 0.56, ease: 'power3.out' },
             });
 
             tl.addLabel('intro', 0);
@@ -894,7 +911,7 @@ export function initDashboardMotion() {
                     {
                         yPercent: 0,
                         autoAlpha: 1,
-                        duration: 0.42,
+                        duration: 0.5,
                         stagger: 0.045,
                         ease: 'power3.out',
                         onComplete: () => {
@@ -913,48 +930,13 @@ export function initDashboardMotion() {
                     {
                         autoAlpha: 1,
                         y: 0,
-                        scale: 1,
-                        duration: 0.36,
-                        stagger: 0.04,
+                        duration: 0.48,
+                        stagger: 0.05,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    'intro+=0.05',
+                    'intro+=0.06',
                 );
             }
-
-            tl.addLabel('kpi', 'intro+=0.10');
-
-            if (kpiCards.length > 0) {
-                markEntered(kpiCards);
-                tl.to(
-                    kpiCards,
-                    {
-                        autoAlpha: 1,
-                        y: 0,
-                        scale: 1,
-                        duration: 0.44,
-                        stagger: 0.045,
-                        clearProps: 'transform,opacity,visibility',
-                    },
-                    'kpi',
-                );
-            }
-
-            if (barFills.length > 0) {
-                tl.fromTo(
-                    barFills,
-                    { scaleX: 0, transformOrigin: 'left center' },
-                    {
-                        scaleX: 1,
-                        duration: 0.52,
-                        ease: 'power2.out',
-                        clearProps: 'transform',
-                    },
-                    'kpi+=0.12',
-                );
-            }
-
-            tl.addLabel('projects', 'kpi+=0.16');
 
             if (projectHeader.length > 0) {
                 markEntered(projectHeader);
@@ -963,120 +945,124 @@ export function initDashboardMotion() {
                     {
                         autoAlpha: 1,
                         y: 0,
-                        scale: 1,
-                        duration: 0.36,
+                        duration: 0.48,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    'projects',
+                    'intro+=0.14',
+                );
+            }
+
+            // 2. GSAP ScrollTrigger Staggered Card Groups (y: 35 -> 0, scale: 0.97 -> 1, 0.75s, stagger 0.12s, top 82%, once: true)
+            if (kpiCards.length > 0) {
+                markEntered(kpiCards);
+                gsap.to(kpiCards, {
+                    autoAlpha: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.75,
+                    stagger: 0.12,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity,visibility',
+                    scrollTrigger: {
+                        trigger: kpiGroup || kpiCards[0],
+                        start: 'top 82%',
+                        once: true,
+                    },
+                });
+            }
+
+            if (barFills.length > 0) {
+                gsap.fromTo(
+                    barFills,
+                    { scaleX: 0, transformOrigin: 'left center' },
+                    {
+                        scaleX: 1,
+                        duration: 0.65,
+                        ease: 'power2.out',
+                        clearProps: 'transform',
+                        scrollTrigger: {
+                            trigger: kpiGroup || barFills[0],
+                            start: 'top 82%',
+                            once: true,
+                        },
+                    },
                 );
             }
 
             if (projectCards.length > 0) {
                 markEntered(projectCards);
-                tl.to(
-                    projectCards,
-                    {
-                        autoAlpha: 1,
-                        y: 0,
-                        scale: 1,
-                        duration: 0.46,
-                        stagger: 0.055,
-                        clearProps: 'transform,opacity,visibility',
+                gsap.to(projectCards, {
+                    autoAlpha: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.75,
+                    stagger: 0.12,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity,visibility',
+                    scrollTrigger: {
+                        trigger: projectGrid || projectCards[0],
+                        start: 'top 82%',
+                        once: true,
                     },
-                    'projects+=0.06',
-                );
+                });
             }
 
             if (progressRings.length > 0) {
-                tl.from(
-                    progressRings,
-                    {
-                        strokeDashoffset: 138.23,
-                        duration: 0.62,
-                        stagger: 0.055,
-                        ease: 'power2.out',
-                        clearProps: 'strokeDashoffset',
+                gsap.from(progressRings, {
+                    strokeDashoffset: 138.23,
+                    duration: 0.72,
+                    stagger: 0.1,
+                    ease: 'power2.out',
+                    clearProps: 'strokeDashoffset',
+                    scrollTrigger: {
+                        trigger: projectGrid || progressRings[0],
+                        start: 'top 82%',
+                        once: true,
                     },
-                    'projects+=0.14',
-                );
+                });
             }
 
-            // 2. Totals Strip: part of timeline if already visible, ScrollTrigger if below fold
+            // 3. Totals Strip
             if (totalsStrip.length > 0) {
                 markEntered(totalsStrip);
-                if (stripInView) {
-                    tl.to(
-                        totalsStrip,
-                        {
-                            autoAlpha: 1,
-                            y: 0,
-                            scale: 1,
-                            duration: 0.36,
-                            clearProps: 'transform,opacity,visibility',
-                        },
-                        'projects+=0.18',
-                    );
-                } else {
-                    gsap.to(totalsStrip, {
-                        autoAlpha: 1,
-                        y: 0,
-                        scale: 1,
-                        duration: 0.44,
-                        ease: 'power3.out',
-                        clearProps: 'transform,opacity,visibility',
-                        scrollTrigger: {
-                            trigger: totalsStrip[0],
-                            start: 'top 92%',
-                            once: true,
-                        },
-                    });
-                }
+                gsap.to(totalsStrip, {
+                    autoAlpha: 1,
+                    y: 0,
+                    duration: 0.62,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity,visibility',
+                    scrollTrigger: {
+                        trigger: totalsStrip[0],
+                        start: 'top 88%',
+                        once: true,
+                    },
+                });
             }
 
-            // 3. Lower Operational Cards: ScrollTrigger.batch when below fold, timeline if already in view
+            // 4. Lower Operational Cards: per-group ScrollTrigger stagger (y: 35, scale: 0.97, 0.75s, stagger 0.12s)
             if (opsPanels.length > 0) {
                 markEntered(opsPanels);
-                if (opsInView) {
-                    tl.to(
-                        opsPanels,
-                        {
-                            autoAlpha: 1,
-                            y: 0,
-                            scale: 1,
-                            duration: 0.44,
-                            stagger: 0.06,
-                            clearProps: 'transform,opacity,visibility',
-                        },
-                        'projects+=0.22',
-                    );
-                } else {
-                    ScrollTrigger.batch(opsPanels, {
-                        start: 'top 90%',
+                gsap.to(opsPanels, {
+                    autoAlpha: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.75,
+                    stagger: 0.12,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity,visibility',
+                    scrollTrigger: {
+                        trigger: opsGroup || opsPanels[0],
+                        start: 'top 82%',
                         once: true,
-                        onEnter: (batch) => {
-                            gsap.to(batch, {
-                                autoAlpha: 1,
-                                y: 0,
-                                scale: 1,
-                                duration: 0.48,
-                                stagger: 0.07,
-                                ease: 'power3.out',
-                                overwrite: true,
-                                clearProps: 'transform,opacity,visibility',
-                            });
-                        },
-                    });
-                }
+                    },
+                });
             }
 
-            // 4. Bind GSAP quickTo hover & press interactions
+            // 5. Bind GSAP quickTo hover & press interactions
             bindAllInteractions(root, { reduceMotion: false, cleanups });
 
-            // 5. Bind sliding GSAP filter pill + smooth directional Flip & height transitions
+            // 6. Bind sliding GSAP filter pill + smooth directional Flip & height transitions
             bindProjectFilterMotion(root, { reduceMotion: false, cleanups });
-
-            // Solve drawer animation is orchestrated by a single rigid-sheet GSAP timeline
-            // in sidebar-motion.js (matches reference video without end-frame Flip snap).
 
             return () => {
                 headingSplit?.revert();
@@ -1094,5 +1080,6 @@ if (typeof document !== 'undefined') {
         initDashboardMotion();
     }
 
+    document.addEventListener('livewire:navigating', cleanupDashboardMotion);
     document.addEventListener('livewire:navigated', initDashboardMotion);
 }

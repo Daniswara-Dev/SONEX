@@ -4,6 +4,9 @@ import test from 'node:test';
 import {
     MOTION_DURATIONS,
     MOTION_EASE,
+    MOTION_EASE_GSAP,
+    MOTION_EASE_INOUT,
+    MOTION_EASE_POP,
     MOTION_SPRING_BUTTON,
     MOTION_SPRING_CARD,
     MOTION_SPRING_SMOOTH,
@@ -13,16 +16,24 @@ import {
     parseStatCounterText,
 } from '../../resources/js/motion-system.js';
 
-test('motion-system exports canonical Framer Motion easing, springs, and durations', () => {
+test('motion-system exports canonical GSAP easings, presets, and durations', () => {
     assert.deepEqual(MOTION_EASE, [0.22, 1, 0.36, 1]);
-    assert.equal(MOTION_SPRING_SMOOTH.type, 'spring');
-    assert.equal(MOTION_SPRING_SMOOTH.stiffness, 130);
-    assert.equal(MOTION_SPRING_SMOOTH.damping, 24);
-    assert.equal(MOTION_SPRING_BUTTON.type, 'spring');
-    assert.equal(MOTION_SPRING_CARD.type, 'spring');
-    assert.equal(MOTION_DURATIONS.pageExit, 0.85);
-    assert.equal(MOTION_DURATIONS.pageEnter, 0.85);
-    assert.ok(MOTION_DURATIONS.modal >= 0.7 && MOTION_DURATIONS.modal <= 0.85);
+    assert.equal(MOTION_EASE_GSAP, 'power3.out');
+    assert.equal(MOTION_EASE_INOUT, 'power3.inOut');
+    assert.equal(MOTION_EASE_POP, 'back.out(1.3)');
+    assert.equal(MOTION_SPRING_SMOOTH.type, 'gsap');
+    assert.equal(MOTION_SPRING_BUTTON.type, 'gsap');
+    assert.equal(MOTION_SPRING_CARD.type, 'gsap');
+    assert.equal(MOTION_DURATIONS.workspaceTransition, 0.8);
+    assert.equal(MOTION_DURATIONS.pageExit, 0.35);
+    assert.equal(MOTION_DURATIONS.pageEnter, 0.55);
+    assert.ok(MOTION_DURATIONS.modal >= 0.65 && MOTION_DURATIONS.modal <= 0.8);
+    assert.ok(MOTION_DURATIONS.drawer >= 0.7 && MOTION_DURATIONS.drawer <= 0.85);
+    assert.ok(MOTION_DURATIONS.dropdown >= 0.4 && MOTION_DURATIONS.dropdown <= 0.6);
+    assert.ok(MOTION_DURATIONS.tab >= 0.5 && MOTION_DURATIONS.tab <= 0.7);
+    assert.ok(MOTION_DURATIONS.scrollReveal >= 0.6 && MOTION_DURATIONS.scrollReveal <= 0.8);
+    assert.ok(MOTION_DURATIONS.button >= 0.2 && MOTION_DURATIONS.button <= 0.3);
+    assert.ok(MOTION_DURATIONS.icon >= 0.25 && MOTION_DURATIONS.icon <= 0.4);
     assert.ok(MOTION_DURATIONS.stagger >= 0.05 && MOTION_DURATIONS.stagger <= 0.08);
 });
 

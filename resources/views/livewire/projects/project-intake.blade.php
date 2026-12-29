@@ -1,5 +1,5 @@
 <div class="mx-auto max-w-5xl space-y-6">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
             <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                 Modul 1 · Smart Brief Audit
@@ -37,7 +37,7 @@
         </div>
     @enderror
 
-    <section class="neo-card overflow-hidden rounded-3xl">
+    <section data-aos="fade-up" data-aos-duration="600" class="neo-card overflow-hidden rounded-3xl">
         <div class="flex flex-wrap gap-2 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] p-3">
             <button
                 type="button"

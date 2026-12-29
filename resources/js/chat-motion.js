@@ -1,19 +1,19 @@
-import { animate, stagger } from 'motion';
+import gsap from 'gsap';
 
-export const CHAT_EASE_SMOOTH = [0.22, 1, 0.36, 1];
-export const CHAT_SPRING_SMOOTH = { type: 'spring', stiffness: 170, damping: 22, mass: 0.95 };
-export const CHAT_SPRING_SNAP = { type: 'spring', stiffness: 230, damping: 20, mass: 0.85 };
+export const CHAT_EASE_SMOOTH = 'power3.out';
+export const CHAT_EASE_POP = 'back.out(1.25)';
+export const CHAT_EASE_EXIT = 'power2.in';
 
 export const CHAT_MOTION_DURATIONS = {
     modal: 0.68,
     panel: 0.72,
-    drawer: 0.7,
+    drawer: 0.72,
     dropdown: 0.5,
     roomSwitch: 0.68,
-    tabSwitch: 0.58,
-    message: 0.52,
+    tabSwitch: 0.62,
+    message: 0.5,
     stagger: 0.055,
-    button: 0.28,
+    button: 0.26,
 };
 
 const TAB_ORDER = {
@@ -28,13 +28,6 @@ function prefersReducedMotion() {
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
-}
-
-function clearInlineStyles(el, props = ['transform', 'opacity']) {
-    if (!el || !el.style) {
-        return;
-    }
-    props.forEach((p) => el.style.removeProperty(p));
 }
 
 /**
@@ -66,12 +59,12 @@ export function computeTabSlideDirection(prevTab = 'copilot', nextTab = 'copilot
 export function getChatMessageMotionConfig(dir = '') {
     if (dir === 'right') {
         return {
-            from: { opacity: 0, y: 24, scale: 0.95 },
+            from: { opacity: 0, y: 22, scale: 0.96 },
             to: {
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                duration: 0.52,
+                duration: 0.48,
                 ease: CHAT_EASE_SMOOTH,
             },
         };
@@ -85,7 +78,7 @@ export function getChatMessageMotionConfig(dir = '') {
                 x: 0,
                 y: 0,
                 scale: 1,
-                duration: 0.54,
+                duration: 0.52,
                 ease: CHAT_EASE_SMOOTH,
             },
         };
@@ -93,13 +86,13 @@ export function getChatMessageMotionConfig(dir = '') {
 
     if (dir === 'center') {
         return {
-            from: { opacity: 0, y: 22, scale: 0.93 },
+            from: { opacity: 0, y: 20, scale: 0.94 },
             to: {
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                duration: 0.62,
-                ease: CHAT_EASE_SMOOTH,
+                duration: 0.58,
+                ease: CHAT_EASE_POP,
             },
         };
     }
@@ -121,21 +114,11 @@ export function animateChatMessageNode(node) {
         return true;
     }
 
-    const keyframes = {
-        opacity: [config.from.opacity, config.to.opacity],
-        scale: [config.from.scale, config.to.scale],
-    };
-    if (typeof config.from.x === 'number') {
-        keyframes.x = [config.from.x, config.to.x ?? 0];
-    }
-    if (typeof config.from.y === 'number') {
-        keyframes.y = [config.from.y, config.to.y ?? 0];
-    }
-
-    animate(node, keyframes, {
-        duration: config.to.duration,
-        ease: config.to.ease,
-    }).finished?.finally?.(() => clearInlineStyles(node));
+    gsap.fromTo(node, config.from, {
+        ...config.to,
+        overwrite: 'auto',
+        clearProps: 'transform,opacity,visibility',
+    });
     return true;
 }
 
@@ -159,27 +142,37 @@ export function animateStaggerItems(
         return;
     }
 
-    animate(
+    gsap.killTweensOf(list);
+    gsap.fromTo(
         list,
         {
-            opacity: [0, 1],
-            x: [fromX, 0],
-            y: [fromY, 0],
-            scale: [fromScale, 1],
+            autoAlpha: 0,
+            x: fromX,
+            y: fromY,
+            scale: fromScale,
         },
         {
+            autoAlpha: 1,
+            x: 0,
+            y: 0,
+            scale: 1,
             duration,
-            delay: stagger(staggerStep, { startDelay: delay }),
+            delay,
+            stagger: staggerStep,
             ease: CHAT_EASE_SMOOTH,
+            overwrite: 'auto',
+            clearProps: 'transform,opacity,visibility',
         },
-    ).finished?.finally?.(() => list.forEach((el) => clearInlineStyles(el)));
+    );
 }
 
 let lastRoomId = null;
 let lastRoomIndex = 0;
 let lastRoomSlide = { enterX: 38, exitX: -28 };
 let lastTabKey = 'copilot';
-let activeRoomAnim = null;
+let activeRoomTl = null;
+let activeTabTl = null;
+let chatCtx = null;
 let chatMotionCleanup = null;
 
 function findProjectIndexFromButton(button) {
@@ -200,32 +193,51 @@ function animateNewRoom(roomEl) {
     }
 
     lastRoomId = roomId;
-    activeRoomAnim?.stop?.();
+    activeRoomTl?.kill();
 
-    activeRoomAnim = animate(
+    const tl = gsap.timeline({
+        onComplete: () => {
+            if (activeRoomTl === tl) {
+                activeRoomTl = null;
+            }
+        },
+    });
+    activeRoomTl = tl;
+
+    tl.fromTo(
         roomEl,
         {
-            opacity: [0, 1],
-            x: [lastRoomSlide.enterX, 0],
-            scale: [0.982, 1],
+            autoAlpha: 0,
+            x: lastRoomSlide.enterX,
         },
         {
+            autoAlpha: 1,
+            x: 0,
             duration: CHAT_MOTION_DURATIONS.roomSwitch,
-            ease: CHAT_EASE_SMOOTH,
+            ease: 'power3.inOut',
+            clearProps: 'transform,opacity,visibility',
         },
+        0,
     );
-    activeRoomAnim.finished?.finally?.(() => clearInlineStyles(roomEl));
 
-    const headerItems = roomEl.querySelectorAll('[data-chat-header-item]');
+    const headerItems = Array.from(roomEl.querySelectorAll('[data-chat-header-item]')).slice(0, 8);
     if (headerItems.length > 0) {
-        animateStaggerItems(headerItems, {
-            fromX: Math.sign(lastRoomSlide.enterX) * 14,
-            fromY: 0,
-            fromScale: 0.98,
-            duration: 0.46,
-            delay: 0.08,
-            staggerStep: 0.05,
-        });
+        tl.fromTo(
+            headerItems,
+            {
+                autoAlpha: 0,
+                x: Math.sign(lastRoomSlide.enterX) * 10,
+            },
+            {
+                autoAlpha: 1,
+                x: 0,
+                duration: 0.42,
+                stagger: 0.045,
+                ease: CHAT_EASE_SMOOTH,
+                clearProps: 'transform,opacity,visibility',
+            },
+            0.1,
+        );
     }
 }
 
@@ -242,29 +254,50 @@ function animateNewTabPanel(panelEl) {
     const slide = computeTabSlideDirection(lastTabKey, tabName);
     lastTabKey = tabName;
 
-    animate(
+    activeTabTl?.kill();
+    const tl = gsap.timeline({
+        onComplete: () => {
+            if (activeTabTl === tl) {
+                activeTabTl = null;
+            }
+        },
+    });
+    activeTabTl = tl;
+
+    tl.fromTo(
         panelEl,
         {
-            opacity: [0, 1],
-            x: [slide.enterX, 0],
-            scale: [0.988, 1],
+            autoAlpha: 0,
+            x: slide.enterX,
         },
         {
+            autoAlpha: 1,
+            x: 0,
             duration: CHAT_MOTION_DURATIONS.tabSwitch,
-            ease: CHAT_EASE_SMOOTH,
+            ease: 'power3.inOut',
+            clearProps: 'transform,opacity,visibility',
         },
-    ).finished?.finally?.(() => clearInlineStyles(panelEl));
+        0,
+    );
 
-    const staggerTargets = panelEl.querySelectorAll('[data-chat-stagger-item]');
+    const staggerTargets = Array.from(panelEl.querySelectorAll('[data-chat-stagger-item]')).slice(0, 10);
     if (staggerTargets.length > 0) {
-        animateStaggerItems(staggerTargets, {
-            fromX: Math.sign(slide.enterX) * 12,
-            fromY: 10,
-            fromScale: 0.975,
-            duration: 0.44,
-            delay: 0.07,
-            staggerStep: 0.048,
-        });
+        tl.fromTo(
+            staggerTargets,
+            {
+                autoAlpha: 0,
+                y: 10,
+            },
+            {
+                autoAlpha: 1,
+                y: 0,
+                duration: 0.42,
+                stagger: 0.045,
+                ease: CHAT_EASE_SMOOTH,
+                clearProps: 'transform,opacity,visibility',
+            },
+            0.1,
+        );
     }
 }
 
@@ -295,7 +328,7 @@ export function initChatMotion() {
     scope.dataset.chatMotionBound = '1';
 
     // Capture initial active room id & index WITHOUT snapping visible elements to opacity: 0
-    // (workspace-motion.js already runs the unified page entrance; interactive room/tab switches animate with motion v15!)
+    // (workspace-motion.js already runs the unified page entrance; interactive room/tab switches use GSAP Timelines!)
     lastRoomId = null;
     lastRoomIndex = 0;
     const listItems = Array.from(scope.querySelectorAll('.sonex-chat-list-item'));
@@ -311,6 +344,8 @@ export function initChatMotion() {
         }
     }
 
+    chatCtx = gsap.context(() => {}, scope);
+
     // Click interceptor (non-blocking!) to animate outgoing room exit BEFORE Livewire swaps DOM
     const onScopeClick = (event) => {
         if (prefersReducedMotion()) {
@@ -323,21 +358,16 @@ export function initChatMotion() {
             const clickedRoomId = projectBtn.dataset.chatProjectId || '';
 
             if (activeRoom && clickedRoomId && activeRoom.dataset.chatRoomId !== clickedRoomId) {
-                lastRoomSlide = computeDirectionalSlide(lastRoomIndex, nextIdx, 40);
+                lastRoomSlide = computeDirectionalSlide(lastRoomIndex, nextIdx, 36);
                 lastRoomIndex = nextIdx >= 0 ? nextIdx : lastRoomIndex;
-                activeRoomAnim?.stop?.();
-                activeRoomAnim = animate(
-                    activeRoom,
-                    {
-                        opacity: 0.28,
-                        x: lastRoomSlide.exitX,
-                        scale: 0.982,
-                    },
-                    {
-                        duration: 0.22,
-                        ease: [0.4, 0, 1, 1],
-                    },
-                );
+                activeRoomTl?.kill();
+                gsap.to(activeRoom, {
+                    opacity: 0.25,
+                    x: lastRoomSlide.exitX,
+                    duration: 0.22,
+                    ease: CHAT_EASE_EXIT,
+                    overwrite: 'auto',
+                });
             }
             return;
         }
@@ -429,8 +459,12 @@ export function initChatMotion() {
     };
 
     chatMotionCleanup = () => {
-        activeRoomAnim?.stop?.();
-        activeRoomAnim = null;
+        activeRoomTl?.kill();
+        activeRoomTl = null;
+        activeTabTl?.kill();
+        activeTabTl = null;
+        chatCtx?.revert();
+        chatCtx = null;
         scope.removeEventListener('click', onScopeClick);
         observer?.disconnect();
         delete scope.dataset.chatMotionBound;
@@ -444,5 +478,11 @@ if (typeof document !== 'undefined') {
         initChatMotion();
     }
 
+    document.addEventListener('livewire:navigating', () => {
+        if (chatMotionCleanup) {
+            chatMotionCleanup();
+            chatMotionCleanup = null;
+        }
+    });
     document.addEventListener('livewire:navigated', initChatMotion);
 }

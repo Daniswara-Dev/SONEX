@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+    PAGE_EASE,
     PAGE_EASING_BEZIER,
     PAGE_ENTER_MS,
     PAGE_ENTER_OFFSET_PX,
+    PAGE_EXIT_HANDOFF_MS,
     PAGE_EXIT_MS,
     PAGE_EXIT_OFFSET_PX,
     PAGE_TRANSITION_MODE,
@@ -20,9 +22,9 @@ import {
     buildPageVariants,
     clearSidebarTransitionFlag,
     clearWelcomePlayed,
-    computeGhostContinuation,
     computePageTransitionDirection,
     consumeSidebarTransitionFlag,
+    createTransitionController,
     extractPathname,
     initWorkspaceMotion,
     isAuthPath,
@@ -104,34 +106,69 @@ test('shouldPlayWelcome skips internal navigation and direct page reloads', () =
     );
 });
 
-test('page transition uses crisp vertical directional glide with zero scale blur', () => {
-    assert.equal(PAGE_TRANSITION_MODE, 'vertical');
-    assert.equal(PAGE_TRANSITION_MS, 340);
-    assert.equal(PAGE_EXIT_MS, 145);
-    assert.equal(PAGE_ENTER_MS, 340);
-    assert.equal(PAGE_EXIT_OFFSET_PX, 10);
-    assert.equal(PAGE_ENTER_OFFSET_PX, 16);
+test('page transition uses clean single-movement GSAP directional slide (800ms total, zero overlap/scale)', () => {
+    assert.equal(PAGE_TRANSITION_MODE, 'gsap-clean-directional');
+    assert.equal(PAGE_TRANSITION_MS, 800);
+    assert.equal(PAGE_EXIT_MS, 350);
+    assert.equal(PAGE_EXIT_HANDOFF_MS, 250);
+    assert.equal(PAGE_ENTER_MS, 550);
+    assert.equal(PAGE_EXIT_HANDOFF_MS + PAGE_ENTER_MS, 800);
+    assert.equal(PAGE_EASE, 'power3.inOut');
+    assert.equal(PAGE_EXIT_OFFSET_PX, 56);
+    assert.equal(PAGE_ENTER_OFFSET_PX, 56);
     assert.equal(PAGE_TRANSITION_OPACITY, 0);
     assert.equal(PAGE_TRANSITION_SCALE, 1);
     assert.deepEqual(PAGE_EASING_BEZIER, [0.22, 1, 0.36, 1]);
 
     const fwd = buildPageVariants(1);
-    assert.equal(fwd.initial.x, 0);
-    assert.equal(fwd.initial.y, 16);
-    assert.equal(fwd.exit.x, 0);
-    assert.equal(fwd.exit.y, -10);
-    assert.equal(fwd.animate.y, 0);
+    assert.equal(fwd.initial.x, 56);
+    assert.equal(fwd.initial.y, 0);
+    assert.equal(fwd.exit.x, -56);
+    assert.equal(fwd.animate.x, 0);
     assert.equal(fwd.initial.scale, 1);
     assert.equal(fwd.exit.scale, 1);
 
     const bwd = buildPageVariants(-1);
-    assert.equal(bwd.initial.x, 0);
-    assert.equal(bwd.initial.y, -14);
-    assert.equal(bwd.exit.x, 0);
-    assert.equal(bwd.exit.y, 10);
+    assert.equal(bwd.initial.x, -56);
+    assert.equal(bwd.exit.x, 56);
+});
 
-    const cont = computeGhostContinuation(80, 340, -10);
-    assert.ok(cont.remainingSec >= 0.26 && cont.remainingSec <= 0.34);
+test('WorkspaceTransitionController enforces strict Idle -> Exit -> Enter -> Idle lifecycle and supersedes stale runs', () => {
+    const ctrl = createTransitionController();
+    let killedFirst = false;
+    let killedSecond = false;
+
+    assert.equal(ctrl.getState(), 'idle');
+    assert.equal(ctrl.isTransitioning(), false);
+
+    // First navigation begins Exit
+    const run1 = ctrl.beginExit({ direction: 1, exitX: -56, enterX: 56 });
+    ctrl.setTimeline({ kill: () => { killedFirst = true; } });
+    assert.equal(ctrl.getState(), 'exiting');
+    assert.equal(ctrl.isTransitioning(), true);
+
+    // Rapid second click supersedes first exit immediately (kills timeline, never queues)
+    const run2 = ctrl.beginExit({ direction: -1, exitX: 56, enterX: -56 });
+    ctrl.setTimeline({ kill: () => { killedSecond = true; } });
+    assert.equal(killedFirst, true);
+    assert.ok(run2 > run1);
+    assert.equal(ctrl.getPendingMeta().direction, -1);
+
+    // Enter consumes pending meta and kills outgoing exit timeline
+    const enter = ctrl.beginEnter();
+    assert.equal(killedSecond, true);
+    assert.equal(ctrl.getState(), 'entering');
+    assert.equal(enter.meta.direction, -1);
+    assert.equal(ctrl.getPendingMeta(), null);
+
+    // Stale run completion is rejected
+    assert.equal(ctrl.complete(run1), false);
+    assert.equal(ctrl.getState(), 'entering');
+
+    // Current run completion returns cleanly to idle
+    assert.equal(ctrl.complete(enter.runId), true);
+    assert.equal(ctrl.getState(), 'idle');
+    assert.equal(ctrl.isTransitioning(), false);
 });
 
 test('consumeSidebarTransitionFlag consumes fresh flags once and rejects stale flags', () => {
@@ -196,23 +233,26 @@ test('initWorkspaceMotion is safe to import and call without DOM', () => {
     assert.doesNotThrow(() => initWorkspaceMotion());
 });
 
-test('computePageTransitionDirection derives vertical direction matching sidebar order and persists direction', () => {
+test('computePageTransitionDirection derives deterministic horizontal direction matching sidebar order', () => {
     const forward = computePageTransitionDirection('/dashboard', '/chat');
     assert.equal(forward.direction, 1);
-    assert.equal(forward.exitX, 0);
-    assert.equal(forward.enterX, 0);
-    assert.equal(forward.exitY, -10);
-    assert.equal(forward.enterY, 16);
+    assert.equal(forward.exitX, -56);
+    assert.equal(forward.enterX, 56);
 
     const downToApprovals = computePageTransitionDirection('/assistant', '/approvals');
     assert.equal(downToApprovals.direction, 1);
+    assert.equal(downToApprovals.exitX, -56);
+    assert.equal(downToApprovals.enterX, 56);
 
     const backward = computePageTransitionDirection('/settings/rate-card', '/projects');
     assert.equal(backward.direction, -1);
-    assert.equal(backward.exitX, 0);
-    assert.equal(backward.enterX, 0);
-    assert.equal(backward.exitY, 10);
-    assert.equal(backward.enterY, -14);
+    assert.equal(backward.exitX, 56);
+    assert.equal(backward.enterX, -56);
+
+    const sameContext = computePageTransitionDirection('/projects', '/projects/42');
+    assert.equal(sameContext.direction, 1);
+    assert.equal(sameContext.exitX, -36);
+    assert.equal(sameContext.enterX, 36);
 
     const storage = createMemoryStorage();
     markSidebarTransition(storage, 1_700_000_000_000, -1);

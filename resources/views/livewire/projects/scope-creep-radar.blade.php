@@ -17,7 +17,7 @@
 <div class="{{ $embedded ? 'space-y-6' : 'mx-auto max-w-7xl space-y-6' }}">
     {{-- Standalone Header --}}
     @if (! $embedded)
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
                 <div class="flex items-center gap-2 text-xs font-bold text-[#77716C]">
                     <a href="{{ route('dashboard') }}" class="hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C]">Dashboard</a>
@@ -57,7 +57,7 @@
     {{-- Two-Column Workspace: Left (Radar + Side-by-Side) | Right (Live Agent Trace) --}}
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
         {{-- Left / Main Column --}}
-        <div class="space-y-6 xl:col-span-8">
+        <div data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="radar-main" class="space-y-6 xl:col-span-8">
             {{-- Input Card --}}
             <section class="neo-card rounded-3xl p-5 sm:p-6">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

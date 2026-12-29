@@ -9,7 +9,7 @@
 @endphp
 
 <div class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
+    <div data-sonex-bg-fallback aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
         <div class="sonex-space-item sonex-float opacity-75" style="top: 4px; right: 230px;">
             <span class="sonex-space-star text-[24px]">✦</span>
         </div>
@@ -22,7 +22,7 @@
 
     <div class="relative z-10 space-y-6">
         {{-- Header --}}
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFD56C] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                     Human-in-the-Loop Gate
@@ -48,7 +48,7 @@
         <x-toast />
 
         {{-- Summary KPI Strip --}}
-        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="approval-kpi" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div class="neo-card rounded-3xl bg-[#FFF5D6] p-5">
                 <p class="text-xs font-extrabold tracking-wide text-[#4D4844] uppercase">Menunggu Persetujuan</p>
                 <p class="mt-2 text-3xl font-black tracking-tight text-[#1C1B1B] tabular-nums">{{ $counts['pending'] }}</p>
@@ -164,7 +164,7 @@
 
         {{-- Pending Queue --}}
         @if ($tab === 'pending')
-            <div class="space-y-4">
+            <div data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="approval-pending" class="space-y-4">
                 @forelse ($actions as $action)
                     @php
                         $project = $action->project;

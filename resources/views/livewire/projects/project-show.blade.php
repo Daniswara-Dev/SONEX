@@ -13,7 +13,7 @@
 @endphp
 
 <div class="mx-auto max-w-7xl space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
             <a href="{{ route('projects.index') }}" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4D4844] transition hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] underline-offset-4">
                 ← Kembali ke daftar proyek
@@ -48,7 +48,7 @@
     <x-toast />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div class="space-y-6 lg:col-span-2">
+        <div data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="project-main" class="space-y-6 lg:col-span-2">
             {{-- Edit Data Proyek --}}
             <section class="neo-card rounded-3xl p-5 sm:p-6">
                 <div class="border-b-2 border-[#1C1B1B]/12 pb-3.5">
@@ -214,7 +214,7 @@
             </section>
         </div>
 
-        <aside class="space-y-6">
+        <aside data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="project-sidebar" class="space-y-6">
             {{-- Ruang Chat E2EE & Portal Klien --}}
             <section class="neo-card rounded-3xl p-5" x-data="{ copied: false }">
                 <div class="flex items-center justify-between gap-2">

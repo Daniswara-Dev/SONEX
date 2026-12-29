@@ -69,6 +69,27 @@ test('clampAvatarPosition keeps floating AI avatar inside viewport bounds', () =
         margin: 12,
     });
     assert.deepEqual(inside, { left: 420, top: 310 });
+
+    // Enlarged default desktop (88x88) and mobile (78x78) avatar clamp bounds
+    const enlargedDesktop = clampAvatarPosition({
+        left: 2000,
+        top: 1500,
+        viewportWidth: 1280,
+        viewportHeight: 720,
+        margin: 12,
+    });
+    assert.deepEqual(enlargedDesktop, { left: 1180, top: 620 });
+
+    const enlargedMobile = clampAvatarPosition({
+        left: 500,
+        top: 900,
+        width: 78,
+        height: 78,
+        viewportWidth: 390,
+        viewportHeight: 844,
+        margin: 12,
+    });
+    assert.deepEqual(enlargedMobile, { left: 300, top: 754 });
 });
 
 test('shouldTreatAsDrag distinguishes intentional drag from click', () => {

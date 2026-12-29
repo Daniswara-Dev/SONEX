@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import 'aos/dist/aos.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -589,10 +590,32 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
     }
 }
 
-/* Subtle cosmic dot grid on Dashboard background */
+/* Three.js 3D Space × Neubrutalism Background Layer */
+.sonex-three-bg {
+    isolation: isolate;
+    contain: strict;
+}
+
+.sonex-three-bg canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* When Three.js WebGL is active, hide old static CSS space-item fallbacks so real 3D rendering owns the scene */
+html[data-three-bg='active'] [data-sonex-bg-fallback] {
+    display: none !important;
+}
+
+/* Subtle cosmic dot grid (softened when Three.js 3D starfield is active) */
 .sonex-space-bg {
     background-image: radial-gradient(rgba(28, 27, 27, 0.085) 1.15px, transparent 1.15px);
     background-size: 26px 26px;
+}
+
+html[data-three-bg='active'] .sonex-space-bg {
+    background-image: radial-gradient(rgba(28, 27, 27, 0.045) 1px, transparent 1px);
 }
 
 /* Space Decorations (matching SONEX Login / auth.css) */
@@ -729,34 +752,6 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    @keyframes neoSpringUp {
-        from {
-            opacity: 0;
-            transform: translateY(18px) scale(0.975);
-        }
-
-        to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-
-    @keyframes neoRingReveal {
-        from {
-            stroke-dashoffset: 138.23;
-        }
-    }
-
-    @keyframes neoBarGrow {
-        from {
-            transform: scaleX(0);
-        }
-
-        to {
-            transform: scaleX(1);
-        }
-    }
-
     @keyframes sonexSpaceFloat {
 
         0%,
@@ -779,22 +774,6 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
         50% {
             transform: translate3d(0, 10px, 0) rotate(-4deg);
         }
-    }
-
-    .neo-enter {
-        animation: neoSpringUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
-        animation-delay: calc(var(--stagger, 0) * 55ms);
-    }
-
-    .neo-ring-progress {
-        animation: neoRingReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
-        animation-delay: 160ms;
-    }
-
-    .neo-bar-fill {
-        transform-origin: left center;
-        animation: neoBarGrow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-        animation-delay: 200ms;
     }
 
     .sonex-float {
@@ -874,15 +853,15 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
     position: relative;
     display: grid;
     place-items: center;
-    width: 68px;
-    height: 68px;
+    width: 88px;
+    height: 88px;
     border-radius: 9999px;
 }
 
 .sonex-ai-avatar-label {
     pointer-events: none;
     position: absolute;
-    right: 76px;
+    right: 98px;
     top: 50%;
     transform: translateY(-50%) translateX(6px);
     opacity: 0;
@@ -898,7 +877,7 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
 
 .sonex-ai-avatar[data-side='left'] .sonex-ai-avatar-label {
     right: auto;
-    left: 76px;
+    left: 98px;
     transform: translateY(-50%) translateX(-6px);
 }
 
@@ -918,7 +897,7 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
 .sonex-ai-mini-bubble {
     pointer-events: none;
     position: absolute;
-    right: 66px;
+    right: 86px;
     top: -10px;
     z-index: 46;
     white-space: nowrap;
@@ -933,7 +912,7 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
 
 .sonex-ai-avatar[data-side='left'] .sonex-ai-mini-bubble {
     right: auto;
-    left: 66px;
+    left: 86px;
     transform-origin: bottom left;
 }
 
@@ -977,8 +956,8 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
     }
 
     .sonex-ai-avatar-shell {
-        width: 60px;
-        height: 60px;
+        width: 78px;
+        height: 78px;
     }
 
     .sonex-ai-avatar-label {
@@ -1031,7 +1010,7 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
     position: fixed;
     left: 50%;
     right: auto;
-    top: calc(50% - 102px);
+    top: calc(50% - 118px);
     bottom: auto;
     translate: -50% -100%;
     max-width: min(310px, calc(100vw - 32px));
@@ -1058,7 +1037,7 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
     .sonex-ai-avatar.is-center-welcome[data-side='left'] .sonex-ai-greeting,
     .sonex-ai-avatar.is-center-welcome[data-vside='top'] .sonex-ai-greeting,
     .sonex-ai-avatar.is-center-welcome[data-vside='top'][data-side='left'] .sonex-ai-greeting {
-        top: calc(50% - 76px);
+        top: calc(50% - 92px);
         max-width: min(270px, calc(100vw - 32px));
     }
 }
@@ -1116,127 +1095,43 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
     opacity: 0 !important;
 }
 
-/* Subtle scale polish on Solve drawer inner surface */
-@media (prefers-reduced-motion: no-preference) {
-    html {
-        scroll-behavior: smooth;
-    }
+/* Lenis smooth scroll baseline (do NOT combine with CSS scroll-behavior: smooth on html) */
+html.lenis,
+html.lenis body {
+    height: auto;
+}
 
+.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+    overflow: clip;
+}
+
+/* Graceful AOS fallback: guarantee every section stays fully readable without JS or with reduced motion */
+html:not(.sonex-js) [data-aos] {
+    opacity: 1 !important;
+    transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-aos] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
+
+/* Subtle workspace motion baseline (GSAP WorkspaceTransitionController owns all transitions cleanly) */
+@media (prefers-reduced-motion: no-preference) {
     html.sonex-js[data-sidebar-transition='in'] [data-sonex-main] {
         opacity: 0;
-        transform: translateY(var(--sonex-page-enter-y, 16px));
-    }
-
-    html.sonex-js[data-sidebar-transition='in'] [data-sonex-main]:has([data-sonex-dashboard]) {
-        opacity: 1;
-        transform: translateY(var(--sonex-page-enter-y, 16px));
-    }
-
-    /* Cross-document @view-transition intentionally disabled in workspace shell:
-       workspace-motion.js owns every same-origin vertical page transition cleanly without blur or ghosting. */
-
-    @keyframes sonexMainFadeOut {
-        from {
-            opacity: 1;
-            transform: translateY(0);
-        }
-        to {
-            opacity: 0;
-            transform: translateY(-10px);
-        }
-    }
-
-    @keyframes sonexMainFadeIn {
-        from {
-            opacity: 0;
-            transform: translateY(var(--sonex-page-enter-y, 16px));
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-
-    @keyframes sonexModalBackdropIn {
-        from {
-            opacity: 0;
-        }
-        to {
-            opacity: 1;
-        }
-    }
-
-    @keyframes sonexModalCardIn {
-        0% {
-            opacity: 0;
-            transform: translate3d(0, 28px, 0) scale(0.94);
-        }
-        72% {
-            opacity: 1;
-            transform: translate3d(0, -2px, 0) scale(1.012);
-        }
-        100% {
-            opacity: 1;
-            transform: translate3d(0, 0, 0) scale(1);
-        }
-    }
-
-    html[data-vt-active='true'] [data-sonex-header] {
-        view-transition-name: sonex-header;
-    }
-
-    html[data-vt-active='true'] [data-sonex-main] {
-        view-transition-name: sonex-main;
-    }
-
-    html[data-vt-active='true'] .sonex-ai-avatar {
-        view-transition-name: sonex-ai-avatar;
-    }
-
-    @media (min-width: 1024px) {
-        html[data-vt-active='true'] [data-sonex-sidebar] {
-            view-transition-name: sonex-sidebar;
-        }
-    }
-
-    ::view-transition-group(sonex-ai-avatar) {
-        z-index: 40;
-    }
-
-    ::view-transition-group(sonex-sidebar) {
-        z-index: 30;
-    }
-
-    ::view-transition-group(sonex-header) {
-        z-index: 20;
-    }
-
-    ::view-transition-old(sonex-ai-avatar),
-    ::view-transition-old(sonex-sidebar),
-    ::view-transition-old(sonex-header) {
-        display: none;
-    }
-
-    ::view-transition-new(sonex-ai-avatar),
-    ::view-transition-new(sonex-sidebar),
-    ::view-transition-new(sonex-header) {
-        animation: none;
-    }
-
-    ::view-transition-old(sonex-main) {
-        animation: sonexMainFadeOut 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    ::view-transition-new(sonex-main) {
-        animation: sonexMainFadeIn 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    [data-sonex-modal-backdrop]:not([data-motion-modal-animated='1']) {
-        animation: sonexModalBackdropIn 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    [data-sonex-modal-card]:not([data-motion-modal-animated='1']) {
-        animation: sonexModalCardIn 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        transform: translate3d(var(--sonex-page-enter-x, 56px), 0, 0);
     }
 }
 

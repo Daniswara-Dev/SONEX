@@ -1,6 +1,6 @@
 <div data-sonex-dashboard class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
-    {{-- Elemen Dekorasi Luar Angkasa (Selaras dengan Halaman Login SONEX, non-interaktif di belakang kartu) --}}
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
+    {{-- Fallback dekorasi statis (otomatis disembunyikan saat Three.js 3D WebGL aktif) --}}
+    <div data-sonex-bg-fallback aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
         {{-- Bintang kuning kiri atas --}}
         <div class="sonex-space-item sonex-float opacity-85" style="top: 4px; left: 260px;">
             <span class="sonex-space-star text-[26px]">✦</span>
@@ -95,7 +95,7 @@
     @endif
 
     {{-- 4 Kartu KPI Utama (Grid 4 Kolom Seperti Video Referensi) --}}
-    <section aria-label="Ringkasan operasional" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Ringkasan operasional" data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="dashboard-kpi" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {{-- KPI 1: Total Nilai Portofolio --}}
         <div data-motion-card="kpi" data-motion-reveal data-motion-hover="card" class="neo-motion-card flex flex-col justify-between rounded-3xl p-5">
             <div class="flex items-start justify-between gap-3">
@@ -198,7 +198,7 @@
     </section>
 
     {{-- Bagian Daftar Proyek — Visual Card Grid dengan Progress Ring (Mengikuti Referensi Video) --}}
-    <section data-motion-project-section class="space-y-4">
+    <section data-motion-project-section data-aos="fade-up" data-aos-duration="600" class="space-y-4">
         <div data-motion-section-header data-motion-reveal class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <h3 class="text-lg font-black tracking-tight text-[#1C1B1B]">Daftar Proyek</h3>
@@ -512,7 +512,7 @@
     </section>
 
     {{-- Baris Operasional Bawah: Antrean HITL & Jadwal Tenggat --}}
-    <div data-motion-scroll-group="ops" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div data-motion-scroll-group="ops" data-aos="fade-up" data-aos-duration="600" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {{-- HITL Approval Queue --}}
         <section data-motion-scroll="panel" data-motion-reveal data-motion-hover="card" class="neo-motion-card rounded-3xl p-5">
             <div class="flex items-center justify-between gap-2">

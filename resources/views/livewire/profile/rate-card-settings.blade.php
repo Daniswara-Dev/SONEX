@@ -1,5 +1,5 @@
 <div class="mx-auto max-w-4xl space-y-6">
-    <div>
+    <div data-aos="fade-up" data-aos-duration="600">
         <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
             Profil Freelancer &amp; Engine Pricing
         </span>
@@ -11,7 +11,7 @@
 
     <x-toast />
 
-    <form wire:submit="save" class="neo-card space-y-6 rounded-3xl p-5 sm:p-7">
+    <form wire:submit="save" data-aos="fade-up" data-aos-duration="600" class="neo-card space-y-6 rounded-3xl p-5 sm:p-7">
         {{-- Profil Dasar --}}
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
