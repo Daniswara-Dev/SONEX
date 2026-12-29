@@ -55,8 +55,20 @@ let activeCardCtx = null;
 let resizeObserver = null;
 let bodyLockObserver = null;
 let refreshDebounceTimer = null;
-let aosScrollThrottleTimer = null;
+let scrollIdleTimer = null;
+let initialAosRafId = null;
+let initialCardRafIds = [];
+let cachedScrollLimit = 0;
 let hooksBound = false;
+const preventCache = new WeakMap();
+
+function refreshCachedScrollLimit() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+        return 0;
+    }
+    cachedScrollLimit = Math.max(0, (document.documentElement.scrollHeight || 0) - (window.innerHeight || 0));
+    return cachedScrollLimit;
+}
 
 export function prefersReducedMotion() {
     return (
@@ -75,7 +87,20 @@ export function shouldPreventLenisScroll(node) {
         return false;
     }
 
-    if (node.closest(EXCLUDED_SCROLL_SELECTORS)) {
+    const excludedMatch = node.closest(EXCLUDED_SCROLL_SELECTORS);
+    if (excludedMatch) {
+        // In real DOM, never trap page wheel scrolling over an unfocused or non-overflowing <textarea>
+        if (
+            excludedMatch.tagName === 'TEXTAREA' &&
+            typeof excludedMatch.scrollHeight === 'number' &&
+            typeof document !== 'undefined'
+        ) {
+            const isFocused = document.activeElement === excludedMatch;
+            const canScroll = excludedMatch.scrollHeight > excludedMatch.clientHeight + 2;
+            if (!isFocused || !canScroll) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -83,22 +108,46 @@ export function shouldPreventLenisScroll(node) {
         return false;
     }
 
+    // Short-TTL WeakMap cache avoids walking 10+ DOM ancestors with getComputedStyle() on every wheel tick
+    const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const cached = preventCache.get(node);
+    if (cached && now - cached.at < 250) {
+        return cached.result;
+    }
+
+    let result = false;
     let current = node;
     while (current && current !== document.body && current !== document.documentElement) {
         if (current.nodeType === 1) {
-            const style = window.getComputedStyle(current);
-            const overflowY = style?.overflowY || '';
-            const isScrollable =
-                (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
-                current.scrollHeight > current.clientHeight + 2;
-            if (isScrollable) {
-                return true;
+            // Fast-path: skip expensive getComputedStyle on elements without scrollable overflow hints
+            const cls = typeof current.className === 'string' ? current.className : '';
+            const inlineOverflow = current.style?.overflowY || current.style?.overflow || '';
+            const mayScroll =
+                inlineOverflow === 'auto' ||
+                inlineOverflow === 'scroll' ||
+                inlineOverflow === 'overlay' ||
+                cls.includes('overflow-y-auto') ||
+                cls.includes('overflow-auto') ||
+                cls.includes('overflow-y-scroll') ||
+                cls.includes('overflow-scroll');
+
+            if (mayScroll) {
+                const style = window.getComputedStyle(current);
+                const overflowY = style?.overflowY || '';
+                if (
+                    (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
+                    current.scrollHeight > current.clientHeight + 2
+                ) {
+                    result = true;
+                    break;
+                }
             }
         }
         current = current.parentElement;
     }
 
-    return false;
+    preventCache.set(node, { at: now, result });
+    return result;
 }
 
 function isWorkspaceShellPresent() {
@@ -151,15 +200,26 @@ export function initLenisSingleton() {
         prevent: (node) => shouldPreventLenisScroll(node),
     });
 
+    refreshCachedScrollLimit();
+
     lenisInstance.on('scroll', (e) => {
         ScrollTrigger.update();
 
-        // Feed authoritative main-workspace scroll progress to Three.js 3-layer cosmic dust parallax
-        const docLimit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        // Mark brief active-scroll window so hover card repaints step aside while scrolling
+        window.__sonexIsScrolling = true;
+        if (scrollIdleTimer !== null) {
+            window.clearTimeout(scrollIdleTimer);
+        }
+        scrollIdleTimer = window.setTimeout(() => {
+            scrollIdleTimer = null;
+            window.__sonexIsScrolling = false;
+        }, 120);
+
+        // Use Lenis's cached limit directly (ZERO forced documentElement.scrollHeight layout reads per scroll frame!)
         const limit =
             typeof e?.limit === 'number' && Number.isFinite(e.limit)
                 ? Math.max(0, e.limit)
-                : docLimit;
+                : cachedScrollLimit;
         const scroll =
             typeof e?.scroll === 'number' && Number.isFinite(e.scroll)
                 ? Math.max(0, e.scroll)
@@ -176,26 +236,18 @@ export function initLenisSingleton() {
             limit,
             progress,
         });
-
-        if (!aosScrollThrottleTimer) {
-            aosScrollThrottleTimer = window.setTimeout(() => {
-                aosScrollThrottleTimer = null;
-                if (aosInitialized && !prefersReducedMotion()) {
-                    try {
-                        AOS.refresh();
-                    } catch {
-                        // Ignore AOS refresh errors on detached DOM
-                    }
-                }
-            }, 90);
-        }
     });
 
     lenisTickerCallback = (time) => {
-        lenisInstance?.raf(time * 1000);
+        const now =
+            typeof performance !== 'undefined' && typeof performance.now === 'function'
+                ? performance.now()
+                : time * 1000;
+        lenisInstance?.raf(now);
     };
     gsap.ticker.add(lenisTickerCallback);
-    gsap.ticker.lagSmoothing(0);
+    // Keep GSAP lag smoothing active so startup/refresh CPU spikes never teleport entrance tweens
+    gsap.ticker.lagSmoothing(120, 16);
 
     window.__sonexLenis = lenisInstance;
 
@@ -229,6 +281,11 @@ export function initAosWorkspace() {
 
     if (!isWorkspaceShellPresent()) {
         return false;
+    }
+
+    // Skip AOS scan/layout work completely when current route has no [data-aos] sections
+    if (!document.querySelector('[data-aos]')) {
+        return true;
     }
 
     const reduced = prefersReducedMotion();
@@ -275,6 +332,7 @@ function collectGroupCards(group) {
             el.closest('.sonex-solve-panel') ||
             el.closest('.sonex-ai-avatar') ||
             el.closest('[data-sonex-dashboard]') ||
+            el.closest('[data-sonex-projects]') ||
             el.closest('.sonex-chat-scope') ||
             el.closest('[x-show]')
         ) {
@@ -292,9 +350,13 @@ function collectGroupCards(group) {
  * Registers per-group GSAP ScrollTrigger staggered card entrances on workspace pages
  * (y: 35 -> 0, scale: 0.97 -> 1, opacity: 0 -> 1, duration: 0.75s, stagger: 0.12s, start: "top 82%", once: true).
  */
-export function initScrollTriggerCardGroups(main) {
+export function initScrollTriggerCardGroups(main, { isNavigation = false } = {}) {
     if (!main || typeof window === 'undefined') {
         return 0;
+    }
+
+    while (initialCardRafIds.length > 0) {
+        window.cancelAnimationFrame(initialCardRafIds.pop());
     }
 
     if (activeCardCtx) {
@@ -306,9 +368,13 @@ export function initScrollTriggerCardGroups(main) {
         return 0;
     }
 
-    // Dashboard owns its own coordinated GSAP ScrollTrigger card groups in dashboard-motion.js;
+    // Dashboard & Projects/Brief pages own their own coordinated GSAP timelines;
     // Chat / Assistant realtime panes should not stagger chat bubbles as cards.
-    if (main.querySelector('[data-sonex-dashboard]') || main.querySelector('.sonex-chat-scope')) {
+    if (
+        main.querySelector('[data-sonex-dashboard]') ||
+        main.querySelector('[data-sonex-projects]') ||
+        main.querySelector('.sonex-chat-scope')
+    ) {
         return 0;
     }
 
@@ -325,9 +391,10 @@ export function initScrollTriggerCardGroups(main) {
 
     const groups = [...explicitGroups, ...fallbackGrids];
     let boundGroupCount = 0;
+    const viewportFoldY = (window.innerHeight || 900) * 0.85;
 
     activeCardCtx = gsap.context(() => {
-        groups.forEach((group) => {
+        groups.forEach((group, groupIndex) => {
             const cards = collectGroupCards(group);
             if (cards.length === 0) {
                 return;
@@ -339,28 +406,56 @@ export function initScrollTriggerCardGroups(main) {
                 card.dataset.motionRevealHandled = '1';
             });
 
-            gsap.fromTo(
-                cards,
-                {
-                    y: CARD_SCROLL_CONFIG.y,
-                    scale: CARD_SCROLL_CONFIG.scale,
-                    opacity: CARD_SCROLL_CONFIG.opacity,
-                },
-                {
+            const rect = group.getBoundingClientRect();
+            const isAboveFold = rect.top < viewportFoldY;
+
+            if (isAboveFold) {
+                gsap.set(cards, {
+                    y: 16,
+                    scale: 0.988,
+                    autoAlpha: 0,
+                });
+
+                const tween = gsap.to(cards, {
                     y: 0,
                     scale: 1,
-                    opacity: 1,
-                    duration: CARD_SCROLL_CONFIG.duration,
-                    stagger: CARD_SCROLL_CONFIG.stagger,
+                    autoAlpha: 1,
+                    duration: 0.5,
+                    stagger: 0.055,
+                    delay: (isNavigation ? 0.12 : 0.03) + Math.min(groupIndex, 2) * 0.06,
                     ease: CARD_SCROLL_CONFIG.ease,
+                    paused: true,
                     clearProps: 'transform,opacity,visibility',
-                    scrollTrigger: {
-                        trigger: group,
-                        start: CARD_SCROLL_CONFIG.start,
-                        once: CARD_SCROLL_CONFIG.once,
+                });
+
+                const rafId = window.requestAnimationFrame(() => {
+                    tween.play(0);
+                });
+                initialCardRafIds.push(rafId);
+            } else {
+                gsap.fromTo(
+                    cards,
+                    {
+                        y: CARD_SCROLL_CONFIG.y,
+                        scale: CARD_SCROLL_CONFIG.scale,
+                        opacity: CARD_SCROLL_CONFIG.opacity,
                     },
-                },
-            );
+                    {
+                        y: 0,
+                        scale: 1,
+                        opacity: 1,
+                        duration: CARD_SCROLL_CONFIG.duration,
+                        stagger: CARD_SCROLL_CONFIG.stagger,
+                        ease: CARD_SCROLL_CONFIG.ease,
+                        clearProps: 'transform,opacity,visibility',
+                        scrollTrigger: {
+                            trigger: group,
+                            start: CARD_SCROLL_CONFIG.start,
+                            once: CARD_SCROLL_CONFIG.once,
+                        },
+                    },
+                );
+            }
 
             boundGroupCount += 1;
         });
@@ -381,6 +476,12 @@ export function scheduleDynamicScrollRefresh(delayMs = 160) {
     refreshDebounceTimer = window.setTimeout(() => {
         refreshDebounceTimer = null;
         if (!isWorkspaceShellPresent()) {
+            return;
+        }
+
+        // Never interrupt an active user wheel/scroll glide with ScrollTrigger.refresh()
+        if (lenisInstance?.isScrolling || window.__sonexIsScrolling) {
+            scheduleDynamicScrollRefresh(220);
             return;
         }
 
@@ -432,8 +533,8 @@ export function scheduleDynamicScrollRefresh(delayMs = 160) {
 
         refreshScrollTriggersSafely();
 
-        // Resync Three.js cosmic dust scroll limit immediately after Livewire/layout height changes
-        const refreshedLimit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        // Resync cached scroll limit & Three.js cosmic dust after Livewire/layout height changes
+        const refreshedLimit = refreshCachedScrollLimit();
         const refreshedScroll = Math.max(0, window.scrollY || 0);
         window.__sonexThreeBg?.setScrollState?.({
             scroll: refreshedScroll,
@@ -441,7 +542,7 @@ export function scheduleDynamicScrollRefresh(delayMs = 160) {
             progress: refreshedLimit > 4 ? refreshedScroll / refreshedLimit : 0,
         });
 
-        if (aosInitialized && !prefersReducedMotion()) {
+        if (aosInitialized && !prefersReducedMotion() && document.querySelector('[data-aos]')) {
             try {
                 AOS.refresh();
             } catch {
@@ -462,8 +563,14 @@ function observeMainLayoutHeight(main) {
     }
 
     let lastHeight = Math.round(main.getBoundingClientRect().height);
+    const mountedAt = Date.now();
     resizeObserver = new ResizeObserver(() => {
         const nextHeight = Math.round(main.getBoundingClientRect().height);
+        if (Date.now() - mountedAt < 750) {
+            // Suppress mid-entrance ScrollTrigger/AOS refresh thrash while initial animations settle
+            lastHeight = nextHeight;
+            return;
+        }
         if (Math.abs(nextHeight - lastHeight) >= 24) {
             lastHeight = nextHeight;
             scheduleDynamicScrollRefresh(180);
@@ -483,8 +590,8 @@ function bindWorkspaceDustParallaxTrigger(main) {
         return;
     }
 
-    const syncFromDom = (triggerProgress) => {
-        const limit = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const syncFromDom = (triggerProgress, { forceMeasure = false } = {}) => {
+        const limit = forceMeasure ? refreshCachedScrollLimit() : cachedScrollLimit;
         const scroll = Math.max(0, window.scrollY || 0);
         const progress =
             limit > 4
@@ -503,17 +610,34 @@ function bindWorkspaceDustParallaxTrigger(main) {
         trigger: main,
         start: 'top top',
         end: 'bottom bottom',
-        onUpdate: (self) => syncFromDom(self.progress),
-        onRefresh: (self) => syncFromDom(self.progress),
+        // When Lenis is active, lenis.on('scroll') already feeds Three.js once per frame;
+        // only fall back to ScrollTrigger onUpdate when Lenis is inactive (e.g. reduced motion).
+        onUpdate: (self) => {
+            if (!lenisInstance) {
+                syncFromDom(self.progress);
+            }
+        },
+        onRefresh: (self) => syncFromDom(self.progress, { forceMeasure: true }),
     });
 
-    syncFromDom(activeDustScrollTrigger.progress);
+    syncFromDom(activeDustScrollTrigger.progress, { forceMeasure: true });
 }
 
 export function cleanupScrollExperienceForNavigation() {
     if (refreshDebounceTimer) {
         window.clearTimeout(refreshDebounceTimer);
         refreshDebounceTimer = null;
+    }
+    if (initialAosRafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(initialAosRafId);
+        initialAosRafId = null;
+    }
+    if (typeof window !== 'undefined') {
+        while (initialCardRafIds.length > 0) {
+            window.cancelAnimationFrame(initialCardRafIds.pop());
+        }
+    } else {
+        initialCardRafIds = [];
     }
     if (activeDustScrollTrigger) {
         activeDustScrollTrigger.kill();
@@ -557,10 +681,21 @@ export function initScrollExperience({ isNavigation = false } = {}) {
     bindWorkspaceDustParallaxTrigger(main);
 
     // 3. Bind per-group GSAP ScrollTrigger staggered card animations for current route
-    initScrollTriggerCardGroups(main);
+    initScrollTriggerCardGroups(main, { isNavigation });
 
-    // 4. Initialize / refresh AOS section Fade Up (600ms)
-    initAosWorkspace();
+    // 4. Initialize / refresh AOS section Fade Up on the next paint frame so route enter never stalls on frame 0
+    if (initialAosRafId !== null) {
+        window.cancelAnimationFrame(initialAosRafId);
+        initialAosRafId = null;
+    }
+    if (!prefersReducedMotion() && typeof window.requestAnimationFrame === 'function') {
+        initialAosRafId = window.requestAnimationFrame(() => {
+            initialAosRafId = null;
+            initAosWorkspace();
+        });
+    } else {
+        initAosWorkspace();
+    }
 
     // 5. Observe dynamic height changes (charts, Livewire lists, accordions, modals)
     observeMainLayoutHeight(main);
@@ -575,11 +710,12 @@ export function initScrollExperience({ isNavigation = false } = {}) {
 
         document.addEventListener('livewire:navigated', () => {
             initScrollExperience({ isNavigation: true });
-            scheduleDynamicScrollRefresh(140);
+            // Wait until the 400ms page-enter glide finishes before refreshing ScrollTrigger/AOS
+            scheduleDynamicScrollRefresh(520);
         });
 
-        window.addEventListener('sonex:sidebar-toggle', () => {
-            scheduleDynamicScrollRefresh(380);
+        window.addEventListener('sonex:sidebar-resized', () => {
+            scheduleDynamicScrollRefresh(60);
         });
 
         const bindLivewireMorphHook = () => {
