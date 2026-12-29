@@ -492,8 +492,62 @@ function restoreMainElement(main) {
     main.style.removeProperty('will-change');
     if (typeof document !== 'undefined') {
         delete document.documentElement.dataset.sidebarTransition;
+        delete document.documentElement.dataset.workspaceRefresh;
         document.documentElement.style.removeProperty('--sonex-page-enter-x');
     }
+}
+
+/**
+ * Smooth, frame-0-committed refresh entrance for non-dashboard workspace pages.
+ * Avoids compounded vertical travel when child sections/cards already glide via AOS/GSAP.
+ */
+function runRefreshEnter(main, { hasChildReveals = false } = {}) {
+    if (!main || typeof document === 'undefined') {
+        return () => {};
+    }
+
+    const docEl = document.documentElement;
+    gsap.killTweensOf(main);
+
+    const startY = hasChildReveals ? 0 : 12;
+    gsap.set(main, {
+        opacity: 0,
+        y: startY,
+        willChange: hasChildReveals ? 'opacity' : 'transform, opacity',
+    });
+    delete docEl.dataset.workspaceRefresh;
+
+    let rafId = null;
+    let tween = null;
+
+    const startTween = () => {
+        rafId = null;
+        tween = gsap.to(main, {
+            opacity: 1,
+            y: 0,
+            duration: hasChildReveals ? 0.34 : 0.44,
+            ease: hasChildReveals ? 'power2.out' : 'power3.out',
+            overwrite: 'auto',
+            clearProps: 'transform,opacity,visibility,willChange',
+        });
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        rafId = window.requestAnimationFrame(startTween);
+    } else {
+        startTween();
+    }
+
+    return () => {
+        if (rafId !== null && typeof window !== 'undefined') {
+            window.cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+        if (tween) {
+            tween.kill();
+            tween = null;
+        }
+    };
 }
 
 /**
@@ -514,17 +568,23 @@ function runCleanEnter(main, { durationMs = PAGE_ENTER_MS, fromX = PAGE_ENTER_OF
         x: fromX,
         y: fromY,
         opacity: 0,
+        force3D: true,
         willChange: 'transform, opacity',
     });
     delete docEl.dataset.sidebarTransition;
+    delete docEl.dataset.workspaceRefresh;
     docEl.style.removeProperty('--sonex-page-enter-x');
 
+    const enterSec = Math.min(durationMs, 400) / 1000;
     const tl = gsap.timeline({
+        paused: true,
         onComplete: () => {
             gsap.set(main, { clearProps: 'transform,opacity,visibility,willChange' });
+            window.__sonexThreeBg?.resume?.();
             transitionController.complete(runId);
         },
         onInterrupt: () => {
+            window.__sonexThreeBg?.resume?.();
             transitionController.complete(runId);
         },
     });
@@ -533,12 +593,23 @@ function runCleanEnter(main, { durationMs = PAGE_ENTER_MS, fromX = PAGE_ENTER_OF
         x: 0,
         y: 0,
         opacity: 1,
-        duration: durationMs / 1000,
-        ease: PAGE_EASE,
+        force3D: true,
+        duration: enterSec,
+        ease: 'power3.out',
         overwrite: 'auto',
     });
 
     transitionController.setTimeline(tl);
+
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(() => {
+            if (transitionController.getRunId() === runId) {
+                tl.play(0);
+            }
+        });
+    } else {
+        tl.play(0);
+    }
 }
 
 const prefetchedUrls = new Set();
@@ -603,6 +674,7 @@ function bindPageShowRecovery() {
         const main = document.querySelector('[data-sonex-main]');
         restoreMainElement(main);
         document.documentElement.dataset.dashboardReady = 'true';
+        document.documentElement.dataset.projectsReady = 'true';
     });
 }
 
@@ -705,30 +777,36 @@ function bindSidebarPageTransitions() {
         });
         markSidebarTransition(getSessionStorage(), startedAt, move.direction);
 
-        // Single clean horizontal Exit slide on current page (no scale, no blur, no ghost clone)
+        // Pause background 3D WebGL briefly during route swap so sidebar clicks feel instant & 60fps
+        window.__sonexThreeBg?.pauseFor?.(760);
+
+        // Single clean horizontal Exit slide on current page (GPU-composited, no scale, no blur, no ghost clone)
         gsap.killTweensOf(main);
+        gsap.set(main, { willChange: 'transform, opacity', force3D: true });
         const exitTl = gsap.timeline();
         exitTl.to(main, {
             x: move.exitX,
-            opacity: 0.06,
-            duration: PAGE_EXIT_MS / 1000,
-            ease: PAGE_EASE,
+            opacity: 0.08,
+            force3D: true,
+            duration: 0.24,
+            ease: 'power2.in',
             overwrite: 'auto',
         });
         transitionController.setTimeline(exitTl);
 
-        // Handoff to SPA navigation once exit glide is clearly underway (zero blank screen, ~800ms total)
+        // Kick off SPA fetch swiftly while exit glide runs (~90ms) so server latency overlaps exit animation
         const handoffId = window.setTimeout(() => {
             if (transitionController.getRunId() !== runId) {
                 return;
             }
             performSpaOrFullNavigate(targetUrl);
-        }, PAGE_EXIT_HANDOFF_MS);
+        }, 90);
         transitionController.setHandoffTimer(handoffId);
 
         // Failsafe recovery if navigation is aborted or network fails
         const failsafeId = window.setTimeout(() => {
             if (transitionController.getRunId() === runId && transitionController.getState() === 'exiting') {
+                window.__sonexThreeBg?.resume?.();
                 transitionController.reset();
                 restoreMainElement(main);
             }
@@ -1127,6 +1205,7 @@ export function initWorkspaceMotion() {
     const sidebar = document.querySelector('[data-sonex-sidebar]');
     const welcomeOverlay = document.querySelector('[data-sonex-welcome-screen]');
     const hasDashboard = Boolean(main.querySelector('[data-sonex-dashboard]'));
+    const hasProjects = Boolean(main.querySelector('[data-sonex-projects]'));
     const denseRealtime = isDenseRealtimePage(main);
 
     const storage = getSessionStorage();
@@ -1194,6 +1273,7 @@ export function initWorkspaceMotion() {
             if (isWelcome) {
                 transitionController.reset();
                 delete document.documentElement.dataset.sidebarTransition;
+                delete document.documentElement.dataset.workspaceRefresh;
                 document.documentElement.style.removeProperty('--sonex-page-enter-x');
                 playWelcomeScreenSequence({
                     overlay: welcomeOverlay,
@@ -1207,15 +1287,23 @@ export function initWorkspaceMotion() {
                 });
             } else if (isSidebarTransition) {
                 delete document.documentElement.dataset.welcomeScreen;
+                delete document.documentElement.dataset.workspaceRefresh;
                 const { runId } = transitionController.beginEnter({
                     direction: transitionDir,
                     enterX: resolvedEnterX,
                 });
 
-                // ONE clean directional horizontal slide (550ms, power3.inOut, zero overlap)
+                // Pages with their own coordinated GSAP card wave use a subtler horizontal cue
+                // so container motion and child cascades blend into one fluid movement without wobble.
+                const hasOwnChoreography = hasDashboard || hasProjects;
+                const enterOffsetX = hasOwnChoreography
+                    ? Math.sign(resolvedEnterX || transitionDir) * 20
+                    : resolvedEnterX;
+
+                // ONE clean directional horizontal slide (zero overlap, GPU-composited)
                 runCleanEnter(main, {
-                    durationMs: PAGE_ENTER_MS,
-                    fromX: resolvedEnterX,
+                    durationMs: hasOwnChoreography ? 340 : PAGE_ENTER_MS,
+                    fromX: enterOffsetX,
                     fromY: 0,
                     runId,
                 });
@@ -1226,6 +1314,13 @@ export function initWorkspaceMotion() {
                 delete document.documentElement.dataset.welcomeScreen;
                 delete document.documentElement.dataset.sidebarTransition;
                 document.documentElement.style.removeProperty('--sonex-page-enter-x');
+
+                if (hasDashboard || hasProjects) {
+                    delete document.documentElement.dataset.workspaceRefresh;
+                } else {
+                    const hasChildReveals = Boolean(main.querySelector('[data-aos], [data-gsap-card-group]'));
+                    return runRefreshEnter(main, { hasChildReveals });
+                }
             }
         },
         main,
