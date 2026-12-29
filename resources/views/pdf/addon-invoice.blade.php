@@ -12,6 +12,14 @@
     $baseline = $comparison['agreed_scope'] ?? $comparison['baseline'] ?? $comparison['original_scope'] ?? null;
     $newRequest = $comparison['new_request'] ?? $comparison['request'] ?? $comparison['client_message'] ?? null;
     $reasoning = $comparison['reasoning'] ?? $comparison['summary'] ?? null;
+
+    $brandLogoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">'
+        . '<rect x="4.5" y="4.5" width="33" height="33" rx="9" fill="#1C1B1B"/>'
+        . '<rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="#FFD56C" stroke="#1C1B1B" stroke-width="2.4"/>'
+        . '<path d="M18 9.45L25.6 13.25V18.95C25.6 23.7 22.28 26.08 18 26.55C13.72 26.08 10.4 23.7 10.4 18.95V13.25L18 9.45Z" fill="none" stroke="#1C1B1B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        . '<path d="M15.3 18.35L17.4 20.45L21.4 16.0" fill="none" stroke="#1C1B1B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+        . '</svg>';
+    $brandLogoUri = 'data:image/svg+xml;base64,' . base64_encode($brandLogoSvg);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -62,29 +70,32 @@
             vertical-align: top;
         }
 
-        .brand-mark {
-            display: inline-block;
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
-            background: #18181b;
-            color: #ffffff;
-            font-size: 17px;
-            font-weight: bold;
-            line-height: 34px;
-            text-align: center;
+        .brand-lockup {
+            border-collapse: collapse;
         }
 
-        .brand-name {
-            margin-left: 8px;
+        .brand-lockup td {
+            vertical-align: middle;
+            padding: 0;
+        }
+
+        .brand-logo {
+            display: block;
+            width: 36px;
+            height: 36px;
+        }
+
+        .brand-lockup td.brand-name {
+            padding-left: 10px;
             font-size: 19px;
             font-weight: bold;
+            line-height: 1.1;
             letter-spacing: 0.4px;
             color: #18181b;
         }
 
         .brand-sub {
-            margin-top: 2px;
+            margin-top: 5px;
             font-size: 9px;
             color: #71717a;
             letter-spacing: 0.2px;
@@ -326,10 +337,14 @@
     <table class="header-table">
         <tr>
             <td style="width: 58%;">
-                <div>
-                    <span class="brand-mark">S</span>
-                    <span class="brand-name">SONEX</span>
-                </div>
+                <table class="brand-lockup">
+                    <tr>
+                        <td>
+                            <img class="brand-logo" src="{{ $brandLogoUri }}" width="36" height="36" alt="SONEX">
+                        </td>
+                        <td class="brand-name">SONEX</td>
+                    </tr>
+                </table>
                 <div class="brand-sub">Agentic AI Virtual Back-Office · Human-in-the-Loop</div>
                 <div class="brand-sub" style="margin-top: 6px;">
                     Penerbit: <strong>{{ $freelancer->name }}</strong><br>
