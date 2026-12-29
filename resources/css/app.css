@@ -454,19 +454,31 @@
         transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Smooth glide drawer for Global Solve Side Panel (video-like push on >= xl) */
+/* Global Solve Side Panel: rigid sheet glide matching reference video (0px closed, zero padding/border glitch) */
 .sonex-solve-panel {
-    transition:
-        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.26s ease,
-        width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-        margin-right 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.32s ease;
-    will-change: transform, width, opacity;
+    padding: 0;
 }
 
-.sonex-solve-panel:not([data-ready='true']) {
-    transition: none !important;
+.sonex-solve-panel[data-open='true'] {
+    pointer-events: auto;
+}
+
+.sonex-solve-panel:not([data-gsap-ready='1']) [data-solve-drawer-card] {
+    opacity: 0;
+    visibility: hidden;
+}
+
+@media (max-width: 1279.98px) {
+    .sonex-solve-panel:not([data-gsap-ready='1']) {
+        transform: translate3d(100%, 0, 0);
+    }
+}
+
+@media (min-width: 1280px) {
+    .sonex-solve-panel:not([data-gsap-ready='1']) {
+        width: 0;
+        margin-right: 0;
+    }
 }
 
 /* Prevent initial-paint flicker before GSAP takes over on Dashboard (flag stored on <html> so Livewire morphs never strip it) */
@@ -479,6 +491,10 @@
 }
 
 /* Sliding GSAP active pill behind Dashboard project filter tabs */
+[data-gsap-project-stage] {
+    overflow-anchor: none;
+}
+
 html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='true'] .sonex-filter-tab {
     transition:
         color 0.2s ease,
@@ -1107,40 +1123,37 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
     }
 
     html.sonex-js[data-sidebar-transition='in'] [data-sonex-main] {
-        opacity: 0.72;
-        transform: translate3d(var(--sonex-page-enter-x, 72px), 0, 0) scale(0.985);
-        will-change: transform, opacity;
+        opacity: 0;
+        transform: translateY(var(--sonex-page-enter-y, 16px));
     }
 
     html.sonex-js[data-sidebar-transition='in'] [data-sonex-main]:has([data-sonex-dashboard]) {
         opacity: 1;
-        transform: translate3d(var(--sonex-page-enter-x, 72px), 0, 0) scale(0.985);
+        transform: translateY(var(--sonex-page-enter-y, 16px));
     }
 
     /* Cross-document @view-transition intentionally disabled in workspace shell:
-       Chromium root/shell snapshots collided with GSAP/WAAPI transitions and caused
-       1-frame sidebar/header/main blinks on navigation. workspace-motion.js now owns
-       every same-origin workspace transition cleanly. */
+       workspace-motion.js owns every same-origin vertical page transition cleanly without blur or ghosting. */
 
     @keyframes sonexMainFadeOut {
         from {
             opacity: 1;
-            transform: translate3d(0, 0, 0) scale(1);
+            transform: translateY(0);
         }
         to {
             opacity: 0;
-            transform: translate3d(-34px, -8px, 0) scale(0.982);
+            transform: translateY(-10px);
         }
     }
 
     @keyframes sonexMainFadeIn {
         from {
             opacity: 0;
-            transform: translate3d(var(--sonex-page-enter-x, 46px), 10px, 0) scale(0.982);
+            transform: translateY(var(--sonex-page-enter-y, 16px));
         }
         to {
             opacity: 1;
-            transform: translate3d(0, 0, 0) scale(1);
+            transform: translateY(0);
         }
     }
 
@@ -1224,22 +1237,6 @@ html[data-avatar-has-pos='1'] .sonex-ai-avatar {
 
     [data-sonex-modal-card]:not([data-motion-modal-animated='1']) {
         animation: sonexModalCardIn 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    .sonex-solve-panel > div {
-        transition:
-            transform 680ms cubic-bezier(0.22, 1.18, 0.36, 1),
-            opacity 520ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .sonex-solve-panel[data-ready='true']:not([data-open='true']) > div {
-        transform: translate3d(42px, 0, 0) scale(0.965);
-        opacity: 0;
-    }
-
-    .sonex-solve-panel[data-ready='true'][data-open='true'] > div {
-        transform: translate3d(0, 0, 0) scale(1);
-        opacity: 1;
     }
 }
 
