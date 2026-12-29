@@ -368,12 +368,13 @@ class SecurityAuditRegressionTest extends TestCase
         $this->assertSame(3, AgentLog::query()->where('run_id', $runId)->count());
     }
 
-    public function test_sec17_email_hint_never_exposes_local_part_characters(): void
+    public function test_sec17_email_hint_only_exposes_first_character_with_fixed_mask(): void
     {
         $service = app(ClientPortalAuthService::class);
 
-        $this->assertSame('***@gmail.com', $service->maskEmailHint('raka.pratama@gmail.com'));
-        $this->assertSame('***', $service->maskEmailHint('invalid-email'));
+        $this->assertSame('r******@gmail.com', $service->maskEmailHint('raka.pratama@gmail.com'));
+        $this->assertSame('a******@gmail.com', $service->maskEmailHint('a@gmail.com'));
+        $this->assertSame('******', $service->maskEmailHint('invalid-email'));
     }
 
     public function test_sec08_trusted_proxies_config_honors_https_tunnel_and_rejects_untrusted_ip(): void
