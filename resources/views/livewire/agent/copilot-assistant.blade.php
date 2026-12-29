@@ -3,7 +3,7 @@
         x-data="sonexSolveSidebar()"
         x-on:keydown.escape.window="closeConversationMenu(); closeRenameModal(); mobileOpen = false;"
     @endif
-    class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'neo-card mx-auto flex h-[calc(100vh-8.25rem)] min-h-[580px] w-full max-w-[1440px] overflow-hidden rounded-3xl' }}"
+    class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'neo-card mx-auto flex h-[calc(100dvh-8.25rem)] min-h-[460px] w-full max-w-[1440px] overflow-hidden rounded-3xl lg:min-h-[500px]' }}"
 >
     @if (! $embedded)
         {{-- PANEL KIRI SOLVE (EXPANDED 252px <-> COLLAPSED ICON RAIL 52px ALA CHATGPT) --}}
@@ -276,7 +276,7 @@
                         <span>New chat</span>
                     </button>
                 </div>
-                <div class="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">
+                <div data-lenis-prevent class="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">
                     @if ($pinnedConversations->isNotEmpty())
                         <p class="px-2 pb-1 text-[10px] font-black tracking-wider text-[#77716C] uppercase">Pinned</p>
                         <div class="space-y-0.5">
@@ -354,7 +354,7 @@
                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                             x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.95]"
                             style="display: none;"
-                            class="origin-top-right neo-card absolute top-full right-0 z-30 mt-1.5 w-64 overflow-hidden rounded-2xl p-1.5"
+                            class="origin-top-right neo-card absolute top-full right-0 z-30 mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl p-1.5"
                         >
                             <div class="px-2 py-1">
                                 <span class="text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents</span>
@@ -461,7 +461,7 @@
             >
                 @forelse ($messages as $msg)
                     <div wire:key="copilot-msg-{{ $msg->id }}" class="flex {{ $msg->role === 'user' ? 'justify-end' : 'justify-start' }}">
-                        <div class="{{ $msg->role === 'user' ? 'max-w-[85%] rounded-2xl rounded-tr-sm border-2 border-[#1C1B1B] bg-[#1C1B1B] px-3.5 py-2.5 text-xs leading-relaxed text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]' : 'max-w-[92%] rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3 text-xs text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]' }}">
+                        <div class="{{ $msg->role === 'user' ? 'min-w-0 max-w-[85%] break-words rounded-2xl rounded-tr-sm border-2 border-[#1C1B1B] bg-[#1C1B1B] px-3.5 py-2.5 text-xs leading-relaxed text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]' : 'min-w-0 max-w-[92%] break-words rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3 text-xs text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]' }}">
                             @if ($msg->role === 'assistant' && ! empty($msg->tool_calls))
                                 <div class="mb-2 flex flex-wrap items-center gap-1.5 border-b-2 border-dashed border-[#1C1B1B]/12 pb-2">
                                     @foreach ($msg->tool_calls as $toolName)
