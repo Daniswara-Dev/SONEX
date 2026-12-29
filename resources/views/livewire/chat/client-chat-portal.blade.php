@@ -662,8 +662,8 @@
                                 @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendEncrypted(); }"
                                 @keydown.escape="if (editingMessage) { cancelEdit(); } else if (replyingTo) { cancelReply(); } else if (pendingAttachment) { clearPendingAttachment(); }"
                                 rows="1"
-                                :placeholder="pendingAttachment ? 'Tambahkan keterangan (opsional)...' : 'Tulis pesan terenkripsi untuk {{ $project->user?->name ?? 'Freelancer' }}...'"
-                                class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border-2 border-[#1C1B1B] bg-white px-3.5 py-2.5 text-xs font-medium leading-relaxed text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] placeholder:text-[#77716C] focus:bg-[#FFFBF4] focus:outline-none"
+                                :placeholder="pendingAttachment ? 'Tambah keterangan (opsional)...' : 'Ketik pesan'"
+                                class="block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl border-2 border-[#1C1B1B] bg-white px-3.5 py-2.5 text-xs font-medium leading-snug text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] placeholder:truncate placeholder:text-[#77716C] focus:bg-[#FFFBF4] focus:outline-none"
                             ></textarea>
                             <button
                                 type="button"
