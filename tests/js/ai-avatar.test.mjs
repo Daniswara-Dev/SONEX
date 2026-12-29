@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
     clampAvatarPosition,
     shouldTreatAsDrag,
+    computeProximityOffset,
     DRAG_THRESHOLD,
     initAiAvatar,
 } from '../../resources/js/ai-avatar.js';
@@ -49,4 +50,29 @@ test('shouldTreatAsDrag distinguishes intentional drag from click', () => {
     assert.equal(shouldTreatAsDrag(DRAG_THRESHOLD, 0), true);
     assert.equal(shouldTreatAsDrag(5, 5), true);
     assert.doesNotThrow(() => initAiAvatar());
+});
+
+test('computeProximityOffset responds gently when pointer approaches and resets outside radius', () => {
+    const far = computeProximityOffset({
+        pointerX: 100,
+        pointerY: 100,
+        centerX: 500,
+        centerY: 500,
+        radius: 150,
+    });
+    assert.deepEqual(far, { x: 0, y: 0, rotation: 0, active: false });
+
+    const nearRight = computeProximityOffset({
+        pointerX: 575,
+        pointerY: 500,
+        centerX: 500,
+        centerY: 500,
+        radius: 150,
+        maxShift: 4,
+        maxRotation: 4,
+    });
+    assert.equal(nearRight.active, true);
+    assert.equal(nearRight.x, 2);
+    assert.equal(nearRight.y, 0);
+    assert.equal(nearRight.rotation, 2);
 });
