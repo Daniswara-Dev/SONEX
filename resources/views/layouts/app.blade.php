@@ -59,6 +59,9 @@
                     d.dataset.welcomeScreen = 'active';
                 }
             } catch (_) {}
+            if (d.dataset.welcomeScreen !== 'active' && d.dataset.sidebarTransition !== 'in') {
+                d.dataset.workspaceRefresh = 'pending';
+            }
             try {
                 if (localStorage.getItem('sonex_solve_sidebar_collapsed') === '1') {
                     d.dataset.solveSidebarCollapsed = '1';
@@ -73,10 +76,12 @@
             window.setTimeout(function () {
                 if (!window.__sonexWorkspaceReady) {
                     delete d.dataset.sidebarTransition;
+                    delete d.dataset.workspaceRefresh;
                     d.style.removeProperty('--sonex-page-enter-x');
                     d.dataset.dashboardReady = 'true';
+                    d.dataset.projectsReady = 'true';
                 }
-            }, 2500);
+            }, 1800);
             try {
                 var ap = JSON.parse(localStorage.getItem('sonex_ai_avatar_pos') || 'null');
                 if (ap && typeof ap.left === 'number' && typeof ap.top === 'number' && isFinite(ap.left) && isFinite(ap.top)) {
@@ -117,10 +122,15 @@
                 opacity: 0;
                 transform: translate3d(var(--sonex-page-enter-x, 56px), 0, 0);
             }
-            html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
+            html.sonex-js[data-workspace-refresh='pending'] [data-sonex-main]:not(:has([data-sonex-dashboard], [data-sonex-projects])) {
+                opacity: 0;
+                transform: translate3d(0, 12px, 0);
+            }
+            html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal],
+            html.sonex-js:not([data-projects-ready='true']) [data-sonex-projects] [data-projects-reveal] {
                 opacity: 0;
                 visibility: hidden;
-                transform: translate3d(0, 14px, 0);
+                transform: translate3d(0, 16px, 0);
             }
         }
     </style>
