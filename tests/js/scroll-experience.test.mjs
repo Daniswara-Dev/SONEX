@@ -6,6 +6,7 @@ import {
     CARD_SCROLL_CONFIG,
     LENIS_CONFIG,
     cleanupScrollExperienceForNavigation,
+    hasVisibleDialog,
     initAosWorkspace,
     initLenisSingleton,
     initScrollExperience,
@@ -59,6 +60,20 @@ test('shouldPreventLenisScroll protects internal scroll containers, modals, draw
     assert.equal(shouldPreventLenisScroll(makeNode(['textarea'])), true);
     assert.equal(shouldPreventLenisScroll(makeNode([])), false);
     assert.equal(shouldPreventLenisScroll(null), false);
+});
+
+test('hasVisibleDialog ignores hidden Alpine x-show dialogs so Asisten AI and Chat stay scrollable', () => {
+    const makeDialog = ({ display = '', hidden = false, ariaHidden = null } = {}) => ({
+        style: { display },
+        hasAttribute: (attr) => attr === 'hidden' && hidden,
+        getAttribute: (attr) => (attr === 'aria-hidden' ? ariaHidden : null),
+    });
+
+    assert.equal(hasVisibleDialog({ querySelectorAll: () => [] }), false);
+    assert.equal(hasVisibleDialog({ querySelectorAll: () => [makeDialog({ display: 'none' })] }), false);
+    assert.equal(hasVisibleDialog({ querySelectorAll: () => [makeDialog({ hidden: true })] }), false);
+    assert.equal(hasVisibleDialog({ querySelectorAll: () => [makeDialog({ ariaHidden: 'true' })] }), false);
+    assert.equal(hasVisibleDialog({ querySelectorAll: () => [makeDialog({ display: 'block' })] }), true);
 });
 
 test('scroll-experience lifecycle helpers are safe to import and call without DOM', () => {
