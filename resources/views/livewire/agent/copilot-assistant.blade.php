@@ -915,6 +915,13 @@
                 class="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1B1B]/50 p-4 backdrop-blur-xs"
             >
                 <form
+                    x-show="renameModal !== null"
+                    x-transition:enter="transition ease-[cubic-bezier(0.22,1.15,0.36,1)] duration-250"
+                    x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave-end="opacity-0 scale-95 translate-y-2"
                     @submit.prevent="submitRename()"
                     @click.stop
                     role="dialog"
