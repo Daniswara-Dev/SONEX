@@ -392,6 +392,10 @@
     box-shadow: 4px 4px 0 var(--sonex-ink);
 }
 
+[data-projects-hover='card'] {
+    transition: box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .neo-btn {
     border: 2px solid var(--sonex-ink);
     box-shadow: 3px 3px 0 var(--sonex-ink);
@@ -482,17 +486,19 @@
     }
 }
 
-/* Prevent initial-paint flicker before GSAP takes over on Dashboard (flag stored on <html> so Livewire morphs never strip it) */
+/* Prevent initial-paint flicker before GSAP takes over on Dashboard & Proyek/Brief (flags stored on <html> so Livewire morphs never strip them) */
 @media (prefers-reduced-motion: no-preference) {
-    html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
+    html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal],
+    html.sonex-js:not([data-projects-ready='true']) [data-sonex-projects] [data-projects-reveal] {
         opacity: 0;
         visibility: hidden;
         transform: translate3d(0, 16px, 0);
     }
 }
 
-/* Sliding GSAP active pill behind Dashboard project filter tabs */
-[data-gsap-project-stage] {
+/* Sliding GSAP active pill behind Dashboard project filter tabs & scroll-anchor lock for filtered lists */
+[data-gsap-project-stage],
+[data-projects-list-card] {
     overflow-anchor: none;
 }
 
@@ -601,11 +607,36 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
     width: 100%;
     height: 100%;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* When Three.js WebGL is active, hide old static CSS space-item fallbacks so real 3D rendering owns the scene */
+html[data-three-bg='active'] .sonex-three-bg canvas {
+    opacity: 1;
+}
+
+[data-sonex-bg-fallback] {
+    transition:
+        opacity 0.45s ease,
+        visibility 0.45s ease;
+}
+
+/* When Three.js WebGL is active, smoothly crossfade out static CSS space-item fallbacks so real 3D rendering owns the scene */
 html[data-three-bg='active'] [data-sonex-bg-fallback] {
-    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+html[data-three-bg='active'] [data-sonex-bg-fallback] * {
+    animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sonex-three-bg canvas,
+    [data-sonex-bg-fallback] {
+        transition: none !important;
+    }
 }
 
 /* Subtle cosmic dot grid (softened when Three.js 3D starfield is active) */
@@ -1113,6 +1144,25 @@ html.lenis body {
     overflow: clip;
 }
 
+/* Refine AOS Fade Up from harsh 100px jump to silky 18px glide with SONEX studio easing */
+[data-aos='fade-up']:not(.aos-animate) {
+    transform: translate3d(0, 18px, 0);
+}
+
+[data-aos][data-aos][data-aos-easing='ease-out-cubic'],
+body[data-aos-easing='ease-out-cubic'] [data-aos] {
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Strictly prevent AOS parent transforms from double-animating GSAP-owned dashboard, projects, or card-group containers */
+[data-sonex-dashboard] [data-aos],
+[data-sonex-projects] [data-aos],
+[data-gsap-card-group][data-aos] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+}
+
 /* Graceful AOS fallback: guarantee every section stays fully readable without JS or with reduced motion */
 html:not(.sonex-js) [data-aos] {
     opacity: 1 !important;
@@ -1132,6 +1182,11 @@ html:not(.sonex-js) [data-aos] {
     html.sonex-js[data-sidebar-transition='in'] [data-sonex-main] {
         opacity: 0;
         transform: translate3d(var(--sonex-page-enter-x, 56px), 0, 0);
+    }
+
+    html.sonex-js[data-workspace-refresh='pending'] [data-sonex-main]:not(:has([data-sonex-dashboard], [data-sonex-projects])) {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
     }
 }
 
