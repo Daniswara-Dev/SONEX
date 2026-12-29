@@ -24,6 +24,12 @@
         display: none !important;
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+        html {
+            scroll-behavior: smooth;
+        }
+    }
+
     body {
         background-color: var(--sonex-cream);
         color: var(--sonex-ink);
@@ -392,7 +398,7 @@
 }
 
 .neo-btn:active {
-    transform: translate(3px, 3px);
+    transform: translate(3px, 3px) scale(0.98);
     box-shadow: 0 0 0 var(--sonex-ink);
 }
 
@@ -423,14 +429,15 @@
         transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Smooth glide drawer for Global Solve Side Panel (video-like push on >= xl) */
+/* Smooth spring glide drawer for Global Solve Side Panel (video-like push on >= xl) */
 .sonex-solve-panel {
+    transform-origin: right center;
     transition:
-        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.26s ease,
-        width 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-        margin-right 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.32s ease;
+        transform 0.36s cubic-bezier(0.22, 1.08, 0.36, 1),
+        opacity 0.24s ease,
+        width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        margin-right 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.28s ease;
     will-change: transform, width, opacity;
 }
 
@@ -438,12 +445,29 @@
     transition: none !important;
 }
 
-/* Prevent initial-paint flicker before GSAP takes over on Dashboard (flag stored on <html> so Livewire morphs never strip it) */
+/* Pre-paint anti-flicker for smooth page transitions & post-login welcome (stored on <html> so Livewire morphs never strip it) */
 @media (prefers-reduced-motion: no-preference) {
     html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
         opacity: 0;
         visibility: hidden;
         transform: translate3d(0, 16px, 0);
+    }
+
+    html.sonex-js[data-page-transition-in='1'] [data-sonex-main] {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+    }
+
+    html.sonex-js[data-welcome-pending='1'] [data-sonex-header],
+    html.sonex-js[data-welcome-pending='1'] [data-sonex-main],
+    html.sonex-js[data-welcome-pending='1'] [data-sonex-ai-avatar] {
+        opacity: 0;
+    }
+
+    @media (min-width: 1024px) {
+        html.sonex-js[data-welcome-pending='1'] [data-sonex-sidebar] {
+            opacity: 0;
+        }
     }
 }
 
@@ -746,6 +770,49 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
     .sonex-float-slow {
         animation: sonexSpaceFloatReverse 7.4s ease-in-out infinite;
     }
+
+    @keyframes sonexStarTwinkle {
+        0%,
+        100% {
+            opacity: 0.84;
+        }
+        50% {
+            opacity: 1;
+        }
+    }
+
+    .sonex-space-star {
+        animation: sonexStarTwinkle 4.2s ease-in-out infinite;
+    }
+
+    @keyframes sonexModalBackdropIn {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes sonexModalPanelIn {
+        from {
+            opacity: 0;
+            transform: translate3d(0, 10px, 0) scale(0.95);
+        }
+        to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+        }
+    }
+
+    .sonex-modal-backdrop {
+        animation: sonexModalBackdropIn 0.2s ease-out both;
+    }
+
+    .sonex-modal-panel {
+        animation: sonexModalPanelIn 0.28s cubic-bezier(0.22, 1.14, 0.36, 1) both;
+        will-change: transform, opacity;
+    }
 }
 
 /* Neo-Brutalist Form Inputs & Toggle Switches */
@@ -812,16 +879,59 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
     width: 68px;
     height: 68px;
     border-radius: 9999px;
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.sonex-ai-avatar:hover .sonex-ai-avatar-shell {
-    transform: scale(1.07) rotate(-4deg);
+@media (prefers-reduced-motion: reduce) {
+    .sonex-ai-avatar-shell {
+        transition: transform 0.16s ease;
+    }
+
+    .sonex-ai-avatar:hover .sonex-ai-avatar-shell {
+        transform: scale(1.04);
+    }
 }
 
-.sonex-ai-avatar:active .sonex-ai-avatar-shell,
-.sonex-ai-avatar.is-dragging .sonex-ai-avatar-shell {
-    transform: scale(0.95) rotate(3deg);
+.sonex-ai-avatar-greeting {
+    pointer-events: none;
+    position: absolute;
+    right: 78px;
+    bottom: 14px;
+    white-space: nowrap;
+    border: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-cream);
+    color: var(--sonex-ink);
+    box-shadow: 3px 3px 0 var(--sonex-ink);
+    opacity: 0;
+    visibility: hidden;
+    transform-origin: right bottom;
+}
+
+.sonex-ai-avatar-greeting::after {
+    content: '';
+    position: absolute;
+    right: -7px;
+    bottom: 11px;
+    width: 10px;
+    height: 10px;
+    border-top: 2px solid var(--sonex-ink);
+    border-right: 2px solid var(--sonex-ink);
+    background-color: var(--sonex-cream);
+    transform: rotate(45deg);
+}
+
+.sonex-ai-avatar[data-side='left'] .sonex-ai-avatar-greeting {
+    right: auto;
+    left: 78px;
+    transform-origin: left bottom;
+}
+
+.sonex-ai-avatar[data-side='left'] .sonex-ai-avatar-greeting::after {
+    right: auto;
+    left: -7px;
+    border-top: 0;
+    border-right: 0;
+    border-bottom: 2px solid var(--sonex-ink);
+    border-left: 2px solid var(--sonex-ink);
 }
 
 .sonex-ai-avatar-label {
@@ -847,8 +957,8 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
     transform: translateY(-50%) translateX(-6px);
 }
 
-.sonex-ai-avatar:not(.is-dragging):hover .sonex-ai-avatar-label,
-.sonex-ai-avatar:not(.is-dragging):focus-visible .sonex-ai-avatar-label {
+.sonex-ai-avatar:not(.is-dragging):not([data-greeting-open='true']):hover .sonex-ai-avatar-label,
+.sonex-ai-avatar:not(.is-dragging):not([data-greeting-open='true']):focus-visible .sonex-ai-avatar-label {
     opacity: 1;
     transform: translateY(-50%) translateX(0);
 }
@@ -926,6 +1036,18 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
     .sonex-ai-avatar-shell {
         width: 60px;
         height: 60px;
+    }
+
+    .sonex-ai-avatar-greeting {
+        right: 68px;
+        bottom: 10px;
+        max-width: calc(100vw - 104px);
+        white-space: normal;
+    }
+
+    .sonex-ai-avatar[data-side='left'] .sonex-ai-avatar-greeting {
+        right: auto;
+        left: 68px;
     }
 
     .sonex-ai-avatar-label {
