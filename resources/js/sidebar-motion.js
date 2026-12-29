@@ -186,29 +186,43 @@ function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
         return;
     }
 
-    const linkX = gsap.quickTo(link, 'x', { duration: 0.22, ease: 'power3.out' });
-    const linkScale = gsap.quickTo(link, 'scale', { duration: 0.22, ease: 'power3.out' });
-    const iconScale = icon ? gsap.quickTo(icon, 'scale', { duration: 0.24, ease: 'back.out(1.6)' }) : null;
-    const iconRot = icon ? gsap.quickTo(icon, 'rotation', { duration: 0.24, ease: 'power3.out' }) : null;
+    let linkX = null;
+    let linkScale = null;
+    let iconScale = null;
+    let iconRot = null;
+    const ensureQuickTo = () => {
+        if (linkX) {
+            return;
+        }
+        linkX = gsap.quickTo(link, 'x', { duration: 0.18, ease: 'power3.out' });
+        linkScale = gsap.quickTo(link, 'scale', { duration: 0.18, ease: 'power3.out' });
+        if (icon) {
+            iconScale = gsap.quickTo(icon, 'scale', { duration: 0.2, ease: 'back.out(1.5)' });
+            iconRot = gsap.quickTo(icon, 'rotation', { duration: 0.2, ease: 'power3.out' });
+        }
+    };
 
     const onEnter = () => {
+        ensureQuickTo();
         if (isSidebarExpanded(aside)) {
             linkX(3);
             linkScale(1);
         } else {
             linkX(0);
-            linkScale(1.05);
+            linkScale(1.045);
         }
         if (iconScale && iconRot) {
-            iconScale(1.12);
-            iconRot(-6);
+            iconScale(1.1);
+            iconRot(-5);
         }
         showTooltip();
     };
 
     const onLeave = () => {
-        linkX(0);
-        linkScale(1);
+        if (linkX && linkScale) {
+            linkX(0);
+            linkScale(1);
+        }
         if (iconScale && iconRot) {
             iconScale(1);
             iconRot(0);
@@ -217,6 +231,7 @@ function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
     };
 
     const onDown = () => {
+        ensureQuickTo();
         linkScale(0.95);
         if (iconScale) {
             iconScale(0.92);
@@ -224,7 +239,10 @@ function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
     };
 
     const onUp = () => {
-        linkScale(isSidebarExpanded(aside) ? 1 : 1.045);
+        if (!linkScale) {
+            return;
+        }
+        linkScale(isSidebarExpanded(aside) ? 1 : 1.04);
         if (iconScale) {
             iconScale(1.08);
         }
@@ -360,10 +378,13 @@ export function initSidebarMotion() {
 
                 if (reduceMotion) {
                     applyImmediateState(expanded);
-                    ScrollTrigger.refresh();
                     window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
                     return;
                 }
+
+                // Pause background 3D WebGL ticks briefly so flex-width glide stays locked at 60fps
+                window.__sonexThreeBg?.pauseFor?.(360);
+                aside.style.willChange = 'width';
 
                 if (tooltips.length > 0) {
                     gsap.to(tooltips, { autoAlpha: 0, x: -10, scale: 0.94, duration: 0.1, overwrite: 'auto' });
@@ -372,7 +393,8 @@ export function initSidebarMotion() {
                 const tl = gsap.timeline({
                     onComplete: () => {
                         activeToggleTl = null;
-                        ScrollTrigger.refresh();
+                        aside.style.willChange = '';
+                        window.__sonexThreeBg?.resume?.();
                         window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
                     },
                 });
@@ -380,49 +402,54 @@ export function initSidebarMotion() {
 
                 if (expanded) {
                     if (dotBadges.length > 0) {
-                        tl.to(dotBadges, { scale: 0, autoAlpha: 0, duration: 0.14, ease: 'power2.in' }, 0);
+                        tl.to(dotBadges, { scale: 0, autoAlpha: 0, duration: 0.12, ease: 'power2.in' }, 0);
+                    }
+
+                    // Apply section box height once upfront (avoids per-frame vertical layout thrash)
+                    if (sections.length > 0) {
+                        gsap.set(sections, { height: 'auto', marginBottom: 4, autoAlpha: 0, x: -6 });
                     }
 
                     tl.to(
                         aside,
                         {
                             width: WIDTH_EXPANDED,
-                            duration: 0.36,
+                            duration: 0.28,
                             ease: 'power3.out',
                         },
                         0,
                     );
 
                     if (chevron) {
-                        tl.to(chevron, { rotation: 180, duration: 0.32, ease: 'back.out(1.4)' }, 0);
+                        tl.to(chevron, { rotation: 180, duration: 0.26, ease: 'back.out(1.4)' }, 0);
                     }
 
                     if (sections.length > 0) {
                         tl.to(
                             sections,
                             {
-                                height: 'auto',
-                                marginBottom: 4,
                                 autoAlpha: 1,
-                                duration: 0.24,
+                                x: 0,
+                                duration: 0.2,
                                 ease: 'power3.out',
+                                clearProps: 'transform',
                             },
-                            0.06,
+                            0.05,
                         );
                     }
 
                     if (labels.length > 0) {
                         tl.fromTo(
                             labels,
-                            { autoAlpha: 0, x: -10 },
+                            { autoAlpha: 0, x: -8 },
                             {
                                 autoAlpha: 1,
                                 x: 0,
-                                duration: 0.26,
-                                stagger: 0.018,
+                                duration: 0.22,
+                                stagger: 0.014,
                                 ease: 'power3.out',
                             },
-                            0.08,
+                            0.05,
                         );
                     }
                 } else {
@@ -431,8 +458,8 @@ export function initSidebarMotion() {
                             labels,
                             {
                                 autoAlpha: 0,
-                                x: -8,
-                                duration: 0.13,
+                                x: -6,
+                                duration: 0.11,
                                 ease: 'power2.in',
                             },
                             0,
@@ -443,13 +470,16 @@ export function initSidebarMotion() {
                         tl.to(
                             sections,
                             {
-                                height: 0,
-                                marginBottom: 0,
                                 autoAlpha: 0,
-                                duration: 0.18,
-                                ease: 'power2.inOut',
+                                duration: 0.1,
+                                ease: 'power2.in',
+                                onComplete: () => {
+                                    if (!isSidebarExpanded(aside)) {
+                                        gsap.set(sections, { height: 0, marginBottom: 0 });
+                                    }
+                                },
                             },
-                            0.04,
+                            0,
                         );
                     }
 
@@ -457,14 +487,14 @@ export function initSidebarMotion() {
                         aside,
                         {
                             width: WIDTH_COLLAPSED,
-                            duration: 0.3,
-                            ease: 'power3.inOut',
+                            duration: 0.24,
+                            ease: 'power3.out',
                         },
-                        0.05,
+                        0.03,
                     );
 
                     if (chevron) {
-                        tl.to(chevron, { rotation: 0, duration: 0.3, ease: 'back.out(1.3)' }, 0.05);
+                        tl.to(chevron, { rotation: 0, duration: 0.24, ease: 'back.out(1.3)' }, 0.03);
                     }
 
                     if (dotBadges.length > 0) {
@@ -473,10 +503,10 @@ export function initSidebarMotion() {
                             {
                                 scale: 1,
                                 autoAlpha: 1,
-                                duration: 0.24,
+                                duration: 0.2,
                                 ease: 'back.out(1.6)',
                             },
-                            0.2,
+                            0.14,
                         );
                     }
                 }
@@ -616,12 +646,14 @@ export function initSolveDrawerMotion() {
                 drawer.style.pointerEvents = open ? 'auto' : 'none';
                 drawer.style.willChange = isXl ? 'width, margin-right' : 'transform';
                 card.style.willChange = 'transform, opacity';
+                window.__sonexThreeBg?.pauseFor?.(open ? 520 : 400);
 
                 const tl = gsap.timeline({
                     onComplete: () => {
                         activeTl = null;
                         drawer.style.willChange = '';
                         card.style.willChange = '';
+                        window.__sonexThreeBg?.resume?.();
                         if (open) {
                             if (innerSections.length > 0) {
                                 gsap.set(innerSections, { clearProps: 'transform,opacity,visibility' });
