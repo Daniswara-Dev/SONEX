@@ -1,4 +1,11 @@
+import gsap from 'gsap';
+import { CustomEase } from 'gsap/CustomEase';
 import { animate, hover, press, stagger } from 'motion';
+
+gsap.registerPlugin(CustomEase);
+
+const SOLVE_OPEN_EASE = CustomEase.create('sonexSolveOpen', '0.22, 1, 0.36, 1');
+const SOLVE_CLOSE_EASE = CustomEase.create('sonexSolveClose', '0.32, 0.72, 0, 1');
 
 const WIDTH_COLLAPSED = 70;
 const WIDTH_EXPANDED = 240;
@@ -443,12 +450,293 @@ export function initSidebarMotion() {
     }
 }
 
+let activeSolveMm = null;
+let activeSolveAside = null;
+
+export function initSolveDrawerMotion() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+        return;
+    }
+
+    const drawer = document.querySelector('[data-solve-drawer]');
+    if (!drawer) {
+        if (activeSolveMm) {
+            activeSolveMm.revert();
+            activeSolveMm = null;
+        }
+        activeSolveAside = null;
+        return;
+    }
+
+    if (drawer === activeSolveAside) {
+        return;
+    }
+
+    if (activeSolveMm) {
+        activeSolveMm.revert();
+        activeSolveMm = null;
+    }
+    activeSolveAside = drawer;
+
+    const card = drawer.querySelector('[data-solve-drawer-card]');
+    if (!card) {
+        return;
+    }
+    const header = card.querySelector('[data-solve-header]');
+    const body = card.querySelector('[data-solve-body]');
+    const innerSections = [header, body].filter(Boolean);
+
+    activeSolveMm = gsap.matchMedia();
+
+    activeSolveMm.add(
+        {
+            isXl: '(min-width: 1280px)',
+            reduceMotion: '(prefers-reduced-motion: reduce)',
+        },
+        (context) => {
+            const { isXl, reduceMotion } = context.conditions;
+            const DESKTOP_WIDTH = 400; // 396px card + 4px hard ink shadow clearance
+            const DESKTOP_MARGIN_RIGHT = 12;
+
+            let activeTl = null;
+
+            const setClosedState = () => {
+                if (isXl) {
+                    gsap.set(drawer, { width: 0, marginRight: 0, x: 0, xPercent: 0, pointerEvents: 'none' });
+                    gsap.set(card, { autoAlpha: 0, x: 28, scale: 0.985, transformOrigin: 'right center' });
+                } else {
+                    gsap.set(drawer, { clearProps: 'width,marginRight,x', xPercent: 100, pointerEvents: 'none' });
+                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                }
+                if (innerSections.length > 0) {
+                    gsap.set(innerSections, { autoAlpha: 0, y: 0 });
+                }
+            };
+
+            const setOpenState = () => {
+                if (isXl) {
+                    gsap.set(drawer, {
+                        width: DESKTOP_WIDTH,
+                        marginRight: DESKTOP_MARGIN_RIGHT,
+                        x: 0,
+                        xPercent: 0,
+                        pointerEvents: 'auto',
+                    });
+                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                } else {
+                    gsap.set(drawer, { clearProps: 'width,marginRight,x', xPercent: 0, pointerEvents: 'auto' });
+                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                }
+                if (innerSections.length > 0) {
+                    gsap.set(innerSections, { clearProps: 'transform,opacity,visibility' });
+                }
+            };
+
+            if (drawer.dataset.open === 'true') {
+                setOpenState();
+            } else {
+                setClosedState();
+            }
+            drawer.dataset.gsapReady = '1';
+
+            const animateDrawer = (open) => {
+                if (activeTl) {
+                    activeTl.kill();
+                    activeTl = null;
+                }
+                gsap.killTweensOf([drawer, card, ...innerSections]);
+
+                if (reduceMotion) {
+                    if (open) {
+                        setOpenState();
+                    } else {
+                        setClosedState();
+                    }
+                    return;
+                }
+
+                drawer.style.pointerEvents = open ? 'auto' : 'none';
+                drawer.style.willChange = isXl ? 'width, margin-right' : 'transform';
+                card.style.willChange = 'transform, opacity';
+
+                const tl = gsap.timeline({
+                    onComplete: () => {
+                        activeTl = null;
+                        drawer.style.willChange = '';
+                        card.style.willChange = '';
+                        if (open) {
+                            if (innerSections.length > 0) {
+                                gsap.set(innerSections, { clearProps: 'transform,opacity,visibility' });
+                            }
+                            gsap.set(card, { clearProps: 'transform' });
+                        } else {
+                            setClosedState();
+                        }
+                    },
+                });
+                activeTl = tl;
+
+                if (isXl) {
+                    if (open) {
+                        const cardOpacity = Number(gsap.getProperty(card, 'opacity')) || 0;
+                        if (cardOpacity < 0.05) {
+                            gsap.set(card, { x: 28, scale: 0.985, autoAlpha: 0, transformOrigin: 'right center' });
+                            if (header) {
+                                gsap.set(header, { autoAlpha: 0, y: -6 });
+                            }
+                            if (body) {
+                                gsap.set(body, { autoAlpha: 0, y: 10 });
+                            }
+                        }
+
+                        tl.addLabel('open', 0)
+                            .to(
+                                drawer,
+                                {
+                                    width: DESKTOP_WIDTH,
+                                    marginRight: DESKTOP_MARGIN_RIGHT,
+                                    duration: 0.48,
+                                    ease: SOLVE_OPEN_EASE,
+                                },
+                                'open',
+                            )
+                            .to(
+                                card,
+                                {
+                                    autoAlpha: 1,
+                                    x: 0,
+                                    scale: 1,
+                                    duration: 0.44,
+                                    ease: SOLVE_OPEN_EASE,
+                                },
+                                'open+=0.02',
+                            );
+
+                        if (header) {
+                            tl.to(
+                                header,
+                                {
+                                    autoAlpha: 1,
+                                    y: 0,
+                                    duration: 0.3,
+                                    ease: 'power3.out',
+                                },
+                                'open+=0.09',
+                            );
+                        }
+
+                        if (body) {
+                            tl.to(
+                                body,
+                                {
+                                    autoAlpha: 1,
+                                    y: 0,
+                                    duration: 0.36,
+                                    ease: 'power3.out',
+                                },
+                                'open+=0.13',
+                            );
+                        }
+                    } else {
+                        tl.addLabel('close', 0);
+
+                        if (innerSections.length > 0) {
+                            tl.to(
+                                innerSections,
+                                {
+                                    autoAlpha: 0,
+                                    y: 4,
+                                    duration: 0.14,
+                                    ease: 'power2.in',
+                                },
+                                'close',
+                            );
+                        }
+
+                        tl.to(
+                            card,
+                            {
+                                autoAlpha: 0,
+                                x: 26,
+                                scale: 0.985,
+                                transformOrigin: 'right center',
+                                duration: 0.22,
+                                ease: 'power2.in',
+                            },
+                            'close',
+                        ).to(
+                            drawer,
+                            {
+                                width: 0,
+                                marginRight: 0,
+                                duration: 0.34,
+                                ease: SOLVE_CLOSE_EASE,
+                            },
+                            'close+=0.04',
+                        );
+                    }
+                } else if (open) {
+                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
+                    if (header) {
+                        gsap.set(header, { autoAlpha: 0, y: -6 });
+                    }
+                    if (body) {
+                        gsap.set(body, { autoAlpha: 0, y: 10 });
+                    }
+
+                    tl.addLabel('open', 0).to(
+                        drawer,
+                        {
+                            xPercent: 0,
+                            duration: 0.42,
+                            ease: SOLVE_OPEN_EASE,
+                        },
+                        'open',
+                    );
+
+                    if (header) {
+                        tl.to(header, { autoAlpha: 1, y: 0, duration: 0.26, ease: 'power3.out' }, 'open+=0.1');
+                    }
+                    if (body) {
+                        tl.to(body, { autoAlpha: 1, y: 0, duration: 0.32, ease: 'power3.out' }, 'open+=0.14');
+                    }
+                } else {
+                    tl.addLabel('close', 0).to(
+                        drawer,
+                        {
+                            xPercent: 100,
+                            duration: 0.32,
+                            ease: SOLVE_CLOSE_EASE,
+                        },
+                        'close',
+                    );
+                }
+            };
+
+            const onToggle = (event) => {
+                animateDrawer(Boolean(event?.detail?.open));
+            };
+
+            window.addEventListener('sonex:solve-drawer-before-toggle', onToggle);
+
+            return () => {
+                window.removeEventListener('sonex:solve-drawer-before-toggle', onToggle);
+                activeTl?.kill();
+            };
+        },
+        drawer,
+    );
+}
+
 if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initSidebarMotion, { once: true });
+        document.addEventListener('DOMContentLoaded', initSolveDrawerMotion, { once: true });
     } else {
         initSidebarMotion();
+        initSolveDrawerMotion();
     }
 
     document.addEventListener('livewire:navigated', initSidebarMotion);
+    document.addEventListener('livewire:navigated', initSolveDrawerMotion);
 }
