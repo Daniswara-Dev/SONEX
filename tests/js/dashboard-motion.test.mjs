@@ -11,7 +11,9 @@ import {
     refreshScrollTriggersSafely,
 } from '../../resources/js/dashboard-motion.js';
 import {
+    SIDEBAR_MEDIA_QUERIES,
     SIDEBAR_STORAGE_KEY,
+    SOLVE_DRAWER_MEDIA_QUERIES,
     initSidebarMotion,
     initSolveDrawerMotion,
     readPersistedSidebarExpanded,
@@ -89,4 +91,11 @@ test('readPersistedSidebarExpanded keeps expanded or collapsed state before Alpi
         }),
         false,
     );
+});
+
+test('sidebar and Solve drawer gsap.matchMedia queries include complementary viewport ranges so callbacks always run on narrow windows', () => {
+    assert.equal(SIDEBAR_MEDIA_QUERIES.isDesktop, '(min-width: 1024px)');
+    assert.equal(SIDEBAR_MEDIA_QUERIES.isMobile, '(max-width: 1023.98px)');
+    assert.equal(SOLVE_DRAWER_MEDIA_QUERIES.isXl, '(min-width: 1280px)');
+    assert.equal(SOLVE_DRAWER_MEDIA_QUERIES.isCompact, '(max-width: 1279.98px)');
 });
