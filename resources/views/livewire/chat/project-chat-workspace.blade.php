@@ -39,8 +39,6 @@
             :style="gridStyle"
             :data-right-panel="rightPanelOpen ? 'open' : 'closed'"
             :data-resizing="isResizing ? 'true' : 'false'"
-            data-aos="fade-up"
-            data-aos-duration="600"
             class="sonex-chat-grid grid grid-cols-1 gap-4"
         >
             {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK --}}
