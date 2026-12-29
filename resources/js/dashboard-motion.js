@@ -14,6 +14,62 @@ const enteredElements = new WeakSet();
 let activeMatchMedia = null;
 let activeRoot = null;
 let refreshTimer = null;
+let scrollGuardBound = false;
+let guardedScrollState = null;
+
+function beginScrollRefreshGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || guardedScrollState) {
+        return;
+    }
+
+    const docEl = document.documentElement;
+    const body = document.body;
+    guardedScrollState = {
+        scrollY: window.scrollY,
+        docScrollBehavior: docEl.style.scrollBehavior,
+        bodyScrollBehavior: body ? body.style.scrollBehavior : '',
+    };
+
+    // GSAP ScrollTrigger._refreshAll() temporarily calls scrollTo(0) for measurement.
+    // Force scrollBehavior = 'auto' so CSS `html { scroll-behavior: smooth }` cannot
+    // animate the page back to the top when switching dashboard filters while scrolled.
+    docEl.style.scrollBehavior = 'auto';
+    if (body) {
+        body.style.scrollBehavior = 'auto';
+    }
+}
+
+function endScrollRefreshGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !guardedScrollState) {
+        return;
+    }
+
+    const state = guardedScrollState;
+    guardedScrollState = null;
+
+    const docEl = document.documentElement;
+    const body = document.body;
+
+    try {
+        if (Math.abs(window.scrollY - state.scrollY) > 1) {
+            window.scrollTo({ top: state.scrollY, behavior: 'instant' });
+        }
+    } finally {
+        docEl.style.scrollBehavior = state.docScrollBehavior;
+        if (body) {
+            body.style.scrollBehavior = state.bodyScrollBehavior;
+        }
+    }
+}
+
+function bindScrollTriggerRefreshGuard() {
+    if (scrollGuardBound || typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    scrollGuardBound = true;
+    ScrollTrigger.addEventListener('refreshInit', beginScrollRefreshGuard);
+    ScrollTrigger.addEventListener('refresh', endScrollRefreshGuard);
+}
 
 export function prefersReducedMotion() {
     return (
@@ -21,6 +77,22 @@ export function prefersReducedMotion() {
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
+}
+
+export function refreshScrollTriggersSafely() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    if (ScrollTrigger.getAll().length === 0) {
+        return;
+    }
+    bindScrollTriggerRefreshGuard();
+    beginScrollRefreshGuard();
+    try {
+        ScrollTrigger.refresh();
+    } finally {
+        endScrollRefreshGuard();
+    }
 }
 
 function scheduleScrollTriggerRefresh(delayMs = 120) {
@@ -32,7 +104,7 @@ function scheduleScrollTriggerRefresh(delayMs = 120) {
     }
     refreshTimer = window.setTimeout(() => {
         refreshTimer = null;
-        ScrollTrigger.refresh();
+        refreshScrollTriggersSafely();
     }, delayMs);
 }
 
@@ -361,6 +433,34 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
 
     const isCardVisible = (card) => card.style.display !== 'none';
 
+    const revealVisibleLowerSections = () => {
+        const lowerEls = Array.from(
+            root.querySelectorAll('[data-motion-scroll="strip"], [data-motion-scroll="panel"]'),
+        );
+        lowerEls.forEach((el) => {
+            if (el.getBoundingClientRect().top >= window.innerHeight * 1.05) {
+                return;
+            }
+            const style = window.getComputedStyle(el);
+            if (Number(style.opacity) >= 0.99 && style.visibility !== 'hidden') {
+                return;
+            }
+            if (reduceMotion) {
+                gsap.set(el, { clearProps: 'transform,opacity,visibility' });
+                return;
+            }
+            gsap.to(el, {
+                autoAlpha: 1,
+                y: 0,
+                scale: 1,
+                duration: 0.36,
+                ease: 'power3.out',
+                overwrite: 'auto',
+                clearProps: 'transform,opacity,visibility',
+            });
+        });
+    };
+
     const updateTotalsStrip = (filterKey) => {
         const summary = filterSummaries[filterKey];
         if (!summary) {
@@ -462,7 +562,7 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
                 clientEmpty.classList.toggle('hidden', !showEmpty);
                 gsap.set(clientEmpty, { clearProps: 'transform,opacity,visibility' });
             }
-            scheduleScrollTriggerRefresh(40);
+            revealVisibleLowerSections();
             return;
         }
 
@@ -472,8 +572,21 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
                 return;
             }
 
+            // Lock stage height synchronously BEFORE hiding leaving cards so document scrollHeight
+            // never collapses momentarily (prevents browser scroll-to-top clamping on Firefox/Chrome).
             const startHeight = stage.offsetHeight;
+            if (startHeight > 0) {
+                stage.style.height = `${startHeight}px`;
+                stage.style.overflow = 'hidden';
+            }
+
             const flipState = survivingCards.length > 0 ? Flip.getState(survivingCards, { simple: true }) : null;
+
+            enteringCards.forEach((card) => {
+                card.style.display = '';
+                card.style.pointerEvents = '';
+                gsap.set(card, { autoAlpha: 0, scale: 0.9, y: 16 });
+            });
 
             leavingCards.forEach((card) => {
                 card.style.display = 'none';
@@ -487,19 +600,12 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
 
             grid.classList.toggle('hidden', showEmpty);
 
-            enteringCards.forEach((card) => {
-                card.style.display = '';
-                card.style.pointerEvents = '';
-                gsap.set(card, { autoAlpha: 0, scale: 0.9, y: 16 });
-            });
-
             survivingCards.forEach((card) => {
                 card.style.display = '';
                 card.style.pointerEvents = '';
-                gsap.set(card, { opacity: 1 });
             });
 
-            // Smooth stage height glide so Totals Strip & bottom panels adjust gently
+            // Smooth stage height glide without calling ScrollTrigger.refresh() (which calls scrollTo(0))
             gsap.killTweensOf(stage);
             gsap.set(stage, { clearProps: 'height,overflow' });
             const targetHeight = stage.offsetHeight;
@@ -512,11 +618,11 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
                         duration: 0.42,
                         ease: 'power3.inOut',
                         clearProps: 'height,overflow',
-                        onComplete: () => scheduleScrollTriggerRefresh(60),
+                        onComplete: () => revealVisibleLowerSections(),
                     },
                 );
             } else {
-                scheduleScrollTriggerRefresh(120);
+                revealVisibleLowerSections();
             }
 
             const phase2Tl = gsap.timeline({
@@ -527,10 +633,26 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
                     matchingCards.forEach((card) => {
                         gsap.set(card, { clearProps: 'transform,opacity,visibility' });
                     });
-                    scheduleScrollTriggerRefresh(60);
+                    revealVisibleLowerSections();
                 },
             });
             activeFilterTl = phase2Tl;
+
+            // Smoothly restore surviving cards if a rapid back-and-forth click interrupted Phase 1 exit
+            if (survivingCards.length > 0) {
+                phase2Tl.to(
+                    survivingCards,
+                    {
+                        opacity: 1,
+                        scale: 1,
+                        y: 0,
+                        duration: 0.28,
+                        ease: 'power2.out',
+                        overwrite: 'auto',
+                    },
+                    0,
+                );
+            }
 
             // Smoothly slide surviving cards (e.g. Pak Lutfi sliding col 2 -> col 1) into their new grid slot
             if (flipState && survivingCards.length > 0) {
@@ -680,6 +802,7 @@ export function initDashboardMotion() {
     }
 
     cleanupDashboardMotion();
+    bindScrollTriggerRefreshGuard();
     activeRoot = root;
 
     activeMatchMedia = gsap.matchMedia();
@@ -952,14 +1075,8 @@ export function initDashboardMotion() {
             // 5. Bind sliding GSAP filter pill + smooth directional Flip & height transitions
             bindProjectFilterMotion(root, { reduceMotion: false, cleanups });
 
-            const onAfterDrawerToggle = () => {
-                scheduleScrollTriggerRefresh(460);
-            };
-
-            window.addEventListener('sonex:solve-drawer-after-toggle', onAfterDrawerToggle);
-            cleanups.push(() => {
-                window.removeEventListener('sonex:solve-drawer-after-toggle', onAfterDrawerToggle);
-            });
+            // Solve drawer animation is orchestrated by a single rigid-sheet GSAP timeline
+            // in sidebar-motion.js (matches reference video without end-frame Flip snap).
 
             return () => {
                 headingSplit?.revert();
