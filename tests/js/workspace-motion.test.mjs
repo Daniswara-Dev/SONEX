@@ -104,32 +104,34 @@ test('shouldPlayWelcome skips internal navigation and direct page reloads', () =
     );
 });
 
-test('page transition uses simultaneous sync mode (850ms overlap, zero artificial delay) with custom cubic-bezier', () => {
-    assert.equal(PAGE_TRANSITION_MODE, 'sync');
-    assert.equal(PAGE_TRANSITION_MS, 850);
-    assert.equal(PAGE_EXIT_MS, 850);
-    assert.equal(PAGE_ENTER_MS, 850);
-    assert.equal(PAGE_EXIT_OFFSET_PX, 60);
-    assert.equal(PAGE_ENTER_OFFSET_PX, 72);
-    assert.equal(PAGE_TRANSITION_OPACITY, 0.72);
-    assert.equal(PAGE_TRANSITION_SCALE, 0.985);
+test('page transition uses crisp vertical directional glide with zero scale blur', () => {
+    assert.equal(PAGE_TRANSITION_MODE, 'vertical');
+    assert.equal(PAGE_TRANSITION_MS, 340);
+    assert.equal(PAGE_EXIT_MS, 145);
+    assert.equal(PAGE_ENTER_MS, 340);
+    assert.equal(PAGE_EXIT_OFFSET_PX, 10);
+    assert.equal(PAGE_ENTER_OFFSET_PX, 16);
+    assert.equal(PAGE_TRANSITION_OPACITY, 0);
+    assert.equal(PAGE_TRANSITION_SCALE, 1);
     assert.deepEqual(PAGE_EASING_BEZIER, [0.22, 1, 0.36, 1]);
 
     const fwd = buildPageVariants(1);
-    assert.equal(fwd.initial.x, 72);
-    assert.equal(fwd.exit.x, -60);
-    assert.equal(fwd.animate.x, 0);
-    assert.equal(fwd.initial.opacity, 0.72);
-    assert.equal(fwd.exit.opacity, 0.72);
+    assert.equal(fwd.initial.x, 0);
+    assert.equal(fwd.initial.y, 16);
+    assert.equal(fwd.exit.x, 0);
+    assert.equal(fwd.exit.y, -10);
+    assert.equal(fwd.animate.y, 0);
+    assert.equal(fwd.initial.scale, 1);
+    assert.equal(fwd.exit.scale, 1);
 
     const bwd = buildPageVariants(-1);
-    assert.equal(bwd.initial.x, -72);
-    assert.equal(bwd.exit.x, 60);
+    assert.equal(bwd.initial.x, 0);
+    assert.equal(bwd.initial.y, -14);
+    assert.equal(bwd.exit.x, 0);
+    assert.equal(bwd.exit.y, 10);
 
-    const cont = computeGhostContinuation(120, 850, -60);
-    assert.ok(cont.remainingSec >= 0.28 && cont.remainingSec <= 0.85);
-    assert.ok(cont.startX < 0 && cont.startX > -60);
-    assert.ok(cont.startOpacity > 0 && cont.startOpacity < 1);
+    const cont = computeGhostContinuation(80, 340, -10);
+    assert.ok(cont.remainingSec >= 0.26 && cont.remainingSec <= 0.34);
 });
 
 test('consumeSidebarTransitionFlag consumes fresh flags once and rejects stale flags', () => {
@@ -194,16 +196,23 @@ test('initWorkspaceMotion is safe to import and call without DOM', () => {
     assert.doesNotThrow(() => initWorkspaceMotion());
 });
 
-test('computePageTransitionDirection derives forward/backward horizontal slide and persists direction', () => {
+test('computePageTransitionDirection derives vertical direction matching sidebar order and persists direction', () => {
     const forward = computePageTransitionDirection('/dashboard', '/chat');
     assert.equal(forward.direction, 1);
-    assert.equal(forward.exitX, -60);
-    assert.equal(forward.enterX, 72);
+    assert.equal(forward.exitX, 0);
+    assert.equal(forward.enterX, 0);
+    assert.equal(forward.exitY, -10);
+    assert.equal(forward.enterY, 16);
+
+    const downToApprovals = computePageTransitionDirection('/assistant', '/approvals');
+    assert.equal(downToApprovals.direction, 1);
 
     const backward = computePageTransitionDirection('/settings/rate-card', '/projects');
     assert.equal(backward.direction, -1);
-    assert.equal(backward.exitX, 60);
-    assert.equal(backward.enterX, -72);
+    assert.equal(backward.exitX, 0);
+    assert.equal(backward.enterX, 0);
+    assert.equal(backward.exitY, 10);
+    assert.equal(backward.enterY, -14);
 
     const storage = createMemoryStorage();
     markSidebarTransition(storage, 1_700_000_000_000, -1);
