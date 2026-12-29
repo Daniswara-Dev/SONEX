@@ -1,4 +1,4 @@
-<div class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
+<div data-sonex-projects="index" class="sonex-space-bg relative isolate mx-auto max-w-7xl rounded-3xl px-2 py-2 sm:px-4 sm:py-3">
     {{-- Fallback dekorasi statis (otomatis disembunyikan saat Three.js 3D WebGL aktif) --}}
     <div data-sonex-bg-fallback aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 hidden overflow-hidden rounded-3xl sm:block">
         <div class="sonex-space-item sonex-float opacity-75" style="top: 6px; right: 240px;">
@@ -10,20 +10,22 @@
     </div>
 
     <div class="relative z-10 space-y-6">
-        <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
+                <span data-gsap-hero-item data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                     Manajemen Proyek
                 </span>
-                <h2 class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
+                <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
                     Proyek &amp; Baseline Kesepakatan
                 </h2>
-                <p class="mt-1 text-sm font-medium text-[#77716C]">
+                <p data-gsap-hero-item data-projects-reveal class="mt-1 text-sm font-medium text-[#77716C]">
                     Semua proyek beserta skor risiko kontrak dan baseline scope yang menjadi acuan Scope Creep Radar.
                 </p>
             </div>
             <a
                 href="{{ route('projects.intake') }}"
+                data-gsap-hero-item
+                data-projects-reveal
                 class="neo-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#FF7E67] px-4 py-2.5 text-sm font-black text-[#1C1B1B]"
             >
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
@@ -36,7 +38,7 @@
         <x-toast />
 
         {{-- Filter Card --}}
-        <div data-aos="fade-up" data-aos-duration="600" class="neo-card rounded-3xl p-4 sm:p-5">
+        <div data-projects-panel="filter" data-projects-reveal class="neo-card rounded-3xl p-4 sm:p-5">
             <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="lg:col-span-2">
                     <label for="search" class="block text-xs font-extrabold tracking-wide text-[#4D4844] uppercase">Cari proyek / klien</label>
@@ -53,12 +55,13 @@
                     <label for="status" class="block text-xs font-extrabold tracking-wide text-[#4D4844] uppercase">Status proyek</label>
                     <select
                         id="status"
+                        wire:key="projects-filter-status"
                         wire:model.live="status"
                         class="neo-input mt-1.5 block w-full rounded-xl px-3.5 py-2.5 text-sm font-semibold"
                     >
-                        <option value="">Semua status</option>
+                        <option value="" @selected($status === '')>Semua status</option>
                         @foreach ($statuses as $option)
-                            <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                            <option value="{{ $option->value }}" @selected($status === $option->value)>{{ $option->label() }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -68,12 +71,13 @@
                     <div class="mt-1.5 flex gap-2">
                         <select
                             id="risk-level"
+                            wire:key="projects-filter-risk"
                             wire:model.live="riskLevel"
                             class="neo-input block w-full rounded-xl px-3.5 py-2.5 text-sm font-semibold"
                         >
-                            <option value="">Semua risiko</option>
+                            <option value="" @selected($riskLevel === '')>Semua risiko</option>
                             @foreach ($riskLevels as $option)
-                                <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                                <option value="{{ $option->value }}" @selected($riskLevel === $option->value)>{{ $option->label() }}</option>
                             @endforeach
                         </select>
                         <button
@@ -90,15 +94,16 @@
 
         {{-- List Card --}}
         <div
-            data-aos="fade-up"
-            data-aos-duration="600"
+            data-projects-panel="list"
+            data-projects-list-card
+            data-projects-reveal
             class="neo-card overflow-hidden rounded-3xl transition-opacity duration-150"
-            wire:loading.class="opacity-60"
+            wire:loading.class.delay.shortest="opacity-60"
             wire:target="search,status,riskLevel,resetFilters"
         >
             <div class="flex items-center justify-between border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-3.5">
                 <h3 class="text-sm font-black text-[#1C1B1B]">Daftar Proyek</h3>
-                <span class="flex items-center gap-2 rounded-lg border-2 border-[#1C1B1B] bg-white px-2.5 py-1 text-xs font-black text-[#1C1B1B] tabular-nums shadow-[2px_2px_0_#1C1B1B]">
+                <span data-projects-count-pill class="flex items-center gap-2 rounded-lg border-2 border-[#1C1B1B] bg-white px-2.5 py-1 text-xs font-black text-[#1C1B1B] tabular-nums shadow-[2px_2px_0_#1C1B1B]">
                     <svg wire:loading wire:target="search,status,riskLevel,resetFilters" class="h-3.5 w-3.5 animate-spin text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                         <path stroke-linecap="round" d="M21 12a9 9 0 11-6.219-8.56" />
                     </svg>
@@ -107,7 +112,7 @@
                 </span>
             </div>
 
-            <div class="divide-y-2 divide-[#1C1B1B]/10">
+            <div data-projects-rows-container class="divide-y-2 divide-[#1C1B1B]/10">
                 @forelse ($projects as $project)
                     @php
                         $riskNeoBadge = match ($project->risk_level) {
@@ -124,18 +129,23 @@
                     @endphp
                     <div
                         wire:key="project-row-{{ $project->id }}"
-                        class="flex flex-col gap-4 px-5 py-4 transition-colors hover:bg-[#FFFBF4] sm:flex-row sm:items-center sm:justify-between"
+                        data-project-id="{{ $project->id }}"
+                        data-flip-id="project-row-{{ $project->id }}"
+                        data-projects-row
+                        data-projects-reveal
+                        class="flex flex-col gap-4 px-5 py-4 transition-colors duration-200 hover:bg-[#FFFBF4] sm:flex-row sm:items-center sm:justify-between"
                     >
                         <a
                             href="{{ route('projects.show', $project) }}"
+                            data-projects-row-main
                             class="min-w-0 flex-1 space-y-1.5"
                         >
                             <div class="flex flex-wrap items-center gap-2">
                                 <h4 class="truncate text-sm font-black tracking-tight text-[#1C1B1B]">{{ $project->title }}</h4>
-                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2 py-0.5 text-[10px] font-black tabular-nums {{ $riskNeoBadge }}">
+                                <span data-projects-row-badge class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2 py-0.5 text-[10px] font-black tabular-nums {{ $riskNeoBadge }}">
                                     {{ $project->risk_level->label() }} ({{ $project->risk_score }})
                                 </span>
-                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2 py-0.5 text-[10px] font-extrabold {{ $statusNeoBadge }}">
+                                <span data-projects-row-badge class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2 py-0.5 text-[10px] font-extrabold {{ $statusNeoBadge }}">
                                     {{ $project->status->label() }}
                                 </span>
                             </div>
@@ -188,7 +198,7 @@
                         </div>
                     </div>
                 @empty
-                    <div class="px-5 py-14 text-center">
+                    <div data-projects-empty class="px-5 py-14 text-center">
                         <p class="text-sm font-black text-[#1C1B1B]">Tidak ada proyek yang cocok</p>
                         <p class="mt-1 text-xs font-medium text-[#77716C]">
                             Ubah filter pencarian, atau audit brief baru untuk menambah proyek.
