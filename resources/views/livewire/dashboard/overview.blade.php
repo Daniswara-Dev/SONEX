@@ -279,7 +279,7 @@
             <div
                 data-gsap-project-grid
                 class="relative grid grid-cols-1 gap-5 md:grid-cols-2"
-                :class="solveDrawerOpen ? 'xl:grid-cols-2' : 'xl:grid-cols-3'"
+                :class="solveDrawerOpen ? 'xl:grid-cols-2 2xl:grid-cols-3' : 'xl:grid-cols-3'"
             >
                 @foreach ($filteredProjects as $project)
                     @php
