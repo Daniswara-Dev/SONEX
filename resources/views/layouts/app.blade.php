@@ -46,8 +46,8 @@
             try {
                 var st = Number(sessionStorage.getItem('sonex_sidebar_transition') || 0);
                 if (st && Date.now() - st < 10000) {
-                    var sd = sessionStorage.getItem('sonex_sidebar_transition_dir') === '-1' ? '-72px' : '72px';
-                    d.style.setProperty('--sonex-page-enter-x', sd);
+                    var sd = sessionStorage.getItem('sonex_sidebar_transition_dir') === '-1' ? '-14px' : '16px';
+                    d.style.setProperty('--sonex-page-enter-y', sd);
                     d.dataset.sidebarTransition = 'in';
                 }
             } catch (_) {}
@@ -73,7 +73,7 @@
             window.setTimeout(function () {
                 if (!window.__sonexWorkspaceReady) {
                     delete d.dataset.sidebarTransition;
-                    d.style.removeProperty('--sonex-page-enter-x');
+                    d.style.removeProperty('--sonex-page-enter-y');
                     d.dataset.dashboardReady = 'true';
                 }
             }, 2500);
@@ -114,12 +114,12 @@
         }
         @media (prefers-reduced-motion: no-preference) {
             html.sonex-js[data-sidebar-transition='in'] [data-sonex-main] {
-                opacity: 0.72;
-                transform: translate3d(var(--sonex-page-enter-x, 72px), 0, 0) scale(0.985);
+                opacity: 0;
+                transform: translateY(var(--sonex-page-enter-y, 16px));
             }
             html.sonex-js[data-sidebar-transition='in'] [data-sonex-main]:has([data-sonex-dashboard]) {
                 opacity: 1;
-                transform: translate3d(var(--sonex-page-enter-x, 72px), 0, 0) scale(0.985);
+                transform: translateY(var(--sonex-page-enter-y, 16px));
             }
             html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
                 opacity: 0;
@@ -589,21 +589,22 @@
                 style="display: none;"
             ></div>
 
-            {{-- Global Side Panel Solve (Glide halus menggeser konten di >= 1280px seperti video referensi!) --}}
+            {{-- Global Side Panel Solve (1 rigid sheet glide matching reference video, zero residual padding) --}}
             <aside
                 x-cloak
+                data-solve-drawer
                 aria-label="Panel Asisten AI Solve"
                 :aria-hidden="!solveDrawerOpen"
                 :inert="!solveDrawerOpen"
                 :data-ready="solveDrawerReady ? 'true' : 'false'"
                 :data-open="solveDrawerOpen ? 'true' : 'false'"
-                :class="solveDrawerOpen
-                    ? 'translate-x-0 opacity-100 pointer-events-auto w-[396px] max-w-[92vw] border-l-2 shadow-2xl xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
-                    : 'translate-x-full opacity-0 pointer-events-none w-0 border-0 shadow-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:border-0 xl:shadow-none'"
-                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden border-[#1C1B1B] bg-white xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem)] xl:shrink-0 xl:rounded-3xl"
+                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden pointer-events-none w-[396px] max-w-[92vw] p-0 xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
             >
-                <div class="flex h-full w-[396px] max-w-[92vw] flex-col">
-                    <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
+                <div
+                    data-solve-drawer-card
+                    class="flex h-full w-[396px] max-w-[92vw] shrink-0 flex-col overflow-hidden border-l-2 border-[#1C1B1B] bg-white shadow-2xl xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
+                >
+                    <div data-solve-header class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
                         <div class="flex min-w-0 items-center gap-2.5">
                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -643,7 +644,7 @@
                         </div>
                     </div>
 
-                    <div class="min-h-0 flex-1 overflow-hidden">
+                    <div data-solve-body class="min-h-0 flex-1 overflow-hidden">
                         <livewire:agent.copilot-assistant
                             :project-id="$globalSolveProjectId"
                             :embedded="true"
@@ -666,7 +667,7 @@
                 data-sonex-ai-avatar
                 data-user-name="{{ $avatarFirstName }}"
                 x-show="!solveDrawerOpen"
-                x-transition:enter="transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+                x-transition:enter="transition duration-300 delay-150 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
                 x-transition:enter-start="opacity-0 scale-75"
                 x-transition:enter-end="opacity-100 scale-100"
                 x-transition:leave="transition duration-150 ease-in"
