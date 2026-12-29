@@ -634,7 +634,7 @@ function getWorkspaceLinkFromEvent(event) {
     if (!link) {
         return null;
     }
-    if (!link.closest('[data-sonex-sidebar], [data-sonex-header], [data-sonex-main]')) {
+    if (!link.closest('[data-sonex-sidebar], [data-sonex-header], [data-sonex-main], [data-solve-drawer]')) {
         return null;
     }
     if (link.closest('.sonex-ai-avatar, [data-sonex-welcome-screen]')) {
