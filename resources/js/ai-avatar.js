@@ -1,6 +1,10 @@
+import gsap from 'gsap';
+
 const STORAGE_KEY = 'sonex_ai_avatar_pos';
 const DEFAULT_MARGIN = 12;
 const KEYBOARD_STEP = 15;
+const PROXIMITY_RADIUS = 150;
+const GREETING_DURATION_MS = 4200;
 export const DRAG_THRESHOLD = 6;
 
 export function clampAvatarPosition({
@@ -24,6 +28,43 @@ export function clampAvatarPosition({
 
 export function shouldTreatAsDrag(deltaX, deltaY, threshold = DRAG_THRESHOLD) {
     return Math.hypot(Number(deltaX) || 0, Number(deltaY) || 0) >= threshold;
+}
+
+export function computeProximityOffset({
+    pointerX,
+    pointerY,
+    centerX,
+    centerY,
+    radius = PROXIMITY_RADIUS,
+    maxShift = 4.5,
+    maxRotation = 4,
+}) {
+    const dx = Number(pointerX) - Number(centerX);
+    const dy = Number(pointerY) - Number(centerY);
+    const dist = Math.hypot(dx, dy);
+
+    if (!Number.isFinite(dist) || dist >= radius || radius <= 0) {
+        return { x: 0, y: 0, rotation: 0, active: false };
+    }
+
+    const strength = 1 - dist / radius;
+    const normX = dist > 0 ? dx / dist : 0;
+    const normY = dist > 0 ? dy / dist : 0;
+
+    return {
+        x: Number((normX * maxShift * strength).toFixed(2)),
+        y: Number((normY * maxShift * strength).toFixed(2)),
+        rotation: Number((normX * maxRotation * strength).toFixed(2)),
+        active: true,
+    };
+}
+
+function prefersReducedMotion() {
+    return (
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
 }
 
 function readStoredPosition() {
@@ -92,8 +133,14 @@ export function initAiAvatar() {
 
     avatar.dataset.avatarBound = 'true';
 
+    const reduceMotion = prefersReducedMotion();
+    const shell = avatar.querySelector('.sonex-ai-avatar-shell');
+    const greeting = avatar.querySelector('[data-sonex-ai-greeting]');
     const liveRegion = document.querySelector('[data-sonex-ai-avatar-live]');
+
     let announceTimer = null;
+    let greetingHideTimer = null;
+    let welcomeTimeline = null;
 
     const announce = (message) => {
         if (!liveRegion) {
@@ -155,6 +202,132 @@ export function initAiAvatar() {
         }
     }
 
+    // Speech bubble greeting helpers (only shown on post-login welcome)
+    if (greeting) {
+        gsap.set(greeting, { autoAlpha: 0, scale: 0.84, y: 6 });
+    }
+
+    const dismissGreeting = ({ immediate = false } = {}) => {
+        if (greetingHideTimer) {
+            clearTimeout(greetingHideTimer);
+            greetingHideTimer = null;
+        }
+        if (!greeting) {
+            return;
+        }
+        delete avatar.dataset.greetingOpen;
+        if (immediate || reduceMotion) {
+            gsap.set(greeting, { autoAlpha: 0, scale: 0.9, y: 4 });
+            return;
+        }
+        gsap.to(greeting, {
+            autoAlpha: 0,
+            scale: 0.9,
+            y: 4,
+            duration: 0.26,
+            ease: 'power2.in',
+            overwrite: 'auto',
+        });
+    };
+
+    const playWelcomeSequence = () => {
+        window.__sonexWelcomeAvatarPending = false;
+        if (welcomeTimeline) {
+            welcomeTimeline.kill();
+            welcomeTimeline = null;
+        }
+
+        if (reduceMotion) {
+            gsap.set(avatar, { clearProps: 'transform,opacity,visibility' });
+            if (greeting) {
+                avatar.dataset.greetingOpen = 'true';
+                gsap.set(greeting, { autoAlpha: 1, scale: 1, y: 0 });
+                greetingHideTimer = setTimeout(() => dismissGreeting({ immediate: true }), 3200);
+            }
+            return;
+        }
+
+        const tl = gsap.timeline({
+            onComplete: () => {
+                welcomeTimeline = null;
+            },
+        });
+        welcomeTimeline = tl;
+
+        // 5-6. Pop-up from bottom with spring bounce
+        tl.fromTo(
+            avatar,
+            { y: 44, scale: 0.55, autoAlpha: 0 },
+            {
+                y: 0,
+                scale: 1,
+                autoAlpha: 1,
+                duration: 0.56,
+                ease: 'back.out(1.85)',
+                clearProps: 'transform,opacity,visibility',
+            },
+            0,
+        );
+
+        // 7-9. Fade & scale in speech bubble, hold briefly, then dismiss smoothly
+        if (greeting) {
+            tl.call(() => {
+                avatar.dataset.greetingOpen = 'true';
+            }, [], 0.34);
+
+            tl.fromTo(
+                greeting,
+                { autoAlpha: 0, scale: 0.82, y: 8 },
+                {
+                    autoAlpha: 1,
+                    scale: 1,
+                    y: 0,
+                    duration: 0.34,
+                    ease: 'back.out(1.65)',
+                    onComplete: () => {
+                        greetingHideTimer = setTimeout(() => dismissGreeting(), GREETING_DURATION_MS);
+                    },
+                },
+                0.34,
+            );
+        }
+    };
+
+    // Subtle pop-up bounce on normal mount; defer to full choreographed welcome if post-login
+    const waitingForWelcome =
+        window.__sonexWelcomeAvatarPending === true ||
+        document.documentElement.dataset.welcomePending === '1';
+
+    if (window.__sonexWelcomeAvatarPending === true) {
+        playWelcomeSequence();
+    } else if (!waitingForWelcome && !reduceMotion) {
+        gsap.fromTo(
+            avatar,
+            { y: 14, scale: 0.84, autoAlpha: 0 },
+            {
+                y: 0,
+                scale: 1,
+                autoAlpha: 1,
+                duration: 0.36,
+                ease: 'back.out(1.55)',
+                clearProps: 'transform,opacity,visibility',
+            },
+        );
+    }
+
+    const onWelcomeAvatarEvent = () => {
+        playWelcomeSequence();
+    };
+    window.addEventListener('sonex:welcome-avatar', onWelcomeAvatarEvent);
+
+    // Unified GSAP quickTo motion on inner shell (proximity tilt + hover + press squish)
+    const shellX = shell && !reduceMotion ? gsap.quickTo(shell, 'x', { duration: 0.28, ease: 'power3.out' }) : null;
+    const shellY = shell && !reduceMotion ? gsap.quickTo(shell, 'y', { duration: 0.28, ease: 'power3.out' }) : null;
+    const shellRot =
+        shell && !reduceMotion ? gsap.quickTo(shell, 'rotation', { duration: 0.28, ease: 'power3.out' }) : null;
+    const shellScale =
+        shell && !reduceMotion ? gsap.quickTo(shell, 'scale', { duration: 0.22, ease: 'back.out(1.6)' }) : null;
+
     let pointerId = null;
     let startX = 0;
     let startY = 0;
@@ -162,10 +335,77 @@ export function initAiAvatar() {
     let offsetY = 0;
     let hasDragged = false;
     let suppressNextClick = false;
+    let isHovered = false;
+    let proximityActive = false;
+
+    const resetShellTransform = () => {
+        if (shellX && shellY && shellRot && shellScale) {
+            shellX(0);
+            shellY(0);
+            shellRot(0);
+            shellScale(1);
+        }
+        proximityActive = false;
+    };
 
     const resetDragState = () => {
         pointerId = null;
         avatar.classList.remove('is-dragging');
+        if (shellScale) {
+            shellScale(isHovered ? 1.07 : 1);
+        }
+    };
+
+    const onAvatarPointerEnter = () => {
+        isHovered = true;
+        if (!hasDragged && shellScale && shellRot) {
+            shellScale(1.07);
+            shellRot(-4);
+        }
+    };
+
+    const onAvatarPointerLeave = () => {
+        isHovered = false;
+        if (!hasDragged) {
+            resetShellTransform();
+        }
+    };
+
+    const onWindowPointerMove = (event) => {
+        if (reduceMotion || !shellX || !shellY || !shellRot || hasDragged || pointerId !== null) {
+            return;
+        }
+        if (event.pointerType && event.pointerType !== 'mouse') {
+            return;
+        }
+
+        const rect = avatar.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+            return;
+        }
+
+        const offset = computeProximityOffset({
+            pointerX: event.clientX,
+            pointerY: event.clientY,
+            centerX: rect.left + rect.width / 2,
+            centerY: rect.top + rect.height / 2,
+        });
+
+        if (offset.active) {
+            proximityActive = true;
+            shellX(offset.x);
+            shellY(offset.y);
+            if (!isHovered) {
+                shellRot(offset.rotation);
+            }
+        } else if (proximityActive) {
+            proximityActive = false;
+            shellX(0);
+            shellY(0);
+            if (!isHovered) {
+                shellRot(0);
+            }
+        }
     };
 
     const onPointerDown = (event) => {
@@ -180,6 +420,10 @@ export function initAiAvatar() {
         offsetX = event.clientX - rect.left;
         offsetY = event.clientY - rect.top;
         hasDragged = false;
+
+        if (shellScale) {
+            shellScale(0.92);
+        }
 
         if (typeof avatar.setPointerCapture === 'function') {
             try {
@@ -205,6 +449,13 @@ export function initAiAvatar() {
         if (!hasDragged) {
             hasDragged = true;
             avatar.classList.add('is-dragging');
+            dismissGreeting();
+            if (shellX && shellY && shellRot && shellScale) {
+                shellX(0);
+                shellY(0);
+                shellRot(3);
+                shellScale(0.95);
+            }
         }
 
         applyPosition(event.clientX - offsetX, event.clientY - offsetY, { persist: false });
@@ -220,10 +471,16 @@ export function initAiAvatar() {
             const rect = avatar.getBoundingClientRect();
             applyPosition(rect.left, rect.top, { persist: true });
             announce('Avatar Solve dipindahkan');
-            // Clear suppression after the click event loop tick in case browser skips click
             setTimeout(() => {
                 suppressNextClick = false;
             }, 80);
+        } else if (!reduceMotion && shell) {
+            // Crisp click bounce reaction before opening Solve drawer
+            gsap.fromTo(
+                shell,
+                { scale: 0.9 },
+                { scale: 1, duration: 0.24, ease: 'back.out(2)', overwrite: 'auto' },
+            );
         }
 
         resetDragState();
@@ -234,7 +491,10 @@ export function initAiAvatar() {
             event.preventDefault();
             event.stopPropagation();
             suppressNextClick = false;
+            return;
         }
+
+        dismissGreeting();
     };
 
     const onKeyDown = (event) => {
@@ -243,6 +503,7 @@ export function initAiAvatar() {
         }
 
         event.preventDefault();
+        dismissGreeting();
         const rect = avatar.getBoundingClientRect();
         let nextLeft = rect.left;
         let nextTop = rect.top;
@@ -277,6 +538,8 @@ export function initAiAvatar() {
         }
     };
 
+    avatar.addEventListener('pointerenter', onAvatarPointerEnter);
+    avatar.addEventListener('pointerleave', onAvatarPointerLeave);
     avatar.addEventListener('pointerdown', onPointerDown);
     avatar.addEventListener('pointermove', onPointerMove);
     avatar.addEventListener('pointerup', finishPointerDrag);
@@ -284,6 +547,7 @@ export function initAiAvatar() {
     avatar.addEventListener('lostpointercapture', finishPointerDrag);
     avatar.addEventListener('click', onClickCapture, true);
     avatar.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
 
     activeCleanup = () => {
@@ -291,6 +555,19 @@ export function initAiAvatar() {
             clearTimeout(announceTimer);
             announceTimer = null;
         }
+        if (greetingHideTimer) {
+            clearTimeout(greetingHideTimer);
+            greetingHideTimer = null;
+        }
+        if (welcomeTimeline) {
+            welcomeTimeline.kill();
+            welcomeTimeline = null;
+        }
+        window.removeEventListener('sonex:welcome-avatar', onWelcomeAvatarEvent);
+        window.removeEventListener('pointermove', onWindowPointerMove);
+        window.removeEventListener('resize', onResize);
+        avatar.removeEventListener('pointerenter', onAvatarPointerEnter);
+        avatar.removeEventListener('pointerleave', onAvatarPointerLeave);
         avatar.removeEventListener('pointerdown', onPointerDown);
         avatar.removeEventListener('pointermove', onPointerMove);
         avatar.removeEventListener('pointerup', finishPointerDrag);
@@ -298,8 +575,8 @@ export function initAiAvatar() {
         avatar.removeEventListener('lostpointercapture', finishPointerDrag);
         avatar.removeEventListener('click', onClickCapture, true);
         avatar.removeEventListener('keydown', onKeyDown);
-        window.removeEventListener('resize', onResize);
         delete avatar.dataset.avatarBound;
+        delete avatar.dataset.greetingOpen;
     };
 }
 
