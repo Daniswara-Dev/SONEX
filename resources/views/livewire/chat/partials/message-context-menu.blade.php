@@ -84,6 +84,12 @@
     >
         <div
             x-show="deleteModal !== null"
+            x-transition:enter="transition ease-[cubic-bezier(0.22,1.15,0.36,1)] duration-250"
+            x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+            x-transition:leave-end="opacity-0 scale-95 translate-y-2"
             @click.stop
             role="dialog"
             aria-modal="true"
@@ -182,6 +188,12 @@
     >
         <div
             x-show="infoModal !== null"
+            x-transition:enter="transition ease-[cubic-bezier(0.22,1.15,0.36,1)] duration-250"
+            x-transition:enter-start="opacity-0 scale-95 translate-y-2"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+            x-transition:leave-end="opacity-0 scale-95 translate-y-2"
             @click.stop
             role="dialog"
             aria-modal="true"
