@@ -42,6 +42,11 @@
                 if (localStorage.getItem('sonex_sidebar_expanded') === '1') {
                     d.dataset.sidebarExpanded = '1';
                 }
+                if (sessionStorage.getItem('sonex_pending_welcome') === '1') {
+                    d.dataset.welcomePending = '1';
+                } else if (sessionStorage.getItem('sonex_page_transition') === '1') {
+                    d.dataset.pageTransitionIn = '1';
+                }
             } catch (_) {}
         })();
     </script>
@@ -412,7 +417,12 @@
                             {{-- Popover Profil/Logout saat mode icon-rail collapsed --}}
                             <div
                                 x-show="userPopoverOpen && !sidebarExpanded"
-                                x-transition.origin.bottom.left
+                                x-transition:enter="transition ease-[cubic-bezier(0.22,1.15,0.36,1)] duration-200 origin-bottom-left"
+                                x-transition:enter-start="opacity-0 scale-90 translate-y-1"
+                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave="transition ease-in duration-140 origin-bottom-left"
+                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                x-transition:leave-end="opacity-0 scale-95 translate-y-1"
                                 style="display: none;"
                                 class="neo-card absolute bottom-0 left-full z-50 ml-3 hidden w-56 rounded-2xl p-3.5 lg:block"
                             >
@@ -445,7 +455,7 @@
 
         {{-- Main Content Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+            <header data-sonex-header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
                 <div class="flex items-center gap-3">
                     <button
                         type="button"
@@ -472,7 +482,7 @@
                 </div>
             </header>
 
-            <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            <main data-sonex-main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
                 {{ $slot }}
             </main>
 
@@ -511,8 +521,8 @@
                 :inert="!solveDrawerOpen"
                 :data-ready="solveDrawerReady ? 'true' : 'false'"
                 :class="solveDrawerOpen
-                    ? 'translate-x-0 opacity-100 pointer-events-auto w-[396px] max-w-[92vw] border-l-2 shadow-2xl xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
-                    : 'translate-x-full opacity-0 pointer-events-none w-0 border-0 shadow-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:border-0 xl:shadow-none'"
+                    ? 'translate-x-0 scale-100 opacity-100 pointer-events-auto w-[396px] max-w-[92vw] border-l-2 shadow-2xl xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
+                    : 'translate-x-full scale-[0.97] opacity-0 pointer-events-none w-0 border-0 shadow-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:scale-[0.97] xl:border-0 xl:shadow-none'"
                 class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden border-[#1C1B1B] bg-white xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem)] xl:shrink-0 xl:rounded-3xl"
             >
                 <div class="flex h-full w-[396px] max-w-[92vw] flex-col">
@@ -582,6 +592,14 @@
                 title="Tanya Solve (klik untuk membuka, seret untuk memindahkan)"
                 class="sonex-ai-avatar rounded-full focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B]"
             >
+                <span
+                    data-sonex-ai-greeting
+                    role="status"
+                    aria-live="polite"
+                    class="sonex-ai-avatar-greeting rounded-2xl px-3.5 py-2 text-xs font-extrabold tracking-tight"
+                >
+                    Halo! Selamat datang kembali.
+                </span>
                 <span class="sonex-ai-avatar-label rounded-xl px-3 py-1.5 text-xs font-black tracking-tight" aria-hidden="true">
                     ✦ Tanya Solve
                 </span>
