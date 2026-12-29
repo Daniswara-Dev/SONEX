@@ -1819,6 +1819,11 @@ export function mountThreeSpaceBackground(container) {
     let isTabHidden = document.hidden;
     let destroyed = false;
     let elapsed = 0;
+    let pausedUntil = 0;
+    let activeContainer = container;
+    let lastWidth = initialWidth;
+    let lastHeight = initialHeight;
+    let lastPixelRatio = pixelRatio;
 
     const onPointerMove = (event) => {
         if (reducedMotion || isTabHidden) {
@@ -1848,9 +1853,17 @@ export function mountThreeSpaceBackground(container) {
         if (destroyed) {
             return;
         }
-        const w = Math.max(container.clientWidth || window.innerWidth || 1280, 320);
-        const h = Math.max(container.clientHeight || window.innerHeight || 720, 320);
+        const host = activeContainer || container;
+        const w = Math.max(host?.clientWidth || window.innerWidth || 1280, 320);
+        const h = Math.max(host?.clientHeight || window.innerHeight || 720, 320);
         const pr = Math.min(window.devicePixelRatio || 1, THREE_BG_CONFIG.maxPixelRatio);
+        // Avoid expensive GPU framebuffer reallocation when dimensions & DPR have not changed (e.g. SPA reattach)
+        if (w === lastWidth && h === lastHeight && pr === lastPixelRatio) {
+            return;
+        }
+        lastWidth = w;
+        lastHeight = h;
+        lastPixelRatio = pr;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(pr);
@@ -1878,6 +1891,16 @@ export function mountThreeSpaceBackground(container) {
     const onTicker = (_time, deltaTime) => {
         if (destroyed || isTabHidden) {
             return;
+        }
+        if (pausedUntil > 0) {
+            const now =
+                typeof performance !== 'undefined' && typeof performance.now === 'function'
+                    ? performance.now()
+                    : Date.now();
+            if (now < pausedUntil) {
+                return;
+            }
+            pausedUntil = 0;
         }
 
         const dt = Math.min(0.05, Math.max(0.001, (deltaTime || 16.67) / 1000));
@@ -1964,10 +1987,25 @@ export function mountThreeSpaceBackground(container) {
                 renderer.render(scene, camera);
             }
         },
+        pauseFor(durationMs = 450) {
+            if (destroyed || reducedMotion) {
+                return;
+            }
+            const ms = Math.max(0, Math.min(2000, Number(durationMs) || 0));
+            const now =
+                typeof performance !== 'undefined' && typeof performance.now === 'function'
+                    ? performance.now()
+                    : Date.now();
+            pausedUntil = Math.max(pausedUntil, now + ms);
+        },
+        resume() {
+            pausedUntil = 0;
+        },
         reattach(nextContainer) {
             if (destroyed || !nextContainer || canvas.parentNode === nextContainer) {
                 return;
             }
+            activeContainer = nextContainer;
             nextContainer.querySelectorAll('canvas[data-sonex-three-canvas]').forEach((el) => {
                 if (el !== canvas) {
                     el.remove();
