@@ -352,7 +352,7 @@ export function bindScrollReveals(main) {
 
     candidates.forEach((el) => {
         el.style.opacity = '0';
-        el.style.transform = 'translate3d(0, 26px, 0) scale(0.98)';
+        el.style.transform = 'translateY(18px)';
     });
 
     const stopInView = inView(
@@ -364,7 +364,7 @@ export function bindScrollReveals(main) {
             revealedElements.add(el);
             animate(
                 el,
-                { opacity: [0, 1], y: [26, 0], scale: [0.98, 1] },
+                { opacity: [0, 1], y: [18, 0] },
                 { duration: MOTION_DURATIONS.scrollReveal, ease: MOTION_EASE },
             ).finished?.finally?.(() => {
                 el.style.removeProperty('opacity');
