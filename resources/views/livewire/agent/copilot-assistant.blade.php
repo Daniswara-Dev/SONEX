@@ -2,8 +2,6 @@
     @if (! $embedded)
         x-data="sonexSolveSidebar()"
         x-on:keydown.escape.window="closeConversationMenu(); closeRenameModal(); mobileOpen = false;"
-        data-aos="fade-up"
-        data-aos-duration="600"
     @endif
     class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'neo-card mx-auto flex h-[calc(100vh-8.25rem)] min-h-[580px] w-full max-w-[1440px] overflow-hidden rounded-3xl' }}"
 >
