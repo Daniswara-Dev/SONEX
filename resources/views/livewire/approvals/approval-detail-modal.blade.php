@@ -27,12 +27,12 @@
     <button
         type="button"
         wire:click="close"
-        class="fixed inset-0 cursor-default bg-[#1C1B1B]/55 backdrop-blur-xs"
+        class="sonex-modal-backdrop fixed inset-0 cursor-default bg-[#1C1B1B]/55 backdrop-blur-xs"
         aria-label="Tutup modal"
     ></button>
 
     <div class="relative mx-auto my-4 w-full max-w-7xl px-3 sm:my-8 sm:px-6">
-        <div class="overflow-hidden rounded-3xl border-[3px] border-[#1C1B1B] bg-white shadow-[8px_8px_0_#1C1B1B]">
+        <div class="sonex-modal-panel overflow-hidden rounded-3xl border-[3px] border-[#1C1B1B] bg-white shadow-[8px_8px_0_#1C1B1B]">
             {{-- Modal Header --}}
             <div class="flex flex-col gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="min-w-0">
