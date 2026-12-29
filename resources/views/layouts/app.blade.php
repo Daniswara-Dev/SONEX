@@ -200,10 +200,10 @@
                 data-sonex-sidebar
                 :data-open="mobileMenuOpen"
                 :data-expanded="sidebarExpanded ? 'true' : 'false'"
-                class="neo-rail fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-3.5 lg:z-30 lg:h-[calc(100vh-1.75rem)] lg:w-[70px] lg:rounded-3xl lg:transition-none"
+                class="neo-rail fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-3.5 lg:z-30 lg:h-[calc(100dvh-1.75rem)] lg:w-[70px] lg:rounded-3xl lg:transition-none"
             >
                 {{-- Brand Logo Header (Fixed left 44px icon slot -> logo badge tidak pernah geser) --}}
-                <div class="flex h-16 shrink-0 items-center justify-between border-b-2 border-[#1C1B1B]/10 px-[11px]">
+                <div data-sidebar-header class="flex h-16 shrink-0 items-center justify-between border-b-2 border-[#1C1B1B]/10 px-[11px]">
                     <a
                         href="{{ route('dashboard') }}"
                         aria-label="SONEX Dashboard"
@@ -239,8 +239,10 @@
 
                 {{-- Navigation Links (Fixed px-[11px] & 44px icon column -> anti-lompat saat expand/collapse) --}}
                 <nav
+                    data-sidebar-nav
+                    data-lenis-prevent
                     aria-label="Navigasi utama SONEX"
-                    class="flex flex-1 flex-col gap-1.5 px-[11px] py-4"
+                    class="flex min-h-0 flex-1 flex-col gap-1.5 px-[11px] py-4 max-lg:overflow-y-auto"
                 >
                     @php
                         $navItems = [
@@ -355,7 +357,7 @@
                     @endforeach
 
                     {{-- Divider tipis antara Workspace & Pengaturan --}}
-                    <div class="my-1.5 w-full border-t-2 border-dashed border-[#1C1B1B]/12"></div>
+                    <div data-sidebar-divider class="my-1.5 w-full border-t-2 border-dashed border-[#1C1B1B]/12"></div>
 
                     <p
                         data-sidebar-section
@@ -401,11 +403,12 @@
                     </div>
 
                     {{-- Spacer + Tombol Expand / Collapse Desktop (Fixed 40px icon slot -> chevron berputar mulus di tempat) --}}
-                    <div class="mt-auto hidden w-full pt-2 lg:block">
+                    <div data-sidebar-toggle-wrap class="mt-auto hidden w-full pt-2 lg:block">
                         <div data-sidebar-nav-wrapper class="relative w-full">
                             <button
                                 type="button"
                                 data-sidebar-nav-item
+                                data-sidebar-toggle-btn
                                 @click="toggleSidebar()"
                                 :aria-label="sidebarExpanded ? 'Perkecil sidebar ke mode ikon' : 'Perluas sidebar untuk lihat nama menu'"
                                 :aria-expanded="sidebarExpanded"
@@ -440,11 +443,12 @@
                 </nav>
 
                 {{-- Footer Rail: Status Solve AI + Avatar Profil (Fixed 44px left anchor -> tanpa loncatan tinggi/lebar) --}}
-                <div class="shrink-0 space-y-2.5 border-t-2 border-[#1C1B1B]/10 px-[11px] py-3">
+                <div data-sidebar-footer class="shrink-0 space-y-2.5 border-t-2 border-[#1C1B1B]/10 px-[11px] pt-3 pb-3.5">
                     {{-- Status Solve AI --}}
                     <div data-sidebar-nav-wrapper class="relative w-full">
                         <div
                             data-sidebar-nav-item
+                            data-sidebar-status-pill
                             class="flex h-10 w-full items-center rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] text-xs"
                         >
                             <span class="flex h-9 w-10 shrink-0 items-center justify-center">
@@ -471,10 +475,11 @@
                     {{-- User Avatar / Profile --}}
                     @if ($user)
                         <div class="relative w-full" @click.outside="userPopoverOpen = false">
-                            <div class="flex h-11 w-full items-center">
-                                <div class="flex h-11 w-11 shrink-0 items-center justify-center">
+                            <div data-sidebar-user-row class="flex h-11 w-full items-center">
+                                <div class="flex h-full w-11 shrink-0 items-center justify-center">
                                     <button
                                         type="button"
+                                        data-sidebar-avatar-btn
                                         @click="if (!sidebarExpanded) { userPopoverOpen = !userPopoverOpen; }"
                                         aria-label="Profil {{ $user->name }}"
                                         :aria-expanded="userPopoverOpen"
@@ -590,21 +595,15 @@
         </div>
 
         @if ($showGlobalSolveDrawer)
-            {{-- Backdrop Drawer Solve untuk Layar < xl --}}
+            {{-- Backdrop Drawer Solve untuk Layar < xl (CSS-driven agar langsung tampil saat window diperkecil dari desktop) --}}
             <div
-                x-show="solveDrawerOpen"
-                x-transition:enter="transition ease-out duration-250"
-                x-transition:enter-start="opacity-0"
-                x-transition:enter-end="opacity-100"
-                x-transition:leave="transition ease-in duration-200"
-                x-transition:leave-start="opacity-100"
-                x-transition:leave-end="opacity-0"
+                aria-hidden="true"
                 @click="setSolveDrawer(false)"
-                class="fixed inset-0 z-40 bg-[#1C1B1B]/40 backdrop-blur-xs xl:hidden"
-                style="display: none;"
+                :class="solveDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'"
+                class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs transition-opacity duration-250 ease-out xl:hidden"
             ></div>
 
-            {{-- Global Side Panel Solve (1 rigid sheet glide matching reference video, zero residual padding) --}}
+            {{-- Global Side Panel Solve (1 rigid sheet glide matching reference video, responsif penuh di semua lebar window) --}}
             <aside
                 x-cloak
                 data-solve-drawer
@@ -614,11 +613,11 @@
                 :inert="!solveDrawerOpen"
                 :data-ready="solveDrawerReady ? 'true' : 'false'"
                 :data-open="solveDrawerOpen ? 'true' : 'false'"
-                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden pointer-events-none w-[396px] max-w-[92vw] p-0 xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
+                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col overflow-hidden pointer-events-none p-0 sm:w-[min(400px,86vw)] xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100dvh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
             >
                 <div
                     data-solve-drawer-card
-                    class="flex h-full w-[396px] max-w-[92vw] shrink-0 flex-col overflow-hidden border-l-2 border-[#1C1B1B] bg-white shadow-2xl xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
+                    class="flex h-full w-full shrink-0 flex-col overflow-hidden bg-white shadow-2xl sm:rounded-l-3xl sm:border-l-2 sm:border-[#1C1B1B] xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:w-[396px] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
                 >
                     <div data-solve-header class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
                         <div class="flex min-w-0 items-center gap-2.5">
@@ -641,6 +640,7 @@
                         <div class="flex shrink-0 items-center gap-1.5">
                             <a
                                 href="{{ route('assistant.index') }}"
+                                @click="setSolveDrawer(false)"
                                 title="Buka halaman penuh Asisten AI"
                                 class="inline-flex h-8 items-center rounded-xl border-2 border-transparent px-2 text-[11px] font-bold text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B]"
                             >
