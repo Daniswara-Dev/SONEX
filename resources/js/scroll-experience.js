@@ -101,6 +101,19 @@ export function shouldPreventLenisScroll(node) {
                 return false;
             }
         }
+        // In real DOM, if an inline scrollable pane marked [data-lenis-prevent] (e.g. Chat room / project list)
+        // currently has no vertical overflow of its own, let Lenis scroll the outer page smoothly instead of creating a dead zone.
+        if (
+            typeof excludedMatch.hasAttribute === 'function' &&
+            excludedMatch.hasAttribute('data-lenis-prevent') &&
+            typeof excludedMatch.scrollHeight === 'number' &&
+            !excludedMatch.closest?.('[role="dialog"], .sonex-solve-panel, .sonex-ai-avatar, [data-sonex-welcome-screen]')
+        ) {
+            const canInnerScroll = excludedMatch.scrollHeight > excludedMatch.clientHeight + 2;
+            if (!canInnerScroll) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -158,6 +171,39 @@ function isWorkspaceShellPresent() {
     return Boolean(document.querySelector('[data-sonex-main]'));
 }
 
+export function hasVisibleDialog(root = typeof document !== 'undefined' ? document : null) {
+    if (!root || typeof root.querySelectorAll !== 'function') {
+        return false;
+    }
+
+    const dialogs = root.querySelectorAll('[role="dialog"]');
+    for (const dialog of dialogs) {
+        if (!dialog || dialog.hasAttribute?.('hidden') || dialog.getAttribute?.('aria-hidden') === 'true') {
+            continue;
+        }
+        if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+            let current = dialog;
+            let isHidden = false;
+            while (current && current !== document.body && current !== document.documentElement) {
+                const style = window.getComputedStyle(current);
+                if (style.display === 'none' || style.visibility === 'hidden') {
+                    isHidden = true;
+                    break;
+                }
+                current = current.parentElement;
+            }
+            if (isHidden) {
+                continue;
+            }
+        } else if (dialog.style?.display === 'none' || dialog.style?.visibility === 'hidden') {
+            continue;
+        }
+        return true;
+    }
+
+    return false;
+}
+
 function syncLenisLockState() {
     if (!lenisInstance || typeof document === 'undefined') {
         return;
@@ -167,7 +213,7 @@ function syncLenisLockState() {
     const lockedByOverlay =
         docEl.dataset.welcomeScreen === 'active' ||
         docEl.style.overflow === 'hidden' ||
-        Boolean(document.querySelector('[role="dialog"]'));
+        hasVisibleDialog(document);
 
     if (lockedByOverlay) {
         lenisInstance.stop();
