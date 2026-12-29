@@ -594,6 +594,102 @@ html[data-dashboard-ready='true'] [data-gsap-filter-tablist][data-pill-ready='tr
         opacity: 0;
         visibility: hidden;
     }
+
+    /* Compact vertical density on laptop viewports (e.g. 1366x768 or 125% scaling) so footer & avatar never overflow border */
+    @media (max-height: 760px) {
+        [data-sonex-sidebar] [data-sidebar-header] {
+            height: 3.5rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-nav] {
+            gap: 0.25rem;
+            padding-top: 0.625rem;
+            padding-bottom: 0.625rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-nav] a[data-sidebar-nav-item] {
+            height: 2.375rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-divider] {
+            margin-top: 0.25rem;
+            margin-bottom: 0.25rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-toggle-wrap] {
+            padding-top: 0.25rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-toggle-btn],
+        [data-sonex-sidebar] [data-sidebar-status-pill] {
+            height: 2.25rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-footer] {
+            padding-top: 0.625rem;
+            padding-bottom: 0.75rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-footer] > * + * {
+            margin-top: 0.5rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-user-row] {
+            height: 2.5rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-avatar-btn] {
+            height: 2.25rem;
+            width: 2.25rem;
+        }
+    }
+
+    /* Extra-compact fallback for very short laptop/split-screen windows (< 620px height) */
+    @media (max-height: 620px) {
+        [data-sonex-sidebar] [data-sidebar-header] {
+            height: 3.125rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-nav] {
+            gap: 0.125rem;
+            padding-top: 0.375rem;
+            padding-bottom: 0.375rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-nav] a[data-sidebar-nav-item] {
+            height: 2.125rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-toggle-btn],
+        [data-sonex-sidebar] [data-sidebar-status-pill] {
+            height: 2rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-footer] {
+            padding-top: 0.5rem;
+            padding-bottom: 0.625rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-footer] > * + * {
+            margin-top: 0.375rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-user-row] {
+            height: 2.25rem;
+        }
+
+        [data-sonex-sidebar] [data-sidebar-avatar-btn] {
+            height: 2rem;
+            width: 2rem;
+        }
+    }
+
+    /* Final overflow safety net for extreme short windows (< 500px height) */
+    @media (max-height: 500px) {
+        [data-sonex-sidebar] [data-sidebar-nav] {
+            overflow-y: auto;
+        }
+    }
 }
 
 /* Three.js 3D Space × Neubrutalism Background Layer */
@@ -1136,7 +1232,8 @@ html.lenis body {
     scroll-behavior: auto !important;
 }
 
-.lenis.lenis-smooth [data-lenis-prevent] {
+.lenis.lenis-smooth [role='dialog'],
+.lenis.lenis-smooth .sonex-solve-panel {
     overscroll-behavior: contain;
 }
 
