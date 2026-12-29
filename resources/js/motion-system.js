@@ -62,6 +62,7 @@ const EXCLUDED_SELECTOR =
 const activeCleanups = [];
 let activeCtx = null;
 let mutationObserver = null;
+let rebindRafId = null;
 let livewireHookBound = false;
 let initializedScope = null;
 const countedElements = new WeakSet();
@@ -161,11 +162,24 @@ export function bindButtonReactions(scope) {
             btn.getAttribute('aria-label')?.toLowerCase().includes('tutup') ||
             btn.classList.contains('hover:bg-[#FFE8E3]');
 
-        const yTo = gsap.quickTo(btn, 'y', { duration: 0.24, ease: MOTION_EASE_GSAP });
-        const scaleTo = gsap.quickTo(btn, 'scale', { duration: 0.24, ease: MOTION_EASE_GSAP });
-        const iconX = icon ? gsap.quickTo(icon, 'x', { duration: 0.26, ease: MOTION_EASE_GSAP }) : null;
-        const iconRot = icon ? gsap.quickTo(icon, 'rotation', { duration: 0.28, ease: MOTION_EASE_POP }) : null;
-        const iconScale = icon ? gsap.quickTo(icon, 'scale', { duration: 0.26, ease: MOTION_EASE_POP }) : null;
+        // Lazily initialize GSAP quickTo helpers on first interaction to keep DOMContentLoaded boot instant
+        let yTo = null;
+        let scaleTo = null;
+        let iconX = null;
+        let iconRot = null;
+        let iconScale = null;
+        const ensureQuickTo = () => {
+            if (yTo) {
+                return;
+            }
+            yTo = gsap.quickTo(btn, 'y', { duration: 0.24, ease: MOTION_EASE_GSAP });
+            scaleTo = gsap.quickTo(btn, 'scale', { duration: 0.24, ease: MOTION_EASE_GSAP });
+            if (icon) {
+                iconX = gsap.quickTo(icon, 'x', { duration: 0.26, ease: MOTION_EASE_GSAP });
+                iconRot = gsap.quickTo(icon, 'rotation', { duration: 0.28, ease: MOTION_EASE_POP });
+                iconScale = gsap.quickTo(icon, 'scale', { duration: 0.26, ease: MOTION_EASE_POP });
+            }
+        };
 
         let hovered = false;
 
@@ -173,6 +187,7 @@ export function bindButtonReactions(scope) {
             if (!shouldAnimateElement(btn)) {
                 return;
             }
+            ensureQuickTo();
             hovered = true;
             yTo(-2);
             scaleTo(1.018);
@@ -189,6 +204,9 @@ export function bindButtonReactions(scope) {
 
         const onLeave = () => {
             hovered = false;
+            if (!yTo) {
+                return;
+            }
             yTo(0);
             scaleTo(1);
             if (iconScale && iconRot && iconX) {
@@ -202,6 +220,7 @@ export function bindButtonReactions(scope) {
             if (!shouldAnimateElement(btn)) {
                 return;
             }
+            ensureQuickTo();
             gsap.to(btn, { y: 1.5, scale: 0.955, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
             if (icon) {
                 gsap.to(icon, { scale: 0.92, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
@@ -209,6 +228,9 @@ export function bindButtonReactions(scope) {
         };
 
         const onUp = () => {
+            if (!yTo) {
+                return;
+            }
             if (hovered) {
                 yTo(-2);
                 scaleTo(1.018);
@@ -266,11 +288,19 @@ export function bindCardReactions(scope) {
         card.dataset.motionCardBound = '1';
         card.dataset.motionBound = '1';
 
-        const yTo = gsap.quickTo(card, 'y', { duration: 0.28, ease: MOTION_EASE_GSAP });
-        const scaleTo = gsap.quickTo(card, 'scale', { duration: 0.28, ease: MOTION_EASE_GSAP });
+        let yTo = null;
+        let scaleTo = null;
+        const ensureQuickTo = () => {
+            if (yTo) {
+                return;
+            }
+            yTo = gsap.quickTo(card, 'y', { duration: 0.28, ease: MOTION_EASE_GSAP });
+            scaleTo = gsap.quickTo(card, 'scale', { duration: 0.28, ease: MOTION_EASE_GSAP });
+        };
         let hovered = false;
 
         const onEnter = () => {
+            ensureQuickTo();
             hovered = true;
             yTo(-4);
             scaleTo(1.008);
@@ -278,15 +308,22 @@ export function bindCardReactions(scope) {
 
         const onLeave = () => {
             hovered = false;
+            if (!yTo) {
+                return;
+            }
             yTo(0);
             scaleTo(1);
         };
 
         const onDown = () => {
+            ensureQuickTo();
             gsap.to(card, { y: 1, scale: 0.988, duration: 0.12, ease: 'power2.out', overwrite: 'auto' });
         };
 
         const onUp = () => {
+            if (!yTo) {
+                return;
+            }
             if (hovered) {
                 yTo(-4);
                 scaleTo(1.008);
@@ -322,7 +359,11 @@ export function bindInputReactions(scope) {
 
     const inputs = scope.querySelectorAll('.neo-input, .neo-input-sm');
     inputs.forEach((input) => {
-        if (input.dataset.motionInputBound === '1' || !shouldAnimateElement(input)) {
+        if (
+            input.tagName === 'SELECT' ||
+            input.dataset.motionInputBound === '1' ||
+            !shouldAnimateElement(input)
+        ) {
             return;
         }
         input.dataset.motionInputBound = '1';
@@ -401,7 +442,11 @@ export function bindScrollReveals(main) {
     if (!main || isMotionReduced()) {
         return;
     }
-    if (main.querySelector('[data-sonex-dashboard]') || main.querySelector('.sonex-chat-scope')) {
+    if (
+        main.querySelector('[data-sonex-dashboard]') ||
+        main.querySelector('[data-sonex-projects]') ||
+        main.querySelector('.sonex-chat-scope')
+    ) {
         return;
     }
 
@@ -464,7 +509,7 @@ export function runStatCountUps(scope) {
         '[data-motion-card="kpi"] p.tabular-nums, [data-sonex-stat], main .neo-card p.text-3xl.tabular-nums',
     );
 
-    const startDelay = window.__sonexTransitionController?.isTransitioning?.() ? 0.22 : 0;
+    const startDelay = window.__sonexTransitionController?.isTransitioning?.() ? 0.24 : 0.12;
 
     counters.forEach((el) => {
         if (countedElements.has(el) || !shouldAnimateElement(el)) {
@@ -486,6 +531,7 @@ export function runStatCountUps(scope) {
             delay: startDelay,
             duration: parsed.isRupiah ? 0.85 : 0.7,
             ease: MOTION_EASE_GSAP,
+            paused: true,
             onUpdate: () => {
                 el.textContent = formatStatCounterValue(
                     parsed,
@@ -497,7 +543,23 @@ export function runStatCountUps(scope) {
             },
         });
 
-        activeCleanups.push(() => tween.kill());
+        let rafId = null;
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            rafId = window.requestAnimationFrame(() => {
+                rafId = null;
+                tween.play(0);
+            });
+        } else {
+            tween.play(0);
+        }
+
+        activeCleanups.push(() => {
+            if (rafId !== null && typeof window !== 'undefined') {
+                window.cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            tween.kill();
+        });
     });
 }
 
@@ -654,7 +716,7 @@ function bindDynamicObserver() {
                 if (node.nodeType !== 1) {
                     continue;
                 }
-                if (node.closest?.(EXCLUDED_SELECTOR)) {
+                if (node.closest?.(EXCLUDED_SELECTOR) || node.closest?.('[data-sonex-three-bg]')) {
                     continue;
                 }
                 animateOverlayNode(node);
@@ -669,11 +731,22 @@ function bindDynamicObserver() {
                 }
             }
         }
-        if (shouldRebind && initializedScope) {
-            bindButtonReactions(initializedScope);
-            bindCardReactions(initializedScope);
-            bindInputReactions(initializedScope);
-            observeBadgeChanges(initializedScope);
+        if (shouldRebind && initializedScope && rebindRafId === null) {
+            const runRebind = () => {
+                rebindRafId = null;
+                if (!initializedScope) {
+                    return;
+                }
+                bindButtonReactions(initializedScope);
+                bindCardReactions(initializedScope);
+                bindInputReactions(initializedScope);
+                observeBadgeChanges(initializedScope);
+            };
+            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                rebindRafId = window.requestAnimationFrame(runRebind);
+            } else {
+                runRebind();
+            }
         }
     });
 
@@ -684,6 +757,10 @@ function bindDynamicObserver() {
 }
 
 export function cleanupMotionSystem() {
+    if (rebindRafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(rebindRafId);
+        rebindRafId = null;
+    }
     while (activeCleanups.length > 0) {
         const fn = activeCleanups.pop();
         try {
