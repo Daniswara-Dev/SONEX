@@ -8,11 +8,14 @@
     @if (! $embedded)
         {{-- PANEL KIRI SOLVE (EXPANDED 252px <-> COLLAPSED ICON RAIL 52px ALA CHATGPT) --}}
         <aside
+            data-solve-sidebar
+            :data-ready="ready ? 'true' : 'false'"
+            :data-collapsed="collapsed ? 'true' : 'false'"
             :class="collapsed ? 'w-[52px]' : 'w-[252px]'"
             class="relative hidden shrink-0 flex-col border-r-2 border-[#1C1B1B] bg-[#FFFBF4] transition-[width] duration-200 ease-out lg:flex"
         >
             {{-- MODE EXPANDED --}}
-            <div x-show="!collapsed" class="flex h-full min-h-0 flex-col">
+            <div data-solve-expanded-panel x-show="!collapsed" class="flex h-full min-h-0 flex-col">
                 {{-- Header Panel --}}
                 <div class="flex shrink-0 items-center justify-between px-3 pt-3 pb-2">
                     <div class="flex items-center gap-2 pl-1">
@@ -121,6 +124,7 @@
 
             {{-- MODE COLLAPSED ICON RAIL (52px, HOVER AREA SWAP IKON SOLVE -> BUKA SIDEBAR + CURSOR E-RESIZE) --}}
             <div
+                data-solve-collapsed-rail
                 x-show="collapsed"
                 style="display: none;"
                 @mouseenter="railHovered = true"
@@ -230,12 +234,24 @@
         {{-- DRAWER MOBILE RECENTS (< LG) --}}
         <div
             x-show="mobileOpen"
-            x-transition.opacity
+            x-transition:enter="sonex-chat-t-backdrop-enter"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="sonex-chat-t-backdrop-leave"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
             @click="mobileOpen = false"
             style="display: none;"
             class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
         >
             <div
+                x-show="mobileOpen"
+                x-transition:enter="sonex-chat-t-drawer-enter"
+                x-transition:enter-start="-translate-x-full opacity-90"
+                x-transition:enter-end="translate-x-0 opacity-100"
+                x-transition:leave="sonex-chat-t-drawer-leave"
+                x-transition:leave-start="translate-x-0 opacity-100"
+                x-transition:leave-end="-translate-x-full opacity-90"
                 @click.stop
                 class="flex h-full w-72 max-w-[85vw] flex-col border-r-2 border-[#1C1B1B] bg-[#FFFBF4] shadow-[6px_0_0_#1C1B1B]"
             >
@@ -331,9 +347,14 @@
 
                         <div
                             x-show="recentsOpen"
-                            x-transition.origin.top.right
+                            x-transition:enter="sonex-chat-t-menu-enter"
+                            x-transition:enter-start="opacity-0 -translate-y-3 scale-[0.93]"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="sonex-chat-t-menu-leave"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.95]"
                             style="display: none;"
-                            class="neo-card absolute top-full right-0 z-30 mt-1.5 w-64 overflow-hidden rounded-2xl p-1.5"
+                            class="origin-top-right neo-card absolute top-full right-0 z-30 mt-1.5 w-64 overflow-hidden rounded-2xl p-1.5"
                         >
                             <div class="px-2 py-1">
                                 <span class="text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents</span>
@@ -661,7 +682,12 @@
             <button
                 type="button"
                 x-show="hasUnseenBelow"
-                x-transition
+                x-transition:enter="sonex-chat-t-btn-enter"
+                x-transition:enter-start="opacity-0 translate-y-2 scale-90"
+                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                x-transition:leave="sonex-chat-t-btn-leave"
+                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                x-transition:leave-end="opacity-0 translate-y-2 scale-90"
                 @click="jumpToLatest()"
                 style="display: none;"
                 class="neo-btn absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#1C1B1B] px-3 py-1.5 text-[11px] font-black text-[#FFD56C]"
@@ -735,10 +761,15 @@
 
                         <div
                             x-show="attachMenuOpen"
-                            x-transition.origin.bottom.left
+                            x-transition:enter="sonex-chat-t-menu-enter"
+                            x-transition:enter-start="opacity-0 scale-90 -translate-x-2 translate-y-4"
+                            x-transition:enter-end="opacity-100 scale-100 translate-x-0 translate-y-0"
+                            x-transition:leave="sonex-chat-t-menu-leave"
+                            x-transition:leave-start="opacity-100 scale-100 translate-x-0 translate-y-0"
+                            x-transition:leave-end="opacity-0 scale-90 -translate-x-2 translate-y-3"
                             style="display: none;"
                             role="menu"
-                            class="absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
+                            class="origin-bottom-left absolute bottom-full left-0 z-30 mb-2 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
                         >
                             <button
                                 type="button"
@@ -823,12 +854,27 @@
         <div wire:ignore>
             <div
                 x-show="lightboxImage !== null"
-                x-transition.opacity
+                x-transition:enter="sonex-chat-t-backdrop-enter"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="sonex-chat-t-backdrop-leave"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
                 @click="closeLightbox()"
                 style="display: none;"
                 class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/85 p-4 backdrop-blur-xs"
             >
-                <div @click.stop class="relative flex max-h-[90vh] max-w-4xl flex-col items-center gap-3">
+                <div
+                    x-show="lightboxImage !== null"
+                    x-transition:enter="sonex-chat-t-modal-enter"
+                    x-transition:enter-start="opacity-0 scale-[0.9] translate-y-6"
+                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave="sonex-chat-t-modal-leave"
+                    x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave-end="opacity-0 scale-[0.92] translate-y-5"
+                    @click.stop
+                    class="relative flex max-h-[90vh] max-w-4xl flex-col items-center gap-3"
+                >
                     <div class="flex w-full items-center justify-between gap-4 text-xs text-white">
                         <span class="truncate font-medium" x-text="lightboxImage?.name || ''"></span>
                         <button
@@ -855,16 +901,28 @@
         <div wire:ignore>
             <div
                 x-show="menuConversation !== null"
-                x-transition.opacity.duration.100ms
+                x-transition:enter="sonex-chat-t-menu-backdrop-enter"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="sonex-chat-t-menu-backdrop-leave"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
                 @click="closeConversationMenu()"
                 style="display: none;"
                 class="fixed inset-0 z-50"
             >
                 <div
+                    x-show="menuConversation !== null"
+                    x-transition:enter="sonex-chat-t-menu-enter"
+                    x-transition:enter-start="opacity-0 scale-[0.92] -translate-y-3.5"
+                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave="sonex-chat-t-menu-leave"
+                    x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave-end="opacity-0 scale-[0.94] -translate-y-2.5"
                     @click.stop
                     :style="menuConversation ? `left: ${menuConversation.x}px; top: ${menuConversation.y}px;` : ''"
                     role="menu"
-                    class="fixed w-44 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
+                    class="origin-top fixed w-44 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
                 >
                     <button
                         type="button"
@@ -909,19 +967,24 @@
             {{-- Modal Ganti Nama Obrolan --}}
             <div
                 x-show="renameModal !== null"
-                x-transition.opacity
+                x-transition:enter="sonex-chat-t-backdrop-enter"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="sonex-chat-t-backdrop-leave"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
                 @click="closeRenameModal()"
                 style="display: none;"
                 class="fixed inset-0 z-50 flex items-center justify-center bg-[#1C1B1B]/50 p-4 backdrop-blur-xs"
             >
                 <form
                     x-show="renameModal !== null"
-                    x-transition:enter="transition ease-[cubic-bezier(0.22,1.15,0.36,1)] duration-250"
-                    x-transition:enter-start="opacity-0 scale-95 translate-y-2"
-                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:enter="sonex-chat-t-modal-enter"
+                    x-transition:enter-start="opacity-0 scale-[0.93] translate-y-7 blur-[2px]"
+                    x-transition:enter-end="opacity-100 scale-100 translate-y-0 blur-0"
+                    x-transition:leave="sonex-chat-t-modal-leave"
                     x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                    x-transition:leave-end="opacity-0 scale-95 translate-y-2"
+                    x-transition:leave-end="opacity-0 scale-[0.95] translate-y-5"
                     @submit.prevent="submitRename()"
                     @click.stop
                     role="dialog"

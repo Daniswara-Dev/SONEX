@@ -1,4 +1,4 @@
-<div class="mx-auto max-w-7xl">
+<div class="sonex-chat-scope mx-auto max-w-7xl">
     @if (! $isVerified)
         <div class="relative isolate mx-auto my-6 max-w-lg py-2 sm:my-10">
             {{-- Dekorasi Luar Angkasa Ringan (Selaras Login & Dashboard SONEX, non-interaktif) --}}
@@ -150,7 +150,18 @@
                             Gunakan email lain (opsional)
                         </button>
 
-                        <form x-show="showManualEmail" style="display: none;" wire:submit="requestOtp" class="space-y-3 rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] p-4">
+                        <form
+                            x-show="showManualEmail"
+                            x-transition:enter="sonex-chat-t-drawer-enter"
+                            x-transition:enter-start="opacity-0 -translate-y-2 scale-[0.985]"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="sonex-chat-t-drawer-leave"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.985]"
+                            style="display: none;"
+                            wire:submit="requestOtp"
+                            class="space-y-3 rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] p-4"
+                        >
                             <div>
                                 <label for="client-portal-email" class="block text-xs font-extrabold text-[#1C1B1B]">
                                     Alamat Email Resmi Klien
@@ -253,12 +264,13 @@
             <section
                 wire:key="client-e2ee-room-{{ $project->id }}-{{ $activeDevice->id }}"
                 wire:poll.2500ms="pollRoom"
+                data-chat-room-id="client-{{ $project->id }}"
                 x-data="sonexE2eeRoom()"
                 x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                 class="neo-card flex flex-col overflow-hidden rounded-3xl lg:col-span-7 lg:h-[720px]"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-5 py-3.5">
-                    <div class="min-w-0">
+                    <div data-chat-header-item class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h1 class="truncate text-sm font-black tracking-tight text-[#1C1B1B] sm:text-base">{{ $project->title }}</h1>
                             <span class="inline-flex rounded-lg border-2 border-[#1C1B1B] bg-white px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
@@ -273,7 +285,7 @@
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div data-chat-header-item class="flex flex-wrap items-center gap-2">
                         <span
                             x-show="peerFingerprint"
                             style="display: none;"
@@ -283,31 +295,31 @@
                             FP: <span class="ml-1 font-black text-[#1C1B1B]" x-text="peerFingerprint"></span>
                         </span>
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] px-2.5 py-1 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]"
+                            class="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] px-2.5 py-1 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] transition-colors duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
                             :class="e2eeReady ? 'bg-[#E5F4F2]' : 'bg-[#FFF5D6]'"
                         >
-                            <span class="h-2 w-2 rounded-full border border-[#1C1B1B]" :class="e2eeReady ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]'"></span>
+                            <span class="h-2 w-2 rounded-full border border-[#1C1B1B] transition-colors duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]" :class="e2eeReady ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]'"></span>
                             <span x-text="e2eeReady ? 'Kunci E2EE Tersinkron' : 'Menunggu Sinkronisasi Kunci'"></span>
                         </span>
                     </div>
                 </div>
 
                 @if ($roomError)
-                    <div class="mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] px-3.5 py-2.5 text-xs font-bold text-[#9A2519] shadow-[2px_2px_0_#1C1B1B]">
+                    <div class="sonex-chat-banner-in mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] px-3.5 py-2.5 text-xs font-bold text-[#9A2519] shadow-[2px_2px_0_#1C1B1B]">
                         {{ $roomError }}
                     </div>
                 @endif
 
                 <template x-if="e2eeError">
-                    <div class="mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] px-3.5 py-2.5 text-xs font-bold text-[#9A2519] shadow-[2px_2px_0_#1C1B1B]" x-text="e2eeError"></div>
+                    <div class="sonex-chat-banner-in mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] px-3.5 py-2.5 text-xs font-bold text-[#9A2519] shadow-[2px_2px_0_#1C1B1B]" x-text="e2eeError"></div>
                 </template>
 
                 <template x-if="e2eeWarning">
-                    <div class="mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3.5 py-2.5 text-xs font-bold text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]" x-text="e2eeWarning"></div>
+                    <div class="sonex-chat-banner-in mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3.5 py-2.5 text-xs font-bold text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]" x-text="e2eeWarning"></div>
                 </template>
 
                 <template x-if="peerKeyAlert">
-                    <div class="mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] p-3.5 text-xs text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]">
+                    <div class="sonex-chat-banner-in mx-4 mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] p-3.5 text-xs text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]">
                         <p class="font-black text-[#C93A2B]" x-text="'Peringatan Keamanan TOFU: ' + peerKeyAlert.label"></p>
                         <p class="mt-1 text-[11px] font-medium leading-relaxed text-[#4D4844]">
                             Fingerprint lama: <code class="rounded border border-[#1C1B1B]/20 bg-white px-1 font-mono font-bold text-[#1C1B1B]" x-text="peerKeyAlert.expectedFingerprint"></code>
@@ -337,7 +349,7 @@
                     >
                     @forelse ($chatMessages as $msg)
                         @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction && $msg->agentAction->status === \App\Enums\ActionStatus::EXECUTED)
-                            <div wire:key="client-msg-{{ $msg->id }}" class="mx-auto max-w-md rounded-2xl border-2 border-[#1C1B1B] bg-[#E5F4F2] p-4 shadow-[3px_3px_0_#1C1B1B]">
+                            <div wire:key="client-msg-{{ $msg->id }}" data-chat-msg-dir="center" class="mx-auto max-w-md rounded-2xl border-2 border-[#1C1B1B] bg-[#E5F4F2] p-4 shadow-[3px_3px_0_#1C1B1B]">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="rounded-lg border-2 border-[#1C1B1B] bg-[#60B2AB] px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] uppercase">
                                         Addendum Scope &amp; Invoice Resmi
@@ -382,7 +394,7 @@
                                     'editedAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->edited_at),
                                 ];
                             @endphp
-                            <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-start">
+                            <div wire:key="client-msg-{{ $msg->id }}" data-chat-msg-dir="left" class="flex justify-start">
                                 <div
                                     @contextmenu.prevent="openMessageMenu($event, @js($portalFreelancerMeta))"
                                     @touchstart.passive="startLongPress($event, @js($portalFreelancerMeta))"
@@ -453,7 +465,7 @@
                                     'editedAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->edited_at),
                                 ];
                             @endphp
-                            <div wire:key="client-msg-{{ $msg->id }}" class="flex justify-end">
+                            <div wire:key="client-msg-{{ $msg->id }}" data-chat-msg-dir="right" class="flex justify-end">
                                 <div
                                     @contextmenu.prevent="openMessageMenu($event, @js($portalClientMeta))"
                                     @touchstart.passive="startLongPress($event, @js($portalClientMeta))"
@@ -541,7 +553,12 @@
                     <button
                         type="button"
                         x-show="hasUnseenBelow"
-                        x-transition
+                        x-transition:enter="sonex-chat-t-btn-enter"
+                        x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+                        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave="sonex-chat-t-btn-leave"
+                        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave-end="opacity-0 translate-y-2 scale-95"
                         @click="jumpToLatest()"
                         style="display: none;"
                         class="neo-btn absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#1C1B1B] px-3.5 py-1.5 text-[11px] font-black text-[#FFD56C] hover:bg-[#2F2D2D]"
@@ -558,22 +575,22 @@
                         </p>
                     @else
                         <template x-if="replyingTo">
-                            <div class="mb-2.5 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-white px-3 py-2 text-xs shadow-[2px_2px_0_#1C1B1B]">
+                            <div class="sonex-chat-pop-in mb-2.5 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-white px-3 py-2 text-xs shadow-[2px_2px_0_#1C1B1B]">
                                 <div class="min-w-0 border-l-3 border-[#60B2AB] pl-2">
                                     <p class="truncate text-[11px] font-extrabold text-[#1C1B1B]" x-text="'Membalas ' + replyingTo.senderName"></p>
                                     <p class="truncate text-[11px] font-medium text-[#77716C]" x-text="replyingTo.preview"></p>
                                 </div>
-                                <button type="button" @click="cancelReply()" class="shrink-0 rounded-lg border border-[#1C1B1B]/20 px-1.5 py-0.5 text-xs font-bold text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFE8E3] hover:text-[#1C1B1B]" aria-label="Batal balas">✕</button>
+                                <button type="button" @click="cancelReply()" class="shrink-0 rounded-lg border border-[#1C1B1B]/20 px-1.5 py-0.5 text-xs font-bold text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-[#FFE8E3] hover:text-[#1C1B1B]" aria-label="Batal balas">✕</button>
                             </div>
                         </template>
 
                         <template x-if="editingMessage">
-                            <div class="mb-2.5 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-xs shadow-[2px_2px_0_#1C1B1B]">
+                            <div class="sonex-chat-pop-in mb-2.5 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-xs shadow-[2px_2px_0_#1C1B1B]">
                                 <div class="min-w-0 border-l-3 border-[#1C1B1B] pl-2">
                                     <p class="text-[11px] font-black text-[#1C1B1B]">Mengedit pesan</p>
                                     <p class="truncate text-[11px] font-medium text-[#4D4844]" x-text="editingMessage.originalText"></p>
                                 </div>
-                                <button type="button" @click="cancelEdit()" class="shrink-0 rounded-lg border border-[#1C1B1B]/20 px-1.5 py-0.5 text-xs font-bold text-[#4D4844] hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B]" aria-label="Batal edit">✕</button>
+                                <button type="button" @click="cancelEdit()" class="shrink-0 rounded-lg border border-[#1C1B1B]/20 px-1.5 py-0.5 text-xs font-bold text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B]" aria-label="Batal edit">✕</button>
                             </div>
                         </template>
 
@@ -584,6 +601,7 @@
                                 <button
                                     type="button"
                                     @click="toggleAttachMenu()"
+                                    data-chat-stagger-trigger="attach-menu"
                                     :disabled="Boolean(editingMessage)"
                                     title="Lampirkan dokumen, foto, atau video"
                                     aria-label="Tambah lampiran"
@@ -591,22 +609,29 @@
                                     :aria-expanded="attachMenuOpen ? 'true' : 'false'"
                                     class="neo-btn inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFF5D6] disabled:opacity-40"
                                 >
-                                    <svg class="h-5 w-5 transition-transform" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                    <svg class="sonex-chat-icon-spin h-5 w-5" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                     </svg>
                                 </button>
 
                                 <div
                                     x-show="attachMenuOpen"
-                                    x-transition.opacity.duration.100ms
+                                    data-chat-stagger-container="attach-menu"
+                                    x-transition:enter="sonex-chat-t-menu-enter"
+                                    x-transition:enter-start="opacity-0 scale-90 -translate-x-2 translate-y-4"
+                                    x-transition:enter-end="opacity-100 scale-100 translate-x-0 translate-y-0"
+                                    x-transition:leave="sonex-chat-t-menu-leave"
+                                    x-transition:leave-start="opacity-100 scale-100 translate-x-0 translate-y-0"
+                                    x-transition:leave-end="opacity-0 scale-90 -translate-x-2 translate-y-3"
                                     role="menu"
                                     aria-label="Pilih jenis lampiran"
                                     style="display: none;"
-                                    class="absolute bottom-full left-0 z-40 mb-2.5 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
+                                    class="origin-bottom-left absolute bottom-full left-0 z-40 mb-2.5 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
                                 >
                                     <button
                                         type="button"
                                         role="menuitem"
+                                        data-chat-stagger-item
                                         @click="triggerFilePicker('document')"
                                         class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/10"
                                     >
@@ -618,6 +643,7 @@
                                     <button
                                         type="button"
                                         role="menuitem"
+                                        data-chat-stagger-item
                                         @click="triggerFilePicker('media')"
                                         class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/10"
                                     >
@@ -657,7 +683,7 @@
             {{-- KOLOM KANAN (40%): LIVE PROJECT TRACKER, KUOTA REVISI, SCOPE & INVOICE --}}
             <aside class="space-y-4 lg:col-span-5">
                 {{-- Card 1: Progress Bar, Deadline & Kuota Revisi --}}
-                <section class="neo-card overflow-hidden rounded-3xl">
+                <section data-chat-portal-card class="neo-card overflow-hidden rounded-3xl">
                     <div class="flex items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#E5F4F2] px-5 py-3.5">
                         <div class="flex items-center gap-2">
                             <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B]">
@@ -673,7 +699,7 @@
                     <div class="p-5">
                         <div class="h-3 w-full overflow-hidden rounded-full border-2 border-[#1C1B1B] bg-[#FFFBF4]">
                             <div
-                                class="h-full rounded-full bg-[#60B2AB] transition-all duration-300"
+                                class="h-full rounded-full bg-[#60B2AB] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                 style="width: {{ $progressPercent }}%"
                             ></div>
                         </div>
@@ -717,7 +743,7 @@
                 </section>
 
                 {{-- Card 2: Checklist Deliverable & Scope yang Disepakati --}}
-                <section class="neo-card overflow-hidden rounded-3xl">
+                <section data-chat-portal-card class="neo-card overflow-hidden rounded-3xl">
                     <div class="flex items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-3.5">
                         <div class="flex items-center gap-2">
                             <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B]">
@@ -778,7 +804,7 @@
                 </section>
 
                 {{-- Card 3: Ringkasan Nilai Proyek & Arsip Invoice PDF --}}
-                <section class="neo-card overflow-hidden rounded-3xl">
+                <section data-chat-portal-card class="neo-card overflow-hidden rounded-3xl">
                     <div class="flex items-center gap-2 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-5 py-3.5">
                         <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FF7E67] text-[#1C1B1B]">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">

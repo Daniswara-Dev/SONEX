@@ -1,6 +1,6 @@
 {{-- Bar Pratinjau Lampiran Terpilih sebelum Dikirim --}}
 <template x-if="pendingAttachment">
-    <div class="mb-2 flex items-center justify-between gap-2.5 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-xs">
+    <div class="sonex-chat-pop-in mb-2 flex items-center justify-between gap-2.5 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-xs">
         <div class="flex min-w-0 items-center gap-2.5">
             <template x-if="pendingAttachment.previewUrl">
                 <img :src="pendingAttachment.previewUrl" :alt="pendingAttachment.name" class="h-10 w-10 shrink-0 rounded-xl border-2 border-[#1C1B1B] object-cover">

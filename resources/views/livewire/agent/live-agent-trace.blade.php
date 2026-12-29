@@ -185,7 +185,17 @@
                             </div>
 
                             @if (! empty($log->detail))
-                                <div x-show="open" style="display: none;" class="mt-2.5 max-w-full overflow-x-auto rounded-xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-2.5">
+                                <div
+                                    x-show="open"
+                                    x-transition:enter="transition ease-out duration-200"
+                                    x-transition:enter-start="opacity-0 -translate-y-1"
+                                    x-transition:enter-end="opacity-100 translate-y-0"
+                                    x-transition:leave="transition ease-in duration-150"
+                                    x-transition:leave-start="opacity-100 translate-y-0"
+                                    x-transition:leave-end="opacity-0 -translate-y-1"
+                                    style="display: none;"
+                                    class="mt-2.5 max-w-full overflow-x-auto rounded-xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-2.5"
+                                >
                                     <pre x-ref="jsonPayload" class="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-[#FFFBF4]">{{ json_encode($log->detail, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}</pre>
                                 </div>
                             @endif

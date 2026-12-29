@@ -1170,6 +1170,9 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 x,
                 y,
             };
+            if (typeof window !== 'undefined' && typeof window.sonexStaggerChatContainer === 'function') {
+                window.sonexStaggerChatContainer('context-menu', { fromX: -10, fromY: 8, delay: 0.06, stagger: 0.045 });
+            }
         },
 
         closeMessageMenu() {
@@ -1218,6 +1221,9 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 ...item,
                 preview: this.displaySummary(item.id),
             };
+            if (typeof window !== 'undefined' && typeof window.sonexStaggerChatContainer === 'function') {
+                window.sonexStaggerChatContainer('info-modal', { fromX: 0, fromY: 14, delay: 0.08, stagger: 0.055 });
+            }
         },
 
         closeMessageInfo() {
@@ -1282,6 +1288,9 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 isDeletedForEveryone: Boolean(item.isDeletedForEveryone),
                 senderName: item.senderName || '',
             };
+            if (typeof window !== 'undefined' && typeof window.sonexStaggerChatContainer === 'function') {
+                window.sonexStaggerChatContainer('delete-modal', { fromX: 0, fromY: 14, delay: 0.08, stagger: 0.05 });
+            }
         },
 
         closeDeleteModal() {

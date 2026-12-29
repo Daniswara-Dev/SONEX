@@ -39,17 +39,95 @@
             var d = document.documentElement;
             d.classList.add('sonex-js');
             try {
-                if (localStorage.getItem('sonex_sidebar_expanded') === '1') {
-                    d.dataset.sidebarExpanded = '1';
+                d.dataset.sidebarExpanded = localStorage.getItem('sonex_sidebar_expanded') === '1' ? '1' : '0';
+            } catch (_) {
+                d.dataset.sidebarExpanded = '0';
+            }
+            try {
+                var st = Number(sessionStorage.getItem('sonex_sidebar_transition') || 0);
+                if (st && Date.now() - st < 10000) {
+                    var sd = sessionStorage.getItem('sonex_sidebar_transition_dir') === '-1' ? '-72px' : '72px';
+                    d.style.setProperty('--sonex-page-enter-x', sd);
+                    d.dataset.sidebarTransition = 'in';
                 }
-                if (sessionStorage.getItem('sonex_pending_welcome') === '1') {
-                    d.dataset.welcomePending = '1';
-                } else if (sessionStorage.getItem('sonex_page_transition') === '1') {
-                    d.dataset.pageTransitionIn = '1';
+            } catch (_) {}
+            try {
+                var ref = document.referrer || '';
+                var refPath = ref ? new URL(ref, location.origin).pathname.replace(/\/+$/, '') : '';
+                var welcomePlayed = sessionStorage.getItem('sonex_welcome_played') === '1';
+                if (!welcomePlayed && (refPath === '/login' || refPath === '/register')) {
+                    d.dataset.welcomeScreen = 'active';
+                }
+            } catch (_) {}
+            try {
+                if (localStorage.getItem('sonex_solve_sidebar_collapsed') === '1') {
+                    d.dataset.solveSidebarCollapsed = '1';
+                }
+            } catch (_) {}
+            try {
+                var cr = parseFloat(localStorage.getItem('sonex_chat_right_width_ratio_v2') || '');
+                if (isFinite(cr) && cr >= 0.2 && cr <= 0.5) {
+                    d.style.setProperty('--sonex-chat-right-width', (cr * 100).toFixed(2) + '%');
+                }
+            } catch (_) {}
+            window.setTimeout(function () {
+                if (!window.__sonexWorkspaceReady) {
+                    delete d.dataset.sidebarTransition;
+                    d.style.removeProperty('--sonex-page-enter-x');
+                    d.dataset.dashboardReady = 'true';
+                }
+            }, 2500);
+            try {
+                var ap = JSON.parse(localStorage.getItem('sonex_ai_avatar_pos') || 'null');
+                if (ap && typeof ap.left === 'number' && typeof ap.top === 'number' && isFinite(ap.left) && isFinite(ap.top)) {
+                    var aw = window.innerWidth < 640 ? 60 : 68;
+                    var maxL = Math.max(12, window.innerWidth - aw - 12);
+                    var maxT = Math.max(12, window.innerHeight - aw - 12);
+                    var al = Math.round(Math.max(12, Math.min(ap.left, maxL)));
+                    var at = Math.round(Math.max(12, Math.min(ap.top, maxT)));
+                    d.style.setProperty('--sonex-avatar-left', al + 'px');
+                    d.style.setProperty('--sonex-avatar-top', at + 'px');
+                    d.dataset.avatarHasPos = '1';
                 }
             } catch (_) {}
         })();
     </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        @media (max-width: 1023.98px) {
+            [data-mobile-sidebar]:not([data-open='true']) { transform: translateX(-100%); }
+        }
+        @media (min-width: 1024px) {
+            [data-sonex-sidebar]:not([data-sidebar-ready='true']) { width: 70px; }
+            html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) { width: 240px; }
+            [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-label] { opacity: 0; visibility: hidden; }
+            html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-label] { opacity: 1; visibility: visible; }
+            [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-section] { height: 0; margin-bottom: 0; opacity: 0; visibility: hidden; }
+            html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-section] { height: auto; margin-bottom: 4px; opacity: 1; visibility: visible; }
+            html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-chevron] { transform: rotate(180deg); }
+            html[data-sidebar-expanded='1'] [data-sonex-sidebar]:not([data-sidebar-ready='true']) [data-sidebar-dot-badge] { opacity: 0; visibility: hidden; transform: scale(0); }
+            [data-sonex-sidebar] [data-sidebar-tooltip] { opacity: 0; visibility: hidden; }
+            [data-solve-sidebar]:not([data-ready='true']) { transition: none !important; }
+            html[data-solve-sidebar-collapsed='1'] [data-solve-sidebar]:not([data-ready='true']) { width: 52px; }
+            html[data-solve-sidebar-collapsed='1'] [data-solve-sidebar]:not([data-ready='true']) [data-solve-expanded-panel] { display: none !important; }
+            html[data-solve-sidebar-collapsed='1'] [data-solve-sidebar]:not([data-ready='true']) [data-solve-collapsed-rail] { display: flex !important; }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            html.sonex-js[data-sidebar-transition='in'] [data-sonex-main] {
+                opacity: 0.72;
+                transform: translate3d(var(--sonex-page-enter-x, 72px), 0, 0) scale(0.985);
+            }
+            html.sonex-js[data-sidebar-transition='in'] [data-sonex-main]:has([data-sonex-dashboard]) {
+                opacity: 1;
+                transform: translate3d(var(--sonex-page-enter-x, 72px), 0, 0) scale(0.985);
+            }
+            html.sonex-js:not([data-dashboard-ready='true']) [data-sonex-dashboard] [data-motion-reveal] {
+                opacity: 0;
+                visibility: hidden;
+                transform: translate3d(0, 16px, 0);
+            }
+        }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -63,9 +141,7 @@
         solveDrawerOpen: false,
         solveDrawerReady: false,
         userPopoverOpen: false,
-        sidebarExpanded: (() => {
-            try { return localStorage.getItem('sonex_sidebar_expanded') === '1'; } catch (_) { return false; }
-        })(),
+        sidebarExpanded: document.documentElement.dataset.sidebarExpanded === '1',
         init() {
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
@@ -417,14 +493,14 @@
                             {{-- Popover Profil/Logout saat mode icon-rail collapsed --}}
                             <div
                                 x-show="userPopoverOpen && !sidebarExpanded"
-                                x-transition:enter="transition ease-[cubic-bezier(0.22,1.15,0.36,1)] duration-200 origin-bottom-left"
-                                x-transition:enter-start="opacity-0 scale-90 translate-y-1"
-                                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                                x-transition:leave="transition ease-in duration-140 origin-bottom-left"
-                                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                                x-transition:leave-end="opacity-0 scale-95 translate-y-1"
+                                x-transition:enter="sonex-chat-t-menu-enter"
+                                x-transition:enter-start="opacity-0 -translate-x-3 translate-y-2 scale-[0.93]"
+                                x-transition:enter-end="opacity-100 translate-x-0 translate-y-0 scale-100"
+                                x-transition:leave="sonex-chat-t-menu-leave"
+                                x-transition:leave-start="opacity-100 translate-x-0 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-x-2 translate-y-2 scale-[0.95]"
                                 style="display: none;"
-                                class="neo-card absolute bottom-0 left-full z-50 ml-3 hidden w-56 rounded-2xl p-3.5 lg:block"
+                                class="origin-bottom-left neo-card absolute bottom-0 left-full z-50 ml-3 hidden w-56 rounded-2xl p-3.5 lg:block"
                             >
                                 <div class="flex items-center gap-2.5">
                                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B]">
@@ -520,9 +596,10 @@
                 :aria-hidden="!solveDrawerOpen"
                 :inert="!solveDrawerOpen"
                 :data-ready="solveDrawerReady ? 'true' : 'false'"
+                :data-open="solveDrawerOpen ? 'true' : 'false'"
                 :class="solveDrawerOpen
-                    ? 'translate-x-0 scale-100 opacity-100 pointer-events-auto w-[396px] max-w-[92vw] border-l-2 shadow-2xl xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
-                    : 'translate-x-full scale-[0.97] opacity-0 pointer-events-none w-0 border-0 shadow-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:scale-[0.97] xl:border-0 xl:shadow-none'"
+                    ? 'translate-x-0 opacity-100 pointer-events-auto w-[396px] max-w-[92vw] border-l-2 shadow-2xl xl:w-[396px] xl:mr-3.5 xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]'
+                    : 'translate-x-full opacity-0 pointer-events-none w-0 border-0 shadow-none xl:w-0 xl:mr-0 xl:translate-x-8 xl:border-0 xl:shadow-none'"
                 class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden border-[#1C1B1B] bg-white xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100vh-1.75rem)] xl:shrink-0 xl:rounded-3xl"
             >
                 <div class="flex h-full w-[396px] max-w-[92vw] flex-col">
@@ -576,10 +653,18 @@
                 </div>
             </aside>
 
+            @php
+                $avatarFirstName = '';
+                if ($user && filled(trim((string) $user->name))) {
+                    $nameParts = preg_split('/\s+/', trim((string) $user->name)) ?: [];
+                    $avatarFirstName = (string) ($nameParts[0] ?? '');
+                }
+            @endphp
             {{-- Floating Draggable Solve AI Mascot Avatar (terhubung langsung ke drawer Solve yang sudah ada) --}}
             <button
                 type="button"
                 data-sonex-ai-avatar
+                data-user-name="{{ $avatarFirstName }}"
                 x-show="!solveDrawerOpen"
                 x-transition:enter="transition duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
                 x-transition:enter-start="opacity-0 scale-75"
@@ -592,56 +677,71 @@
                 title="Tanya Solve (klik untuk membuka, seret untuk memindahkan)"
                 class="sonex-ai-avatar rounded-full focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B]"
             >
-                <span
-                    data-sonex-ai-greeting
-                    role="status"
-                    aria-live="polite"
-                    class="sonex-ai-avatar-greeting rounded-2xl px-3.5 py-2 text-xs font-extrabold tracking-tight"
-                >
-                    Halo! Selamat datang kembali.
+                <span data-sonex-ai-greeting class="sonex-ai-greeting rounded-2xl px-3.5 py-2.5" aria-hidden="true">
+                    <span data-sonex-ai-greeting-title class="block text-xs font-black tracking-tight text-[#1C1B1B]">
+                        {{ $avatarFirstName !== '' ? 'Hallo, '.$avatarFirstName.'!' : 'Hallo!' }}
+                    </span>
+                    <span data-sonex-ai-greeting-body class="mt-0.5 block text-[11px] font-semibold leading-snug text-[#5C5550]">
+                        Senang melihatmu kembali. Siap melanjutkan aktivitas hari ini?
+                    </span>
+                </span>
+                <span data-avatar-burp-bubble class="sonex-ai-mini-bubble rounded-xl px-2 py-0.5 text-[11px] font-black tracking-tight" aria-hidden="true">
+                    urp!
                 </span>
                 <span class="sonex-ai-avatar-label rounded-xl px-3 py-1.5 text-xs font-black tracking-tight" aria-hidden="true">
                     ✦ Tanya Solve
                 </span>
-                <span class="sonex-ai-avatar-float block">
-                    <span class="sonex-ai-avatar-shell">
-                        <svg viewBox="0 0 80 80" class="h-full w-full overflow-visible" aria-hidden="true">
-                            {{-- Hard offset ink shadow --}}
-                            <rect x="15" y="25" width="54" height="44" rx="22" fill="#1C1B1B" />
-                            {{-- Antenna stem & animated yellow sparkle star --}}
-                            <line x1="40" y1="22" x2="40" y2="11" stroke="#1C1B1B" stroke-width="3.5" stroke-linecap="round" />
-                            <g class="sonex-ai-avatar-sparkle">
-                                <path d="M40 2 L42.8 7.4 L48.5 10 L42.8 12.6 L40 18 L37.2 12.6 L31.5 10 L37.2 7.4 Z" fill="#FFD56C" stroke="#1C1B1B" stroke-width="2.2" stroke-linejoin="round" />
-                            </g>
-                            {{-- Side ear pods --}}
-                            <rect x="5" y="37" width="10" height="16" rx="5" fill="#FF7E67" stroke="#1C1B1B" stroke-width="3" />
-                            <rect x="65" y="37" width="10" height="16" rx="5" fill="#FFD56C" stroke="#1C1B1B" stroke-width="3" />
-                            {{-- Helmet body (Teal matching ElectroDoodle planet) --}}
-                            <rect x="11" y="21" width="58" height="44" rx="22" fill="#60B2AB" stroke="#1C1B1B" stroke-width="3.2" />
-                            {{-- Gloss highlight dot --}}
-                            <path d="M23 28.5 C26.5 26 32 26 35 27" fill="none" stroke="#FFFBF4" stroke-width="3" stroke-linecap="round" opacity="0.7" />
-                            {{-- Cream visor face screen --}}
-                            <rect x="19" y="29.5" width="42" height="27" rx="13.5" fill="#FFFBF4" stroke="#1C1B1B" stroke-width="2.8" />
-                            {{-- Rosy coral cheeks --}}
-                            <ellipse cx="26.5" cy="47.5" rx="3.8" ry="2.3" fill="#FF7E67" opacity="0.8" />
-                            <ellipse cx="53.5" cy="47.5" rx="3.8" ry="2.3" fill="#FF7E67" opacity="0.8" />
-                            {{-- Blinking expressive eyes --}}
-                            <ellipse class="sonex-ai-avatar-eye" cx="31.5" cy="41.5" rx="3.1" ry="3.7" fill="#1C1B1B" />
-                            <ellipse class="sonex-ai-avatar-eye" cx="48.5" cy="41.5" rx="3.1" ry="3.7" fill="#1C1B1B" />
-                            {{-- Eye shine --}}
-                            <circle cx="32.6" cy="40.1" r="1.15" fill="#FFFBF4" />
-                            <circle cx="49.6" cy="40.1" r="1.15" fill="#FFFBF4" />
-                            {{-- Cheerful smile --}}
-                            <path d="M35.5 47 Q40 51.5 44.5 47" fill="none" stroke="#1C1B1B" stroke-width="2.6" stroke-linecap="round" />
-                            {{-- Live readiness badge --}}
-                            <circle cx="62" cy="24" r="6.5" fill="{{ $geminiConfigured ? '#FFD56C' : '#FF7E67' }}" stroke="#1C1B1B" stroke-width="2.4" />
-                        </svg>
+                <span data-sonex-ai-magnet class="block">
+                    <span class="sonex-ai-avatar-float block">
+                        <span data-avatar-head class="sonex-ai-avatar-shell">
+                            <svg viewBox="0 0 80 80" class="h-full w-full overflow-visible" aria-hidden="true">
+                                {{-- Hard offset ink shadow --}}
+                                <rect x="15" y="25" width="54" height="44" rx="22" fill="#1C1B1B" />
+                                {{-- Antenna stem & animated yellow sparkle star --}}
+                                <line x1="40" y1="22" x2="40" y2="11" stroke="#1C1B1B" stroke-width="3.5" stroke-linecap="round" />
+                                <g data-avatar-sparkle class="sonex-ai-avatar-sparkle">
+                                    <path d="M40 2 L42.8 7.4 L48.5 10 L42.8 12.6 L40 18 L37.2 12.6 L31.5 10 L37.2 7.4 Z" fill="#FFD56C" stroke="#1C1B1B" stroke-width="2.2" stroke-linejoin="round" />
+                                </g>
+                                {{-- Side ear pods --}}
+                                <rect data-avatar-ear="left" x="5" y="37" width="10" height="16" rx="5" fill="#FF7E67" stroke="#1C1B1B" stroke-width="3" />
+                                <rect data-avatar-ear="right" x="65" y="37" width="10" height="16" rx="5" fill="#FFD56C" stroke="#1C1B1B" stroke-width="3" />
+                                {{-- Helmet body (Teal matching ElectroDoodle planet) --}}
+                                <rect x="11" y="21" width="58" height="44" rx="22" fill="#60B2AB" stroke="#1C1B1B" stroke-width="3.2" />
+                                {{-- Gloss highlight dot --}}
+                                <path d="M23 28.5 C26.5 26 32 26 35 27" fill="none" stroke="#FFFBF4" stroke-width="3" stroke-linecap="round" opacity="0.7" />
+                                {{-- Cream visor face screen --}}
+                                <rect x="19" y="29.5" width="42" height="27" rx="13.5" fill="#FFFBF4" stroke="#1C1B1B" stroke-width="2.8" />
+                                {{-- Hidden sweat drop (shown only during panic/scared/nervous drag reactions) --}}
+                                <path data-avatar-sweat d="M61 30 Q65 36.5 61 39 Q57 36.5 61 30 Z" fill="#7DD3FC" stroke="#1C1B1B" stroke-width="1.8" stroke-linejoin="round" />
+                                {{-- Rosy coral cheeks --}}
+                                <ellipse data-avatar-cheek="left" cx="26.5" cy="47.5" rx="3.8" ry="2.3" fill="#FF7E67" opacity="0.8" />
+                                <ellipse data-avatar-cheek="right" cx="53.5" cy="47.5" rx="3.8" ry="2.3" fill="#FF7E67" opacity="0.8" />
+                                {{-- Blinking expressive eyes (outer: tracking offset, inner: pose rotation/scale, per-eye: blink in place) --}}
+                                <g data-avatar-eyes>
+                                    <g data-avatar-eyes-pose>
+                                        <g data-avatar-eye="left">
+                                            <ellipse class="sonex-ai-avatar-eye" cx="31.5" cy="41.5" rx="3.1" ry="3.7" fill="#1C1B1B" />
+                                            <circle cx="32.6" cy="40.1" r="1.15" fill="#FFFBF4" />
+                                        </g>
+                                        <g data-avatar-eye="right">
+                                            <ellipse class="sonex-ai-avatar-eye" cx="48.5" cy="41.5" rx="3.1" ry="3.7" fill="#1C1B1B" />
+                                            <circle cx="49.6" cy="40.1" r="1.15" fill="#FFFBF4" />
+                                        </g>
+                                    </g>
+                                </g>
+                                {{-- Cheerful smile --}}
+                                <path data-avatar-smile d="M35.5 47 Q40 51.5 44.5 47" fill="none" stroke="#1C1B1B" stroke-width="2.6" stroke-linecap="round" />
+                                {{-- Live readiness badge --}}
+                                <circle cx="62" cy="24" r="6.5" fill="{{ $geminiConfigured ? '#FFD56C' : '#FF7E67' }}" stroke="#1C1B1B" stroke-width="2.4" />
+                            </svg>
+                        </span>
                     </span>
                 </span>
             </button>
             <div data-sonex-ai-avatar-live class="sr-only" aria-live="polite"></div>
         @endif
     </div>
+    <x-welcome-screen :user="$user" />
     @livewireScripts
 </body>
 </html>

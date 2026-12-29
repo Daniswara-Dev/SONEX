@@ -1,16 +1,68 @@
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
+import { animate, hover, press, stagger } from 'motion';
 
 const WIDTH_COLLAPSED = 70;
 const WIDTH_EXPANDED = 240;
+export const SIDEBAR_STORAGE_KEY = 'sonex_sidebar_expanded';
 
-let activeMatchMedia = null;
+const SIDEBAR_EASE = [0.22, 1, 0.36, 1];
+const SIDEBAR_SPRING = { type: 'spring', stiffness: 260, damping: 22, mass: 0.9 };
+const ICON_SPRING = { type: 'spring', stiffness: 320, damping: 16, mass: 0.8 };
+
 let activeAside = null;
+let activeCleanups = [];
+let desktopMq = null;
+let reduceMq = null;
+
+export function readPersistedSidebarExpanded({
+    storage = null,
+    docExpanded = undefined,
+    asideExpanded = undefined,
+} = {}) {
+    if (storage && typeof storage.getItem === 'function') {
+        try {
+            const raw = storage.getItem(SIDEBAR_STORAGE_KEY);
+            if (raw === '1') {
+                return true;
+            }
+            if (raw === '0') {
+                return false;
+            }
+        } catch {
+            // Ignore restricted storage access
+        }
+    }
+
+    if (docExpanded === '1') {
+        return true;
+    }
+    if (docExpanded === '0') {
+        return false;
+    }
+
+    return asideExpanded === 'true';
+}
 
 function isSidebarExpanded(aside) {
     return aside?.dataset.expanded === 'true';
+}
+
+function setStyles(elements, styles) {
+    if (!elements) {
+        return;
+    }
+    const list = typeof elements.length === 'number' && !elements.style ? Array.from(elements) : [elements];
+    list.forEach((el) => {
+        if (!el?.style) {
+            return;
+        }
+        Object.entries(styles).forEach(([key, value]) => {
+            if (value === null) {
+                el.style.removeProperty(key);
+            } else {
+                el.style[key] = value;
+            }
+        });
+    });
 }
 
 function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
@@ -23,133 +75,349 @@ function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
     }
 
     if (tooltip) {
-        gsap.set(tooltip, { autoAlpha: 0, x: -6, scale: 0.96 });
-    }
-
-    if (reduceMotion) {
-        if (!tooltip) {
-            return;
-        }
-        const showTip = () => {
-            if (!isSidebarExpanded(aside)) {
-                gsap.set(tooltip, { autoAlpha: 1, x: 0, scale: 1 });
-            }
-        };
-        const hideTip = () => {
-            gsap.set(tooltip, { autoAlpha: 0, x: -6, scale: 0.96 });
-        };
-        wrapper.addEventListener('pointerenter', showTip);
-        wrapper.addEventListener('pointerleave', hideTip);
-        link.addEventListener('focus', showTip);
-        link.addEventListener('blur', hideTip);
-        cleanups.push(() => {
-            wrapper.removeEventListener('pointerenter', showTip);
-            wrapper.removeEventListener('pointerleave', hideTip);
-            link.removeEventListener('focus', showTip);
-            link.removeEventListener('blur', hideTip);
+        setStyles(tooltip, {
+            opacity: '0',
+            visibility: 'hidden',
+            transform: 'translate3d(-10px, 0, 0) scale(0.94)',
         });
-        return;
     }
-
-    const linkX = gsap.quickTo(link, 'x', { duration: 0.2, ease: 'power3.out' });
-    const linkScale = gsap.quickTo(link, 'scale', { duration: 0.2, ease: 'power3.out' });
-    const iconScale = icon ? gsap.quickTo(icon, 'scale', { duration: 0.22, ease: 'back.out(1.7)' }) : null;
-    const iconRot = icon ? gsap.quickTo(icon, 'rotation', { duration: 0.22, ease: 'power3.out' }) : null;
 
     const showTooltip = () => {
         if (!tooltip || isSidebarExpanded(aside)) {
             return;
         }
-        gsap.to(tooltip, {
-            autoAlpha: 1,
-            x: 0,
-            scale: 1,
-            duration: 0.16,
-            ease: 'power3.out',
-            overwrite: 'auto',
-        });
+        tooltip.style.visibility = 'visible';
+        if (reduceMotion) {
+            tooltip.style.opacity = '1';
+            tooltip.style.transform = 'translate3d(0, 0, 0) scale(1)';
+            return;
+        }
+        animate(
+            tooltip,
+            { opacity: 1, x: 0, scale: 1 },
+            { duration: 0.24, ease: SIDEBAR_EASE },
+        );
     };
 
     const hideTooltip = () => {
         if (!tooltip) {
             return;
         }
-        gsap.to(tooltip, {
-            autoAlpha: 0,
-            x: -6,
-            scale: 0.96,
-            duration: 0.12,
-            ease: 'power2.in',
-            overwrite: 'auto',
+        if (reduceMotion) {
+            tooltip.style.opacity = '0';
+            tooltip.style.visibility = 'hidden';
+            return;
+        }
+        animate(
+            tooltip,
+            { opacity: 0, x: -10, scale: 0.94 },
+            { duration: 0.18, ease: [0.4, 0, 1, 1] },
+        ).finished?.finally?.(() => {
+            if (tooltip.style.opacity === '0') {
+                tooltip.style.visibility = 'hidden';
+            }
         });
     };
 
-    const onEnter = () => {
+    if (reduceMotion) {
+        wrapper.addEventListener('pointerenter', showTooltip);
+        wrapper.addEventListener('pointerleave', hideTooltip);
+        link.addEventListener('focus', showTooltip);
+        link.addEventListener('blur', hideTooltip);
+        cleanups.push(() => {
+            wrapper.removeEventListener('pointerenter', showTooltip);
+            wrapper.removeEventListener('pointerleave', hideTooltip);
+            link.removeEventListener('focus', showTooltip);
+            link.removeEventListener('blur', hideTooltip);
+        });
+        return;
+    }
+
+    const stopHover = hover(wrapper, () => {
         if (isSidebarExpanded(aside)) {
-            linkX(2.5);
-            linkScale(1);
+            animate(link, { x: 3, scale: 1 }, { ...SIDEBAR_SPRING });
         } else {
-            linkX(0);
-            linkScale(1.045);
+            animate(link, { x: 0, scale: 1.05 }, { ...SIDEBAR_SPRING });
         }
-
-        if (iconScale && iconRot) {
-            iconScale(1.1);
-            iconRot(-6);
+        if (icon) {
+            animate(icon, { scale: 1.12, rotate: -6 }, { ...ICON_SPRING });
         }
-
         showTooltip();
-    };
 
-    const onLeave = () => {
-        linkX(0);
-        linkScale(1);
+        return () => {
+            animate(link, { x: 0, scale: 1 }, { ...SIDEBAR_SPRING });
+            if (icon) {
+                animate(icon, { scale: 1, rotate: 0 }, { ...ICON_SPRING });
+            }
+            hideTooltip();
+        };
+    });
 
-        if (iconScale && iconRot) {
-            iconScale(1);
-            iconRot(0);
+    const stopPress = press(link, () => {
+        animate(link, { scale: 0.94 }, { duration: 0.11, ease: SIDEBAR_EASE });
+        if (icon) {
+            animate(icon, { scale: 0.9 }, { duration: 0.11, ease: SIDEBAR_EASE });
         }
+        return () => {
+            animate(link, { scale: isSidebarExpanded(aside) ? 1 : 1.04 }, { ...SIDEBAR_SPRING });
+            if (icon) {
+                animate(icon, { scale: 1 }, { ...ICON_SPRING });
+            }
+        };
+    });
 
-        hideTooltip();
-    };
-
-    const onDown = () => {
-        linkScale(0.96);
-    };
-
-    const onUp = () => {
-        linkScale(isSidebarExpanded(aside) ? 1 : 1.045);
-    };
-
-    wrapper.addEventListener('pointerenter', onEnter);
-    wrapper.addEventListener('pointerleave', onLeave);
-    link.addEventListener('pointerdown', onDown);
-    link.addEventListener('pointerup', onUp);
-    link.addEventListener('pointercancel', onLeave);
     link.addEventListener('focus', showTooltip);
     link.addEventListener('blur', hideTooltip);
 
     cleanups.push(() => {
-        wrapper.removeEventListener('pointerenter', onEnter);
-        wrapper.removeEventListener('pointerleave', onLeave);
-        link.removeEventListener('pointerdown', onDown);
-        link.removeEventListener('pointerup', onUp);
-        link.removeEventListener('pointercancel', onLeave);
+        stopHover();
+        stopPress();
         link.removeEventListener('focus', showTooltip);
         link.removeEventListener('blur', hideTooltip);
     });
 }
 
 function cleanupSidebarMotion() {
-    if (activeMatchMedia) {
-        activeMatchMedia.revert();
-        activeMatchMedia = null;
+    while (activeCleanups.length > 0) {
+        const fn = activeCleanups.pop();
+        try {
+            fn?.();
+        } catch {
+            // Ignore cleanup errors
+        }
     }
     activeAside = null;
 }
 
+function setupSidebar() {
+    const aside = document.querySelector('[data-sonex-sidebar]');
+    if (!aside) {
+        cleanupSidebarMotion();
+        return;
+    }
+
+    cleanupSidebarMotion();
+    activeAside = aside;
+
+    const isDesktop = typeof window.matchMedia === 'function'
+        ? window.matchMedia('(min-width: 1024px)').matches
+        : true;
+    const reduceMotion = typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        : false;
+
+    const labels = Array.from(aside.querySelectorAll('[data-sidebar-label]'));
+    const sections = Array.from(aside.querySelectorAll('[data-sidebar-section]'));
+    const chevron = aside.querySelector('[data-sidebar-chevron]');
+    const dotBadges = Array.from(aside.querySelectorAll('[data-sidebar-dot-badge]'));
+    const navWrappers = Array.from(aside.querySelectorAll('[data-sidebar-nav-wrapper]'));
+    const tooltips = Array.from(aside.querySelectorAll('[data-sidebar-tooltip]'));
+
+    if (!isDesktop) {
+        setStyles(aside, { width: null });
+        setStyles(labels, { opacity: null, visibility: null, transform: null });
+        setStyles(sections, { height: null, opacity: null, visibility: null, 'margin-bottom': null });
+        setStyles(dotBadges, { opacity: '0', visibility: 'hidden', transform: 'scale(0)' });
+        return;
+    }
+
+    const applyImmediateState = (expanded) => {
+        aside.style.width = `${expanded ? WIDTH_EXPANDED : WIDTH_COLLAPSED}px`;
+        setStyles(labels, {
+            opacity: expanded ? '1' : '0',
+            visibility: expanded ? 'visible' : 'hidden',
+            transform: expanded ? 'translate3d(0, 0, 0)' : 'translate3d(-8px, 0, 0)',
+        });
+        setStyles(sections, {
+            height: expanded ? 'auto' : '0px',
+            marginBottom: expanded ? '4px' : '0px',
+            opacity: expanded ? '1' : '0',
+            visibility: expanded ? 'visible' : 'hidden',
+        });
+        if (chevron) {
+            chevron.style.transform = `rotate(${expanded ? 180 : 0}deg)`;
+        }
+        setStyles(dotBadges, {
+            opacity: expanded ? '0' : '1',
+            visibility: expanded ? 'hidden' : 'visible',
+            transform: expanded ? 'scale(0)' : 'scale(1)',
+        });
+        if (expanded) {
+            setStyles(tooltips, {
+                opacity: '0',
+                visibility: 'hidden',
+                transform: 'translate3d(-10px, 0, 0) scale(0.94)',
+            });
+        }
+    };
+
+    let safeStorage = null;
+    try {
+        safeStorage = typeof window !== 'undefined' ? window.localStorage : null;
+    } catch {
+        safeStorage = null;
+    }
+
+    const initialExpanded = readPersistedSidebarExpanded({
+        storage: safeStorage,
+        docExpanded: document.documentElement.dataset.sidebarExpanded,
+        asideExpanded: aside.dataset.expanded,
+    });
+    aside.dataset.expanded = initialExpanded ? 'true' : 'false';
+    document.documentElement.dataset.sidebarExpanded = initialExpanded ? '1' : '0';
+
+    // Apply persisted state synchronously BEFORE marking ready -> ZERO flicker on every page switch!
+    applyImmediateState(initialExpanded);
+    aside.dataset.sidebarReady = 'true';
+
+    let activeAnims = [];
+    const stopActiveAnims = () => {
+        while (activeAnims.length > 0) {
+            activeAnims.pop()?.stop?.();
+        }
+    };
+
+    const animateSidebarToggle = (expanded) => {
+        aside.dataset.expanded = expanded ? 'true' : 'false';
+        document.documentElement.dataset.sidebarExpanded = expanded ? '1' : '0';
+        stopActiveAnims();
+
+        if (reduceMotion) {
+            applyImmediateState(expanded);
+            window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
+            return;
+        }
+
+        if (tooltips.length > 0) {
+            setStyles(tooltips, { opacity: '0', visibility: 'hidden' });
+        }
+
+        if (expanded) {
+            if (dotBadges.length > 0) {
+                activeAnims.push(
+                    animate(dotBadges, { scale: 0, opacity: 0 }, { duration: 0.14, ease: [0.4, 0, 1, 1] }),
+                );
+                dotBadges.forEach((b) => {
+                    window.setTimeout(() => {
+                        if (isSidebarExpanded(aside)) {
+                            b.style.visibility = 'hidden';
+                        }
+                    }, 150);
+                });
+            }
+
+            const widthAnim = animate(
+                aside,
+                { width: `${WIDTH_EXPANDED}px` },
+                { duration: 0.36, ease: SIDEBAR_EASE },
+            );
+            widthAnim.finished?.finally?.(() => {
+                window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
+            });
+            activeAnims.push(widthAnim);
+
+            if (chevron) {
+                activeAnims.push(animate(chevron, { rotate: 180 }, { ...SIDEBAR_SPRING }));
+            }
+
+            if (sections.length > 0) {
+                setStyles(sections, { height: 'auto', marginBottom: '4px', visibility: 'visible' });
+                activeAnims.push(
+                    animate(sections, { opacity: [0, 1] }, { duration: 0.24, delay: 0.06, ease: SIDEBAR_EASE }),
+                );
+            }
+
+            if (labels.length > 0) {
+                setStyles(labels, { visibility: 'visible' });
+                activeAnims.push(
+                    animate(
+                        labels,
+                        { opacity: [0, 1], x: [-10, 0] },
+                        {
+                            duration: 0.26,
+                            delay: stagger(0.018, { startDelay: 0.08 }),
+                            ease: SIDEBAR_EASE,
+                        },
+                    ),
+                );
+            }
+        } else {
+            if (labels.length > 0) {
+                const labelAnim = animate(
+                    labels,
+                    { opacity: 0, x: -8 },
+                    { duration: 0.13, ease: [0.4, 0, 1, 1] },
+                );
+                labelAnim.finished?.finally?.(() => {
+                    if (!isSidebarExpanded(aside)) {
+                        setStyles(labels, { visibility: 'hidden' });
+                    }
+                });
+                activeAnims.push(labelAnim);
+            }
+
+            if (sections.length > 0) {
+                const secAnim = animate(
+                    sections,
+                    { opacity: 0, marginBottom: '0px' },
+                    { duration: 0.16, delay: 0.03, ease: SIDEBAR_EASE },
+                );
+                secAnim.finished?.finally?.(() => {
+                    if (!isSidebarExpanded(aside)) {
+                        setStyles(sections, { height: '0px', visibility: 'hidden' });
+                    }
+                });
+                activeAnims.push(secAnim);
+            }
+
+            const widthAnim = animate(
+                aside,
+                { width: `${WIDTH_COLLAPSED}px` },
+                { duration: 0.3, delay: 0.05, ease: SIDEBAR_EASE },
+            );
+            widthAnim.finished?.finally?.(() => {
+                window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
+            });
+            activeAnims.push(widthAnim);
+
+            if (chevron) {
+                activeAnims.push(animate(chevron, { rotate: 0 }, { ...SIDEBAR_SPRING }));
+            }
+
+            if (dotBadges.length > 0) {
+                setStyles(dotBadges, { visibility: 'visible' });
+                activeAnims.push(
+                    animate(
+                        dotBadges,
+                        { scale: [0, 1.12, 1], opacity: [0, 1] },
+                        { duration: 0.28, delay: 0.2, ease: SIDEBAR_EASE },
+                    ),
+                );
+            }
+        }
+    };
+
+    const onToggleEvent = (event) => {
+        const expanded = Boolean(event?.detail?.expanded);
+        if (aside.dataset.expanded === (expanded ? 'true' : 'false') && activeAnims.length === 0) {
+            return;
+        }
+        animateSidebarToggle(expanded);
+    };
+
+    window.addEventListener('sonex:sidebar-toggle', onToggleEvent);
+    activeCleanups.push(() => {
+        window.removeEventListener('sonex:sidebar-toggle', onToggleEvent);
+        stopActiveAnims();
+    });
+
+    navWrappers.forEach((wrapper) => {
+        bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups: activeCleanups });
+    });
+}
+
 export function initSidebarMotion() {
-    if (typeof document === 'undefined') {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
         return;
     }
 
@@ -163,238 +431,16 @@ export function initSidebarMotion() {
         return;
     }
 
-    cleanupSidebarMotion();
-    activeAside = aside;
+    setupSidebar();
 
-    activeMatchMedia = gsap.matchMedia();
-
-    activeMatchMedia.add(
-        {
-            isDesktop: '(min-width: 1024px)',
-            reduceMotion: '(prefers-reduced-motion: reduce)',
-        },
-        (context) => {
-            const { isDesktop, reduceMotion } = context.conditions;
-            const cleanups = [];
-
-            const labels = aside.querySelectorAll('[data-sidebar-label]');
-            const sections = aside.querySelectorAll('[data-sidebar-section]');
-            const chevron = aside.querySelector('[data-sidebar-chevron]');
-            const dotBadges = aside.querySelectorAll('[data-sidebar-dot-badge]');
-            const navWrappers = aside.querySelectorAll('[data-sidebar-nav-wrapper]');
-            const tooltips = aside.querySelectorAll('[data-sidebar-tooltip]');
-
-            // On mobile (< 1024px), keep full expanded drawer with zero desktop width overrides
-            if (!isDesktop) {
-                gsap.set(aside, { clearProps: 'width' });
-                gsap.set(labels, { clearProps: 'opacity,visibility,transform' });
-                gsap.set(sections, { clearProps: 'height,opacity,visibility,marginBottom' });
-                gsap.set(dotBadges, { autoAlpha: 0, scale: 0 });
-                return () => {};
-            }
-
-            const applyImmediateState = (expanded) => {
-                gsap.set(aside, { width: expanded ? WIDTH_EXPANDED : WIDTH_COLLAPSED });
-                gsap.set(labels, {
-                    autoAlpha: expanded ? 1 : 0,
-                    x: expanded ? 0 : -8,
-                });
-                gsap.set(sections, {
-                    height: expanded ? 'auto' : 0,
-                    marginBottom: expanded ? 4 : 0,
-                    autoAlpha: expanded ? 1 : 0,
-                });
-                if (chevron) {
-                    gsap.set(chevron, { rotation: expanded ? 180 : 0 });
-                }
-                if (dotBadges.length > 0) {
-                    gsap.set(dotBadges, {
-                        autoAlpha: expanded ? 0 : 1,
-                        scale: expanded ? 0 : 1,
-                    });
-                }
-                if (expanded && tooltips.length > 0) {
-                    gsap.set(tooltips, { autoAlpha: 0, x: -6, scale: 0.96 });
-                }
-            };
-
-            applyImmediateState(isSidebarExpanded(aside));
-            aside.dataset.sidebarReady = 'true';
-
-            let activeToggleTl = null;
-
-            const animateSidebarToggle = (expanded) => {
-                aside.dataset.expanded = expanded ? 'true' : 'false';
-                document.documentElement.dataset.sidebarExpanded = expanded ? '1' : '0';
-
-                if (activeToggleTl) {
-                    activeToggleTl.kill();
-                    activeToggleTl = null;
-                }
-
-                if (reduceMotion) {
-                    applyImmediateState(expanded);
-                    ScrollTrigger.refresh();
-                    return;
-                }
-
-                // Hide any open tooltip immediately on toggle
-                if (tooltips.length > 0) {
-                    gsap.to(tooltips, { autoAlpha: 0, x: -6, scale: 0.96, duration: 0.1, overwrite: 'auto' });
-                }
-
-                const tl = gsap.timeline({
-                    onComplete: () => {
-                        activeToggleTl = null;
-                        ScrollTrigger.refresh();
-                    },
-                });
-                activeToggleTl = tl;
-
-                if (expanded) {
-                    if (dotBadges.length > 0) {
-                        tl.to(dotBadges, { scale: 0, autoAlpha: 0, duration: 0.14, ease: 'power2.in' }, 0);
-                    }
-
-                    tl.to(
-                        aside,
-                        {
-                            width: WIDTH_EXPANDED,
-                            duration: 0.34,
-                            ease: 'power3.out',
-                        },
-                        0,
-                    );
-
-                    if (chevron) {
-                        tl.to(chevron, { rotation: 180, duration: 0.3, ease: 'back.out(1.6)' }, 0);
-                    }
-
-                    if (sections.length > 0) {
-                        tl.to(
-                            sections,
-                            {
-                                height: 'auto',
-                                marginBottom: 4,
-                                autoAlpha: 1,
-                                duration: 0.24,
-                                ease: 'power3.out',
-                            },
-                            0.06,
-                        );
-                    }
-
-                    if (labels.length > 0) {
-                        tl.fromTo(
-                            labels,
-                            { autoAlpha: 0, x: -10 },
-                            {
-                                autoAlpha: 1,
-                                x: 0,
-                                duration: 0.24,
-                                stagger: 0.018,
-                                ease: 'power3.out',
-                            },
-                            0.08,
-                        );
-                    }
-                } else {
-                    if (labels.length > 0) {
-                        tl.to(
-                            labels,
-                            {
-                                autoAlpha: 0,
-                                x: -8,
-                                duration: 0.13,
-                                ease: 'power2.in',
-                            },
-                            0,
-                        );
-                    }
-
-                    if (sections.length > 0) {
-                        tl.to(
-                            sections,
-                            {
-                                height: 0,
-                                marginBottom: 0,
-                                autoAlpha: 0,
-                                duration: 0.18,
-                                ease: 'power2.inOut',
-                            },
-                            0.04,
-                        );
-                    }
-
-                    tl.to(
-                        aside,
-                        {
-                            width: WIDTH_COLLAPSED,
-                            duration: 0.28,
-                            ease: 'power3.inOut',
-                        },
-                        0.05,
-                    );
-
-                    if (chevron) {
-                        tl.to(chevron, { rotation: 0, duration: 0.28, ease: 'back.out(1.4)' }, 0.05);
-                    }
-
-                    if (dotBadges.length > 0) {
-                        tl.to(
-                            dotBadges,
-                            {
-                                scale: 1,
-                                autoAlpha: 1,
-                                duration: 0.2,
-                                ease: 'back.out(1.8)',
-                            },
-                            0.2,
-                        );
-                    }
-                }
-            };
-
-            const onToggleEvent = (event) => {
-                const expanded = Boolean(event?.detail?.expanded);
-                animateSidebarToggle(expanded);
-            };
-
-            window.addEventListener('sonex:sidebar-toggle', onToggleEvent);
-            cleanups.push(() => {
-                window.removeEventListener('sonex:sidebar-toggle', onToggleEvent);
-                activeToggleTl?.kill();
-            });
-
-            // Bind snappy GSAP quickTo hover + tooltips to every nav item & footer control
-            navWrappers.forEach((wrapper) => {
-                bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups });
-            });
-
-            // Subtle spring settle on active menu icon after route change (zero layout shift)
-            if (!reduceMotion) {
-                const activeIcon = aside.querySelector('[data-sidebar-nav-item][aria-current="page"] [data-sidebar-icon]');
-                if (activeIcon) {
-                    gsap.fromTo(
-                        activeIcon,
-                        { scale: 0.84, rotation: -8 },
-                        {
-                            scale: 1,
-                            rotation: 0,
-                            duration: 0.34,
-                            ease: 'back.out(1.9)',
-                            clearProps: 'transform',
-                        },
-                    );
-                }
-            }
-
-            return () => {
-                cleanups.forEach((fn) => fn());
-            };
-        },
-        aside,
-    );
+    if (!desktopMq && typeof window.matchMedia === 'function') {
+        desktopMq = window.matchMedia('(min-width: 1024px)');
+        desktopMq.addEventListener?.('change', setupSidebar);
+    }
+    if (!reduceMq && typeof window.matchMedia === 'function') {
+        reduceMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+        reduceMq.addEventListener?.('change', setupSidebar);
+    }
 }
 
 if (typeof document !== 'undefined') {

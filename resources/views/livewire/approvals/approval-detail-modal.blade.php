@@ -18,59 +18,75 @@
 @endphp
 
 <div
-    class="fixed inset-0 z-[70] overflow-y-auto"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Review aksi agen"
+    x-data="{
+        _prevOverflow: '',
+        init() {
+            this._prevOverflow = document.documentElement.style.overflow || '';
+            document.documentElement.style.overflow = 'hidden';
+        },
+        destroy() {
+            document.documentElement.style.overflow = this._prevOverflow;
+        }
+    }"
     x-on:keydown.escape.window="$wire.close()"
 >
-    <button
-        type="button"
-        wire:click="close"
-        class="sonex-modal-backdrop fixed inset-0 cursor-default bg-[#1C1B1B]/55 backdrop-blur-xs"
-        aria-label="Tutup modal"
-    ></button>
+    <template x-teleport="body">
+        <div
+            class="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden p-3 sm:p-5"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Review aksi agen"
+        >
+            <button
+                type="button"
+                wire:click="close"
+                data-sonex-modal-backdrop
+                class="fixed inset-0 cursor-default bg-[#1C1B1B]/55 backdrop-blur-xs"
+                aria-label="Tutup modal"
+            ></button>
 
-    <div class="relative mx-auto my-4 w-full max-w-7xl px-3 sm:my-8 sm:px-6">
-        <div class="sonex-modal-panel overflow-hidden rounded-3xl border-[3px] border-[#1C1B1B] bg-white shadow-[8px_8px_0_#1C1B1B]">
-            {{-- Modal Header --}}
-            <div class="flex flex-col gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black text-[#FFD56C] uppercase">
-                            HITL Review
-                        </span>
-                        <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black {{ $statusNeoBadge }}">
-                            {{ $status->label() }}
-                        </span>
-                        <span class="text-xs font-bold text-[#4D4844]">{{ $action->created_at->format('d M Y H:i') }}</span>
+            <div class="relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-7xl flex-col overflow-hidden sm:max-h-[calc(100dvh-2.5rem)]">
+                <div data-sonex-modal-card class="flex max-h-full min-h-0 flex-col overflow-hidden rounded-3xl border-[3px] border-[#1C1B1B] bg-white shadow-[8px_8px_0_#1C1B1B]">
+                    {{-- Modal Header (pinned so close button stays accessible at every viewport & zoom) --}}
+                    <div class="flex shrink-0 flex-col gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black text-[#FFD56C] uppercase">
+                                    HITL Review
+                                </span>
+                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black {{ $statusNeoBadge }}">
+                                    {{ $status->label() }}
+                                </span>
+                                <span class="text-xs font-bold text-[#4D4844]">{{ $action->created_at->format('d M Y H:i') }}</span>
+                            </div>
+                            <h2 class="mt-2 truncate text-lg font-black tracking-tight text-[#1C1B1B] sm:text-xl">
+                                {{ $action->project->title }}
+                            </h2>
+                            <p class="mt-0.5 text-xs font-medium text-[#4D4844]">
+                                Klien: <span class="font-extrabold text-[#1C1B1B]">{{ $action->project->client_name }}</span>
+                                · {{ $action->project->client_email }}
+                                @if ($action->invoice_number)
+                                    · <span class="font-mono text-[11px] font-bold text-[#1C1B1B]">{{ $action->invoice_number }}</span>
+                                @endif
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            wire:click="close"
+                            class="neo-btn inline-flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFE8E3]"
+                            aria-label="Tutup"
+                        >
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
                     </div>
-                    <h2 class="mt-2 truncate text-lg font-black tracking-tight text-[#1C1B1B] sm:text-xl">
-                        {{ $action->project->title }}
-                    </h2>
-                    <p class="mt-0.5 text-xs font-medium text-[#4D4844]">
-                        Klien: <span class="font-extrabold text-[#1C1B1B]">{{ $action->project->client_name }}</span>
-                        · {{ $action->project->client_email }}
-                        @if ($action->invoice_number)
-                            · <span class="font-mono text-[11px] font-bold text-[#1C1B1B]">{{ $action->invoice_number }}</span>
-                        @endif
-                    </p>
-                </div>
 
-                <button
-                    type="button"
-                    wire:click="close"
-                    class="neo-btn inline-flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFE8E3]"
-                    aria-label="Tutup"
-                >
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-
-            {{-- Alerts --}}
-            @if (session('status'))
+                    {{-- Scrollable Modal Body --}}
+                    <div class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+                    {{-- Alerts --}}
+                    @if (session('status'))
                 <div class="neo-card-sm mx-5 mt-4 rounded-2xl bg-[#E5F4F2] px-4 py-3 text-sm font-bold text-[#1C1B1B]">
                     {{ session('status') }}
                 </div>
@@ -529,6 +545,9 @@
                     </section>
                 </div>
             </div>
+                    </div>
+                </div>
+            </div>
         </div>
-    </div>
+    </template>
 </div>

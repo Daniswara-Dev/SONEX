@@ -1,15 +1,15 @@
-<div class="mx-auto max-w-[1600px] space-y-4">
+<div class="sonex-chat-scope mx-auto max-w-[1600px] space-y-4">
     @if ($statusBanner)
-        <div class="neo-card-sm flex items-center justify-between rounded-2xl bg-[#E5F4F2] px-4 py-2.5 text-xs font-bold text-[#1C1B1B]">
+        <div class="sonex-chat-banner-in neo-card-sm flex items-center justify-between rounded-2xl bg-[#E5F4F2] px-4 py-2.5 text-xs font-bold text-[#1C1B1B]">
             <span>{{ $statusBanner }}</span>
-            <button type="button" wire:click="$set('statusBanner', null)" class="font-black text-[#1C1B1B] hover:opacity-70">✕</button>
+            <button type="button" wire:click="$set('statusBanner', null)" class="font-black text-[#1C1B1B] transition hover:opacity-70">✕</button>
         </div>
     @endif
 
     @if ($errorMessage)
-        <div class="neo-card-sm flex items-center justify-between rounded-2xl bg-[#FFE8E3] px-4 py-2.5 text-xs font-bold text-[#C93A2B]">
+        <div class="sonex-chat-banner-in neo-card-sm flex items-center justify-between rounded-2xl bg-[#FFE8E3] px-4 py-2.5 text-xs font-bold text-[#C93A2B]">
             <span>{{ $errorMessage }}</span>
-            <button type="button" wire:click="$set('errorMessage', null)" class="font-black text-[#C93A2B] hover:opacity-70">✕</button>
+            <button type="button" wire:click="$set('errorMessage', null)" class="font-black text-[#C93A2B] transition hover:opacity-70">✕</button>
         </div>
     @endif
 
@@ -69,7 +69,8 @@
                             type="button"
                             wire:key="chat-project-{{ $item->id }}"
                             wire:click="selectProject({{ $item->id }})"
-                            class="flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left transition {{ $isSelected ? 'bg-[#1C1B1B] text-[#FFFBF4]' : 'hover:bg-[#FFF5D6]/60 text-[#1C1B1B]' }}"
+                            data-chat-project-id="freelancer-{{ $item->id }}"
+                            class="sonex-chat-list-item flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left {{ $isSelected ? 'bg-[#1C1B1B] text-[#FFFBF4]' : 'hover:bg-[#FFF5D6]/60 text-[#1C1B1B]' }}"
                         >
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5">
@@ -99,7 +100,7 @@
                             @endif
                         </button>
                     @empty
-                        <p class="px-4 py-8 text-center text-xs font-medium text-[#77716C]">Proyek tidak ditemukan.</p>
+                        <p class="sonex-chat-banner-in px-4 py-8 text-center text-xs font-medium text-[#77716C]">Proyek tidak ditemukan.</p>
                     @endforelse
                 </div>
             </section>
@@ -109,6 +110,7 @@
                 <section
                     wire:key="e2ee-room-freelancer-{{ $activeProject->id }}"
                     wire:poll.2500ms="pollRoom"
+                    data-chat-room-id="freelancer-{{ $activeProject->id }}"
                     x-data="sonexE2eeRoom()"
                     x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
@@ -117,7 +119,7 @@
                     {{-- Header Ruang Chat + Kontrol Link & Perangkat --}}
                     <div x-data="{ showSecurity: false }" class="border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="min-w-0">
+                            <div data-chat-header-item class="min-w-0">
                                 <div class="flex items-center gap-2">
                                     <a href="{{ route('projects.show', $activeProject) }}" class="truncate text-sm font-black tracking-tight text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C]">
                                         {{ $activeProject->title }}
@@ -137,7 +139,7 @@
                                 </p>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-1.5">
+                            <div data-chat-header-item class="flex flex-wrap items-center gap-1.5">
                                 @if ($portalUrl)
                                     <button
                                         type="button"
@@ -169,6 +171,7 @@
                                 <button
                                     type="button"
                                     @click="showSecurity = !showSecurity"
+                                    data-chat-stagger-trigger="security"
                                     class="neo-btn inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                     title="Kelola akses perangkat klien"
                                 >
@@ -179,7 +182,12 @@
                                 <button
                                     type="button"
                                     x-show="!rightPanelOpen"
-                                    x-transition.opacity
+                                    x-transition:enter="sonex-chat-t-btn-enter"
+                                    x-transition:enter-start="opacity-0 scale-90 translate-x-3"
+                                    x-transition:enter-end="opacity-100 scale-100 translate-x-0"
+                                    x-transition:leave="sonex-chat-t-btn-leave"
+                                    x-transition:leave-start="opacity-100 scale-100 translate-x-0"
+                                    x-transition:leave-end="opacity-0 scale-90 translate-x-3"
                                     @click="openRightPanel()"
                                     style="display: none;"
                                     class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#1C1B1B] px-2.5 py-1.5 text-[11px] font-black text-[#FFD56C]"
@@ -194,8 +202,19 @@
                         </div>
 
                         {{-- Panel Keamanan Portal & Perangkat Klien --}}
-                        <div x-show="showSecurity" x-transition class="mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]" style="display: none;">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div
+                            x-show="showSecurity"
+                            data-chat-stagger-container="security"
+                            x-transition:enter="sonex-chat-t-drawer-enter"
+                            x-transition:enter-start="opacity-0 -translate-y-4 scale-[0.96] blur-[2px]"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100 blur-0"
+                            x-transition:leave="sonex-chat-t-drawer-leave"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-4 scale-[0.96]"
+                            class="mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
+                            style="display: none;"
+                        >
+                            <div data-chat-stagger-item class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <p class="font-black text-[#1C1B1B]">Proteksi 1x OTP Gmail + Pengikatan Perangkat</p>
                                     <p class="text-[11px] font-medium text-[#77716C]">Hanya pemilik inbox <span class="font-mono font-bold text-[#1C1B1B]">{{ $activeProject->client_email }}</span> yang bisa mendaftarkan perangkat baru.</p>
@@ -220,18 +239,18 @@
                                 </div>
                             </div>
 
-                            <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-2.5 py-1.5 text-[11px]">
+                            <div data-chat-stagger-item class="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-2.5 py-1.5 text-[11px]">
                                 <span class="font-medium text-[#77716C]">Fingerprint Kunci E2EE Anda (verifikasi out-of-band):</span>
                                 <span class="font-mono font-black text-[#1C1B1B]" x-text="myFingerprint || 'Menyiapkan...'"></span>
                             </div>
 
                             @if ($portalUrl)
-                                <div class="mt-2 rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#4D4844] break-all">
+                                <div data-chat-stagger-item class="mt-2 rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#4D4844] break-all">
                                     {{ $portalUrl }}
                                 </div>
                             @endif
 
-                            <div class="mt-2.5 space-y-1.5">
+                            <div data-chat-stagger-item class="mt-2.5 space-y-1.5">
                                 @forelse ($activeDevices as $dev)
                                     <div class="flex items-center justify-between rounded-xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] px-2.5 py-1.5">
                                         <div class="min-w-0">
@@ -257,18 +276,18 @@
                     </div>
 
                     <template x-if="e2eeError">
-                        <div class="mx-4 mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
+                        <div class="sonex-chat-banner-in mx-4 mt-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800" x-text="e2eeError"></div>
                     </template>
 
                     <template x-if="e2eeWarning">
-                        <div class="mx-4 mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        <div class="sonex-chat-banner-in mx-4 mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                             <span x-text="e2eeWarning"></span>
-                            <button type="button" @click="e2eeWarning = null" class="shrink-0 font-bold text-amber-700 hover:text-amber-950">✕</button>
+                            <button type="button" @click="e2eeWarning = null" class="shrink-0 font-bold text-amber-700 transition hover:text-amber-950">✕</button>
                         </div>
                     </template>
 
                     <template x-if="peerKeyAlert">
-                        <div class="mx-4 mt-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
+                        <div class="sonex-chat-banner-in mx-4 mt-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">
                             <p class="font-bold" x-text="'Peringatan Keamanan TOFU: ' + peerKeyAlert.label"></p>
                             <p class="mt-1 text-[11px] leading-relaxed">
                                 Fingerprint lama: <code class="rounded bg-white px-1 font-mono" x-text="peerKeyAlert.expectedFingerprint"></code>
@@ -278,7 +297,7 @@
                             <button
                                 type="button"
                                 @click="confirmPeerKeyChange()"
-                                class="mt-2 rounded-lg bg-rose-700 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-800"
+                                class="mt-2 rounded-lg bg-rose-700 px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-rose-800"
                             >
                                 Verifikasi & Percayai Kunci Baru
                             </button>
@@ -288,7 +307,12 @@
                     {{-- Multi-bubble AI Analysis Action Bar --}}
                     <div
                         x-show="selectedMessageIds.length > 0"
-                        x-transition
+                        x-transition:enter="sonex-chat-t-menu-enter"
+                        x-transition:enter-start="opacity-0 -translate-y-2 scale-[0.985]"
+                        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave="sonex-chat-t-menu-leave"
+                        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.985]"
                         class="flex items-center justify-between border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-2 text-xs"
                         style="display: none;"
                     >
@@ -328,7 +352,7 @@
                         @forelse ($chatMessages as $msg)
                             @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction)
                                 {{-- Kartu Resmi Addendum Invoice di Timeline Chat --}}
-                                <div wire:key="chat-msg-{{ $msg->id }}" class="neo-card-sm mx-auto max-w-md rounded-2xl bg-[#E5F4F2] p-3.5">
+                                <div wire:key="chat-msg-{{ $msg->id }}" data-chat-msg-dir="center" class="neo-card-sm mx-auto max-w-md rounded-2xl bg-[#E5F4F2] p-3.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="inline-flex items-center gap-1 rounded-lg border border-[#1C1B1B] bg-[#60B2AB] px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] uppercase">
                                             Addendum Resmi &amp; Invoice
@@ -373,7 +397,7 @@
                                         'editedAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->edited_at),
                                     ];
                                 @endphp
-                                <div wire:key="chat-msg-{{ $msg->id }}" class="flex justify-start">
+                                <div wire:key="chat-msg-{{ $msg->id }}" data-chat-msg-dir="left" class="flex justify-start">
                                     <div
                                         @contextmenu.prevent="openMessageMenu($event, @js($clientMsgMeta))"
                                         @touchstart.passive="startLongPress($event, @js($clientMsgMeta))"
@@ -480,7 +504,7 @@
                                         'editedAt' => \App\Models\ChatMessage::formatInfoTimestamp($msg->edited_at),
                                     ];
                                 @endphp
-                                <div wire:key="chat-msg-{{ $msg->id }}" class="flex justify-end">
+                                <div wire:key="chat-msg-{{ $msg->id }}" data-chat-msg-dir="right" class="flex justify-end">
                                     <div
                                         @contextmenu.prevent="openMessageMenu($event, @js($freelancerMsgMeta))"
                                         @touchstart.passive="startLongPress($event, @js($freelancerMsgMeta))"
@@ -578,7 +602,12 @@
                         <button
                             type="button"
                             x-show="hasUnseenBelow"
-                            x-transition
+                            x-transition:enter="sonex-chat-t-btn-enter"
+                            x-transition:enter-start="opacity-0 translate-y-2 scale-95"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="sonex-chat-t-btn-leave"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 translate-y-2 scale-95"
                             @click="jumpToLatest()"
                             style="display: none;"
                             class="neo-btn absolute right-4 bottom-3 inline-flex items-center gap-1 rounded-full bg-[#1C1B1B] px-3 py-1.5 text-[11px] font-black text-[#FFD56C]"
@@ -590,22 +619,22 @@
                     {{-- Composer Chat Manual Terenkripsi --}}
                     <div class="shrink-0 border-t-2 border-[#1C1B1B]/12 bg-[#FFFBF4] p-3">
                         <template x-if="replyingTo">
-                            <div class="mb-2 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-1.5 text-xs">
+                            <div class="sonex-chat-pop-in mb-2 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-1.5 text-xs">
                                 <div class="min-w-0">
                                     <p class="truncate text-[11px] font-black text-[#1C1B1B]" x-text="'Membalas ' + replyingTo.senderName"></p>
                                     <p class="truncate text-[11px] font-medium text-[#4D4844]" x-text="replyingTo.preview"></p>
                                 </div>
-                                <button type="button" @click="cancelReply()" class="shrink-0 rounded-md px-1.5 py-0.5 font-bold text-[#1C1B1B] hover:bg-white" aria-label="Batal balas">✕</button>
+                                <button type="button" @click="cancelReply()" class="shrink-0 rounded-md px-1.5 py-0.5 font-bold text-[#1C1B1B] transition hover:bg-white" aria-label="Batal balas">✕</button>
                             </div>
                         </template>
 
                         <template x-if="editingMessage">
-                            <div class="mb-2 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFE8E3] px-3 py-1.5 text-xs">
+                            <div class="sonex-chat-pop-in mb-2 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFE8E3] px-3 py-1.5 text-xs">
                                 <div class="min-w-0">
                                     <p class="text-[11px] font-black text-[#1C1B1B]">Mengedit pesan</p>
                                     <p class="truncate text-[11px] font-medium text-[#4D4844]" x-text="editingMessage.originalText"></p>
                                 </div>
-                                <button type="button" @click="cancelEdit()" class="shrink-0 rounded-md px-1.5 py-0.5 font-bold text-[#1C1B1B] hover:bg-white" aria-label="Batal edit">✕</button>
+                                <button type="button" @click="cancelEdit()" class="shrink-0 rounded-md px-1.5 py-0.5 font-bold text-[#1C1B1B] transition hover:bg-white" aria-label="Batal edit">✕</button>
                             </div>
                         </template>
 
@@ -616,6 +645,7 @@
                                 <button
                                     type="button"
                                     @click="toggleAttachMenu()"
+                                    data-chat-stagger-trigger="attach-menu"
                                     :disabled="Boolean(editingMessage)"
                                     title="Lampirkan dokumen, foto, atau video"
                                     aria-label="Tambah lampiran"
@@ -623,22 +653,29 @@
                                     :aria-expanded="attachMenuOpen ? 'true' : 'false'"
                                     class="neo-btn inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFF5D6] disabled:opacity-40"
                                 >
-                                    <svg class="h-5 w-5 transition-transform" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                    <svg class="sonex-chat-icon-spin h-5 w-5" :class="attachMenuOpen ? 'rotate-45' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                     </svg>
                                 </button>
 
                                 <div
                                     x-show="attachMenuOpen"
-                                    x-transition.opacity.duration.100ms
+                                    data-chat-stagger-container="attach-menu"
+                                    x-transition:enter="sonex-chat-t-menu-enter"
+                                    x-transition:enter-start="opacity-0 scale-90 -translate-x-2 translate-y-4"
+                                    x-transition:enter-end="opacity-100 scale-100 translate-x-0 translate-y-0"
+                                    x-transition:leave="sonex-chat-t-menu-leave"
+                                    x-transition:leave-start="opacity-100 scale-100 translate-x-0 translate-y-0"
+                                    x-transition:leave-end="opacity-0 scale-90 -translate-x-2 translate-y-3"
                                     role="menu"
                                     aria-label="Pilih jenis lampiran"
                                     style="display: none;"
-                                    class="absolute bottom-full left-0 z-40 mb-2 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
+                                    class="origin-bottom-left absolute bottom-full left-0 z-40 mb-2 w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
                                 >
                                     <button
                                         type="button"
                                         role="menuitem"
+                                        data-chat-stagger-item
                                         @click="triggerFilePicker('document')"
                                         class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/12"
                                     >
@@ -650,6 +687,7 @@
                                     <button
                                         type="button"
                                         role="menuitem"
+                                        data-chat-stagger-item
                                         @click="triggerFilePicker('media')"
                                         class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#FFFBF4] transition hover:bg-white/12"
                                     >
@@ -710,9 +748,12 @@
                 {{-- COLUMN 3: PANEL PRIVAT SONEX AI COPILOT & SCOPE RADAR --}}
                 <section
                     x-show="rightPanelOpen"
-                    x-transition:enter="transition ease-out duration-200"
-                    x-transition:enter-start="opacity-0 translate-x-4"
-                    x-transition:enter-end="opacity-100 translate-x-0"
+                    x-transition:enter="sonex-chat-t-panel-enter"
+                    x-transition:enter-start="opacity-0 translate-x-16 scale-[0.97]"
+                    x-transition:enter-end="opacity-100 translate-x-0 scale-100"
+                    x-transition:leave="sonex-chat-t-panel-leave"
+                    x-transition:leave-start="opacity-100 translate-x-0 scale-100"
+                    x-transition:leave-end="opacity-0 translate-x-16 scale-[0.97]"
                     class="neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[740px]"
                 >
                     {{-- Tab Navigation + Tombol Sembunyikan ke Kanan --}}
@@ -721,21 +762,21 @@
                             <button
                                 type="button"
                                 wire:click="setRightTab('copilot')"
-                                class="rounded-xl border-2 px-2 py-2 text-xs font-black transition {{ $rightTab === 'copilot' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
+                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-xs font-black {{ $rightTab === 'copilot' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
                             >
                                 Tanya Solve
                             </button>
                             <button
                                 type="button"
                                 wire:click="setRightTab('radar')"
-                                class="rounded-xl border-2 px-2 py-2 text-xs font-black transition {{ $rightTab === 'radar' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
+                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-xs font-black {{ $rightTab === 'radar' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
                             >
                                 Scope Radar
                             </button>
                             <button
                                 type="button"
                                 wire:click="setRightTab('baseline')"
-                                class="rounded-xl border-2 px-2 py-2 text-xs font-black transition {{ $rightTab === 'baseline' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
+                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-xs font-black {{ $rightTab === 'baseline' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
                             >
                                 Progres &amp; Trace
                             </button>
@@ -746,7 +787,7 @@
                             @click="closeRightPanel()"
                             title="Sembunyikan panel kanan agar ruang chat lebih lega"
                             aria-label="Sembunyikan panel kanan"
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B]"
+                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B] active:scale-95"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
@@ -754,6 +795,7 @@
                         </button>
                     </div>
 
+                    <div wire:key="right-tab-panel-{{ $activeProject->id }}-{{ $rightTab }}" data-chat-tab-name="{{ $rightTab }}" class="flex min-h-0 flex-1 flex-col">
                     @if ($rightTab === 'copilot')
                         <div class="flex-1 overflow-hidden">
                             <livewire:agent.copilot-assistant
@@ -765,7 +807,7 @@
                         </div>
                     @elseif ($rightTab === 'radar')
                         <div class="flex-1 space-y-4 overflow-y-auto p-4">
-                            <div class="flex items-center justify-between rounded-2xl border-2 border-[#1C1B1B] bg-[#E5F4F2] px-3.5 py-2.5 text-xs">
+                            <div data-chat-stagger-item class="flex items-center justify-between rounded-2xl border-2 border-[#1C1B1B] bg-[#E5F4F2] px-3.5 py-2.5 text-xs">
                                 <span class="font-extrabold text-[#1C1B1B]">Auto-Masking PII sebelum analisis</span>
                                 <input type="checkbox" wire:model="maskPii" class="h-4 w-4 rounded border-2 border-[#1C1B1B] accent-[#60B2AB]">
                             </div>
@@ -774,7 +816,7 @@
                                 @php
                                     $isOut = (bool) ($scopeAnalysis['is_out_of_scope'] ?? false);
                                 @endphp
-                                <div class="rounded-2xl border-2 border-[#1C1B1B] p-4 shadow-[3px_3px_0_#1C1B1B] {{ $isOut ? 'bg-[#FFE8E3]' : 'bg-[#E5F4F2]' }}">
+                                <div data-chat-stagger-item class="rounded-2xl border-2 border-[#1C1B1B] p-4 shadow-[3px_3px_0_#1C1B1B] {{ $isOut ? 'bg-[#FFE8E3]' : 'bg-[#E5F4F2]' }}">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black text-[#1C1B1B] {{ $isOut ? 'bg-[#FF7E67]' : 'bg-[#60B2AB]' }}">
                                             {{ $isOut ? 'SCOPE CREEP TERDETEKSI' : 'MASIH DALAM SCOPE' }}
@@ -834,7 +876,7 @@
                                     @endif
                                 </div>
                             @else
-                                <div class="rounded-2xl border-2 border-dashed border-[#1C1B1B]/25 bg-[#FFFBF4] p-6 text-center">
+                                <div data-chat-stagger-item class="rounded-2xl border-2 border-dashed border-[#1C1B1B]/25 bg-[#FFFBF4] p-6 text-center">
                                     <p class="text-xs font-black text-[#1C1B1B]">Belum Ada Analisis Scope Creep</p>
                                     <p class="mt-1 text-[11px] font-medium leading-relaxed text-[#77716C]">
                                         Klik tombol <strong>⚡ Cek Scope AI</strong> pada salah satu chat klien (atau centang beberapa bubble sekaligus) untuk membandingkan permintaan klien terhadap baseline kontrak.
@@ -842,7 +884,7 @@
                                 </div>
                             @endif
 
-                            <div class="pt-1">
+                            <div data-chat-stagger-item class="pt-1">
                                 <a
                                     href="{{ route('projects.radar', $activeProject) }}"
                                     class="inline-flex items-center gap-1 text-xs font-extrabold text-[#1C1B1B] underline decoration-2 decoration-[#FFD56C] underline-offset-4 hover:decoration-[#1C1B1B]"
@@ -854,7 +896,7 @@
                     @else
                         {{-- TAB 3: CHECKLIST DELIVERABLE (SINKRON KE PORTAL KLIEN) + LIVE AGENT TRACE --}}
                         <div class="flex-1 space-y-4 overflow-y-auto p-4">
-                            <div class="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
+                            <div data-chat-stagger-item class="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
                                 <div class="flex items-center justify-between">
                                     <div>
                                         <h3 class="text-xs font-bold text-zinc-950">Progres Deliverable Proyek</h3>
@@ -874,7 +916,8 @@
                                             type="button"
                                             wire:key="chat-scope-item-{{ $scopeItem->id }}"
                                             wire:click="toggleScopeItemStatus({{ $scopeItem->id }})"
-                                            class="flex w-full items-start gap-2.5 rounded-xl border bg-white px-3 py-2 text-left transition {{ $done ? 'border-emerald-200 bg-emerald-50/40' : 'border-zinc-200 hover:border-zinc-400' }}"
+                                            data-chat-stagger-item
+                                            class="flex w-full items-start gap-2.5 rounded-xl border bg-white px-3 py-2 text-left transition duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] {{ $done ? 'border-emerald-200 bg-emerald-50/40' : 'border-zinc-200 hover:border-zinc-400' }}"
                                         >
                                             <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border {{ $done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-zinc-300 bg-white' }}">
                                                 @if ($done)
@@ -905,6 +948,7 @@
                             />
                         </div>
                     @endif
+                    </div>
                 </section>
             @endif
         </div>
