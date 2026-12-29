@@ -42,7 +42,7 @@
             class="sonex-chat-grid grid grid-cols-1 gap-4"
         >
             {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK --}}
-            <section x-ref="projectsCol" class="sonex-chat-projects neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[740px]">
+            <section x-ref="projectsCol" class="sonex-chat-projects neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]">
                 <div class="border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-3.5">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-xs font-black tracking-wider text-[#1C1B1B] uppercase">Ruang Chat Proyek</h2>
@@ -114,7 +114,7 @@
                     x-data="sonexE2eeRoom()"
                     x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
-                    class="sonex-chat-main neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[740px]"
+                    class="sonex-chat-main neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]"
                 >
                     {{-- Header Ruang Chat + Kontrol Link & Perangkat --}}
                     <div x-data="{ showSecurity: false }" class="border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3">
@@ -707,8 +707,8 @@
                                 @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendEncrypted(); }"
                                 @keydown.escape="if (editingMessage) { cancelEdit(); } else if (replyingTo) { cancelReply(); } else if (pendingAttachment) { clearPendingAttachment(); }"
                                 rows="1"
-                                :placeholder="pendingAttachment ? 'Tambahkan keterangan (opsional)...' : 'Balas chat klien secara manual (dienkripsi AES-256-GCM di browser Anda)...'"
-                                class="neo-input-sm block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl px-3.5 py-2.5 text-xs font-medium leading-relaxed"
+                                :placeholder="pendingAttachment ? 'Tambah keterangan (opsional)...' : 'Ketik pesan'"
+                                class="neo-input-sm block min-h-[42px] max-h-36 w-full resize-none overflow-y-hidden rounded-xl px-3.5 py-2.5 text-xs font-medium leading-snug placeholder:truncate"
                             ></textarea>
                             <button
                                 type="button"
@@ -755,7 +755,7 @@
                     x-transition:leave="sonex-chat-t-panel-leave"
                     x-transition:leave-start="opacity-100 translate-x-0 scale-100"
                     x-transition:leave-end="opacity-0 translate-x-16 scale-[0.97]"
-                    class="neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[740px]"
+                    class="neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]"
                 >
                     {{-- Tab Navigation + Tombol Sembunyikan ke Kanan --}}
                     <div class="flex items-center gap-1 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-1.5">
