@@ -5,5 +5,6 @@ import './chat-split-pane';
 import './e2ee';
 import './client-portal-otp';
 import './sidebar-motion';
+import './workspace-motion';
 import './dashboard-motion';
 import './ai-avatar';
