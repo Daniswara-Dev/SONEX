@@ -12,22 +12,22 @@
     };
 @endphp
 
-<div class="mx-auto max-w-7xl space-y-6">
-    <div data-aos="fade-up" data-aos-duration="600" class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+<div data-sonex-projects="show" class="mx-auto max-w-7xl space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
-            <a href="{{ route('projects.index') }}" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4D4844] transition hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] underline-offset-4">
+            <a data-gsap-hero-item data-projects-reveal href="{{ route('projects.index') }}" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4D4844] transition hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] underline-offset-4">
                 ← Kembali ke daftar proyek
             </a>
             <div class="mt-2 flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">{{ $project->title }}</h2>
-                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[11px] font-black tabular-nums {{ $riskNeoBadge }}">
+                <h2 data-gsap-heading data-projects-reveal class="truncate text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">{{ $project->title }}</h2>
+                <span data-gsap-hero-item data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[11px] font-black tabular-nums {{ $riskNeoBadge }}">
                     {{ $project->risk_level->label() }} ({{ $project->risk_score }})
                 </span>
-                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[11px] font-extrabold {{ $statusNeoBadge }}">
+                <span data-gsap-hero-item data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[11px] font-extrabold {{ $statusNeoBadge }}">
                     {{ $project->status->label() }}
                 </span>
             </div>
-            <p class="mt-1.5 text-sm font-medium text-[#77716C]">
+            <p data-gsap-hero-item data-projects-reveal class="mt-1.5 text-sm font-medium text-[#77716C]">
                 Klien: <span class="font-extrabold text-[#1C1B1B]">{{ $project->client_name }}</span>
                 · {{ $project->client_email }}
                 @if ($project->deadline)
@@ -36,7 +36,7 @@
             </p>
         </div>
 
-        <div class="neo-card-sm shrink-0 rounded-2xl bg-[#FFF5D6] px-5 py-3 text-left sm:text-right">
+        <div data-gsap-hero-item data-projects-reveal class="neo-card-sm shrink-0 rounded-2xl bg-[#FFF5D6] px-5 py-3 text-left sm:text-right">
             <p class="text-[10px] font-black tracking-wider text-[#4D4844] uppercase">Total nilai proyek</p>
             <p class="mt-0.5 text-xl font-black text-[#1C1B1B] tabular-nums">{{ \App\Models\Project::formatRupiah($project->total_budget) }}</p>
             @if ($project->approved_addon_total > 0)
@@ -48,9 +48,9 @@
     <x-toast />
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="project-main" class="space-y-6 lg:col-span-2">
+        <div class="space-y-6 lg:col-span-2">
             {{-- Edit Data Proyek --}}
-            <section class="neo-card rounded-3xl p-5 sm:p-6">
+            <section data-projects-panel="details" data-projects-reveal class="neo-card rounded-3xl p-5 sm:p-6">
                 <div class="border-b-2 border-[#1C1B1B]/12 pb-3.5">
                     <h3 class="text-sm font-black text-[#1C1B1B]">Data Proyek</h3>
                     <p class="mt-0.5 text-xs font-medium text-[#77716C]">Perubahan di sini langsung memperbarui baseline proyek.</p>
@@ -139,7 +139,7 @@
             </section>
 
             {{-- Baseline Scope Items --}}
-            <section class="neo-card overflow-hidden rounded-3xl">
+            <section data-projects-panel="baseline" data-projects-reveal class="neo-card overflow-hidden rounded-3xl">
                 <div class="flex items-center justify-between border-b-2 border-[#1C1B1B] bg-[#E5F4F2] px-5 py-4">
                     <div>
                         <h3 class="text-sm font-black text-[#1C1B1B]">Baseline Deliverables ({{ $project->baselineScopeItems->count() }})</h3>
@@ -214,9 +214,9 @@
             </section>
         </div>
 
-        <aside data-aos="fade-up" data-aos-duration="600" data-gsap-card-group="project-sidebar" class="space-y-6">
+        <aside class="space-y-6">
             {{-- Ruang Chat E2EE & Portal Klien --}}
-            <section class="neo-card rounded-3xl p-5" x-data="{ copied: false }">
+            <section data-projects-panel="portal" data-projects-reveal data-projects-hover="card" class="neo-motion-card rounded-3xl p-5" x-data="{ copied: false }">
                 <div class="flex items-center justify-between gap-2">
                     <h3 class="text-sm font-black text-[#1C1B1B]">Chat E2EE &amp; Portal Klien</h3>
                     <span class="rounded-lg border-2 border-[#1C1B1B] bg-[#60B2AB] px-2 py-0.5 font-mono text-[10px] font-black text-[#1C1B1B]">
@@ -251,13 +251,13 @@
             </section>
 
             {{-- Revision Counter --}}
-            <section class="neo-card rounded-3xl p-5">
+            <section data-projects-panel="revisions" data-projects-reveal data-projects-hover="card" class="neo-motion-card rounded-3xl p-5">
                 <h3 class="text-sm font-black text-[#1C1B1B]">Kontrol Revisi</h3>
                 <p class="mt-1 text-xs font-medium text-[#77716C]">Catat pemakaian revisi klien agar tidak melewati kesepakatan.</p>
                 <div class="mt-4 flex items-center justify-between rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3">
                     <button type="button" wire:click="adjustRevisions(-1)" class="neo-btn flex h-9 w-9 items-center justify-center rounded-xl bg-white text-lg font-black text-[#1C1B1B]" aria-label="Kurangi revisi">−</button>
                     <div class="text-center">
-                        <p class="text-2xl font-black text-[#1C1B1B] tabular-nums">{{ $project->used_revisions }}<span class="text-sm font-bold text-[#77716C]">/{{ $project->max_revisions }}</span></p>
+                        <p data-projects-revision-count class="text-2xl font-black text-[#1C1B1B] tabular-nums">{{ $project->used_revisions }}<span class="text-sm font-bold text-[#77716C]">/{{ $project->max_revisions }}</span></p>
                         <p class="text-[11px] font-bold text-[#4D4844]">Revisi terpakai</p>
                     </div>
                     <button type="button" wire:click="adjustRevisions(1)" class="neo-btn flex h-9 w-9 items-center justify-center rounded-xl bg-white text-lg font-black text-[#1C1B1B]" aria-label="Tambah revisi">+</button>
@@ -265,7 +265,7 @@
             </section>
 
             {{-- Red Flags --}}
-            <section class="neo-card rounded-3xl p-5">
+            <section data-projects-panel="red-flags" data-projects-reveal data-projects-hover="card" class="neo-motion-card rounded-3xl p-5">
                 <h3 class="text-sm font-black text-[#1C1B1B]">Red Flags ({{ count($project->red_flags ?? []) }})</h3>
                 <div class="mt-3 space-y-3">
                     @forelse ($project->red_flags ?? [] as $flag)
@@ -296,7 +296,7 @@
             </section>
 
             {{-- Add-ons & Scope Creep Radar --}}
-            <section class="neo-card rounded-3xl p-5">
+            <section data-projects-panel="addons" data-projects-reveal data-projects-hover="card" class="neo-motion-card rounded-3xl p-5">
                 <div class="flex items-center justify-between gap-2">
                     <h3 class="text-sm font-black text-[#1C1B1B]">Add-On Disetujui ({{ $project->addonScopeItems->count() }})</h3>
                     <a
@@ -321,7 +321,7 @@
             </section>
 
             {{-- Hapus Proyek & Brief --}}
-            <section class="neo-card rounded-3xl bg-[#FFE8E3] p-5">
+            <section data-projects-panel="danger" data-projects-reveal class="neo-card rounded-3xl bg-[#FFE8E3] p-5">
                 <h3 class="text-sm font-black text-[#1C1B1B]">Hapus Proyek &amp; Brief</h3>
                 <p class="mt-1 text-xs font-medium leading-relaxed text-[#4D4844]">
                     Menghapus proyek ini bersifat permanen dan ikut menghapus file brief PDF, baseline, chat E2EE klien, riwayat agen, serta invoice PDF terkait.
