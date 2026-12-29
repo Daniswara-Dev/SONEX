@@ -821,6 +821,7 @@ export function initDashboardMotion() {
             if (reduceMotion) {
                 gsap.set(allReveal, { clearProps: 'all' });
                 document.documentElement.dataset.dashboardReady = 'true';
+                delete document.documentElement.dataset.workspaceRefresh;
                 markEntered(allReveal);
                 bindAllInteractions(root, { reduceMotion: true, cleanups });
                 bindProjectFilterMotion(root, { reduceMotion: true, cleanups });
@@ -845,41 +846,29 @@ export function initDashboardMotion() {
             const stripInView = totalsStrip.length > 0 && isInInitialViewport(totalsStrip[0], 0.96);
             const opsInView = opsPanels.length > 0 && isInInitialViewport(opsGroup || opsPanels[0], 0.92);
 
-            // Set initial hidden states via GSAP before lifting pre-paint CSS cloak (zero flash)
-            const immediateReveal = [
-                ...heroItems,
-                ...kpiCards,
-                ...projectHeader,
-                ...projectCards,
-                ...(stripInView ? totalsStrip : []),
-                ...(opsInView ? opsPanels : []),
-            ];
-
             const isWorkspaceTransition = Boolean(
                 window.__sonexTransitionController?.isTransitioning?.() ||
                     document.documentElement.dataset.sidebarTransition === 'in',
             );
 
-            const kpiGroup = root.querySelector('[data-gsap-card-group="dashboard-kpi"]');
-            const projectGrid = root.querySelector('[data-gsap-project-grid]');
-
+            // Set initial hidden states via GSAP synchronously before lifting pre-paint CSS cloak (zero flash)
             if (heroItems.length > 0) {
-                gsap.set(heroItems, { autoAlpha: 0, y: 14 });
-            }
-            if (projectHeader.length > 0) {
-                gsap.set(projectHeader, { autoAlpha: 0, y: 14 });
+                gsap.set(heroItems, { autoAlpha: 0, y: 12, scale: 0.99 });
             }
             if (kpiCards.length > 0) {
-                gsap.set(kpiCards, { autoAlpha: 0, y: 35, scale: 0.97 });
+                gsap.set(kpiCards, { autoAlpha: 0, y: 16, scale: 0.988 });
+            }
+            if (projectHeader.length > 0) {
+                gsap.set(projectHeader, { autoAlpha: 0, y: 12 });
             }
             if (projectCards.length > 0) {
-                gsap.set(projectCards, { autoAlpha: 0, y: 35, scale: 0.97 });
+                gsap.set(projectCards, { autoAlpha: 0, y: 18, scale: 0.988 });
             }
             if (totalsStrip.length > 0) {
-                gsap.set(totalsStrip, { autoAlpha: 0, y: 20 });
+                gsap.set(totalsStrip, { autoAlpha: 0, y: stripInView ? 14 : 20 });
             }
             if (opsPanels.length > 0) {
-                gsap.set(opsPanels, { autoAlpha: 0, y: 35, scale: 0.97 });
+                gsap.set(opsPanels, { autoAlpha: 0, y: opsInView ? 18 : 26, scale: 0.985 });
             }
 
             // Prepare SplitText on greeting headline (words only, masked slide-up, accessible)
@@ -892,15 +881,17 @@ export function initDashboardMotion() {
                     mask: 'words',
                     aria: 'auto',
                 });
-                gsap.set(headingSplit.words, { yPercent: 108, autoAlpha: 0 });
+                gsap.set(headingSplit.words, { yPercent: 105, autoAlpha: 0 });
             }
 
             document.documentElement.dataset.dashboardReady = 'true';
+            delete document.documentElement.dataset.workspaceRefresh;
 
-            // 1. Hero opening timeline
+            // 1. Unified, fluid opening timeline paused until frame 0 commits via rAF (zero dropped start frames on refresh)
             const tl = gsap.timeline({
-                delay: isWorkspaceTransition ? 0.16 : 0,
-                defaults: { duration: 0.56, ease: 'power3.out' },
+                paused: true,
+                delay: isWorkspaceTransition ? 0.12 : 0,
+                defaults: { duration: 0.48, ease: 'power3.out' },
             });
 
             tl.addLabel('intro', 0);
@@ -911,8 +902,8 @@ export function initDashboardMotion() {
                     {
                         yPercent: 0,
                         autoAlpha: 1,
-                        duration: 0.5,
-                        stagger: 0.045,
+                        duration: 0.48,
+                        stagger: 0.04,
                         ease: 'power3.out',
                         onComplete: () => {
                             headingSplit?.revert();
@@ -930,13 +921,48 @@ export function initDashboardMotion() {
                     {
                         autoAlpha: 1,
                         y: 0,
-                        duration: 0.48,
-                        stagger: 0.05,
+                        scale: 1,
+                        duration: 0.42,
+                        stagger: 0.045,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    'intro+=0.06',
+                    'intro+=0.04',
                 );
             }
+
+            tl.addLabel('kpi', 'intro+=0.08');
+
+            if (kpiCards.length > 0) {
+                markEntered(kpiCards);
+                tl.to(
+                    kpiCards,
+                    {
+                        autoAlpha: 1,
+                        y: 0,
+                        scale: 1,
+                        duration: 0.5,
+                        stagger: 0.055,
+                        clearProps: 'transform,opacity,visibility',
+                    },
+                    'kpi',
+                );
+            }
+
+            if (barFills.length > 0) {
+                tl.fromTo(
+                    barFills,
+                    { scaleX: 0, transformOrigin: 'left center' },
+                    {
+                        scaleX: 1,
+                        duration: 0.6,
+                        ease: 'power2.out',
+                        clearProps: 'transform',
+                    },
+                    'kpi+=0.14',
+                );
+            }
+
+            tl.addLabel('projects', 'kpi+=0.15');
 
             if (projectHeader.length > 0) {
                 markEntered(projectHeader);
@@ -945,126 +971,130 @@ export function initDashboardMotion() {
                     {
                         autoAlpha: 1,
                         y: 0,
-                        duration: 0.48,
+                        duration: 0.42,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    'intro+=0.14',
-                );
-            }
-
-            // 2. GSAP ScrollTrigger Staggered Card Groups (y: 35 -> 0, scale: 0.97 -> 1, 0.75s, stagger 0.12s, top 82%, once: true)
-            if (kpiCards.length > 0) {
-                markEntered(kpiCards);
-                gsap.to(kpiCards, {
-                    autoAlpha: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.75,
-                    stagger: 0.12,
-                    ease: 'power3.out',
-                    clearProps: 'transform,opacity,visibility',
-                    scrollTrigger: {
-                        trigger: kpiGroup || kpiCards[0],
-                        start: 'top 82%',
-                        once: true,
-                    },
-                });
-            }
-
-            if (barFills.length > 0) {
-                gsap.fromTo(
-                    barFills,
-                    { scaleX: 0, transformOrigin: 'left center' },
-                    {
-                        scaleX: 1,
-                        duration: 0.65,
-                        ease: 'power2.out',
-                        clearProps: 'transform',
-                        scrollTrigger: {
-                            trigger: kpiGroup || barFills[0],
-                            start: 'top 82%',
-                            once: true,
-                        },
-                    },
+                    'projects',
                 );
             }
 
             if (projectCards.length > 0) {
                 markEntered(projectCards);
-                gsap.to(projectCards, {
-                    autoAlpha: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.75,
-                    stagger: 0.12,
-                    ease: 'power3.out',
-                    clearProps: 'transform,opacity,visibility',
-                    scrollTrigger: {
-                        trigger: projectGrid || projectCards[0],
-                        start: 'top 82%',
-                        once: true,
+                tl.to(
+                    projectCards,
+                    {
+                        autoAlpha: 1,
+                        y: 0,
+                        scale: 1,
+                        duration: 0.52,
+                        stagger: 0.065,
+                        clearProps: 'transform,opacity,visibility',
                     },
-                });
+                    'projects+=0.05',
+                );
             }
 
             if (progressRings.length > 0) {
-                gsap.from(progressRings, {
-                    strokeDashoffset: 138.23,
-                    duration: 0.72,
-                    stagger: 0.1,
-                    ease: 'power2.out',
-                    clearProps: 'strokeDashoffset',
-                    scrollTrigger: {
-                        trigger: projectGrid || progressRings[0],
-                        start: 'top 82%',
-                        once: true,
+                tl.from(
+                    progressRings,
+                    {
+                        strokeDashoffset: 138.23,
+                        duration: 0.68,
+                        stagger: 0.065,
+                        ease: 'power2.out',
+                        clearProps: 'strokeDashoffset',
                     },
-                });
+                    'projects+=0.14',
+                );
             }
 
-            // 3. Totals Strip
+            // 2. Totals Strip: folded smoothly into timeline when visible, ScrollTrigger when below fold
             if (totalsStrip.length > 0) {
                 markEntered(totalsStrip);
-                gsap.to(totalsStrip, {
-                    autoAlpha: 1,
-                    y: 0,
-                    duration: 0.62,
-                    ease: 'power3.out',
-                    clearProps: 'transform,opacity,visibility',
-                    scrollTrigger: {
-                        trigger: totalsStrip[0],
-                        start: 'top 88%',
-                        once: true,
-                    },
-                });
+                if (stripInView) {
+                    tl.to(
+                        totalsStrip,
+                        {
+                            autoAlpha: 1,
+                            y: 0,
+                            duration: 0.46,
+                            clearProps: 'transform,opacity,visibility',
+                        },
+                        'projects+=0.17',
+                    );
+                } else {
+                    gsap.to(totalsStrip, {
+                        autoAlpha: 1,
+                        y: 0,
+                        duration: 0.54,
+                        ease: 'power3.out',
+                        clearProps: 'transform,opacity,visibility',
+                        scrollTrigger: {
+                            trigger: totalsStrip[0],
+                            start: 'top 90%',
+                            once: true,
+                        },
+                    });
+                }
             }
 
-            // 4. Lower Operational Cards: per-group ScrollTrigger stagger (y: 35, scale: 0.97, 0.75s, stagger 0.12s)
+            // 3. Lower Operational Cards: folded smoothly into timeline when visible, ScrollTrigger when below fold
             if (opsPanels.length > 0) {
                 markEntered(opsPanels);
-                gsap.to(opsPanels, {
-                    autoAlpha: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.75,
-                    stagger: 0.12,
-                    ease: 'power3.out',
-                    clearProps: 'transform,opacity,visibility',
-                    scrollTrigger: {
-                        trigger: opsGroup || opsPanels[0],
-                        start: 'top 82%',
-                        once: true,
-                    },
-                });
+                if (opsInView) {
+                    tl.to(
+                        opsPanels,
+                        {
+                            autoAlpha: 1,
+                            y: 0,
+                            scale: 1,
+                            duration: 0.52,
+                            stagger: 0.08,
+                            clearProps: 'transform,opacity,visibility',
+                        },
+                        'projects+=0.22',
+                    );
+                } else {
+                    gsap.to(opsPanels, {
+                        autoAlpha: 1,
+                        y: 0,
+                        scale: 1,
+                        duration: 0.62,
+                        stagger: 0.09,
+                        ease: 'power3.out',
+                        clearProps: 'transform,opacity,visibility',
+                        scrollTrigger: {
+                            trigger: opsGroup || opsPanels[0],
+                            start: 'top 86%',
+                            once: true,
+                        },
+                    });
+                }
             }
 
-            // 5. Bind GSAP quickTo hover & press interactions
+            // Play entrance on the next animation frame so browser layout/Livewire boot never eats frames 1–5
+            let startRafId = null;
+            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                startRafId = window.requestAnimationFrame(() => {
+                    startRafId = null;
+                    tl.play(0);
+                });
+            } else {
+                tl.play(0);
+            }
+
+            // 4. Bind GSAP quickTo hover & press interactions
             bindAllInteractions(root, { reduceMotion: false, cleanups });
 
-            // 6. Bind sliding GSAP filter pill + smooth directional Flip & height transitions
+            // 5. Bind sliding GSAP filter pill + smooth directional Flip & height transitions
             bindProjectFilterMotion(root, { reduceMotion: false, cleanups });
 
             return () => {
+                if (startRafId !== null && typeof window !== 'undefined') {
+                    window.cancelAnimationFrame(startRafId);
+                    startRafId = null;
+                }
+                tl.kill();
                 headingSplit?.revert();
                 cleanups.forEach((fn) => fn());
             };
