@@ -1,21 +1,23 @@
 import gsap from 'gsap';
+import { CustomEase } from 'gsap/CustomEase';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { animate as motionAnimate, inView as motionInView, stagger as motionStagger } from 'motion';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, CustomEase);
+
+const PAGE_ENTER_EASE = CustomEase.create('sonexPageEnter', '0.22, 1, 0.36, 1');
 
 export const WELCOME_STORAGE_KEY = 'sonex_welcome_played';
 export const DEFAULT_WELCOME_GREETING = 'Halo! Selamat datang kembali.';
 export const SIDEBAR_TRANSITION_KEY = 'sonex_sidebar_transition';
 export const SIDEBAR_TRANSITION_DIR_KEY = 'sonex_sidebar_transition_dir';
-export const PAGE_TRANSITION_MODE = 'sync';
-export const PAGE_TRANSITION_MS = 850;
-export const PAGE_EXIT_MS = 850;
-export const PAGE_ENTER_MS = 850;
-export const PAGE_EXIT_OFFSET_PX = 60;
-export const PAGE_ENTER_OFFSET_PX = 72;
-export const PAGE_TRANSITION_OPACITY = 0.72;
-export const PAGE_TRANSITION_SCALE = 0.985;
+export const PAGE_TRANSITION_MODE = 'vertical';
+export const PAGE_TRANSITION_MS = 340;
+export const PAGE_EXIT_MS = 145;
+export const PAGE_ENTER_MS = 340;
+export const PAGE_EXIT_OFFSET_PX = 10;
+export const PAGE_ENTER_OFFSET_PX = 16;
+export const PAGE_TRANSITION_OPACITY = 0;
+export const PAGE_TRANSITION_SCALE = 1;
 export const WELCOME_ENTER_MS = 800;
 export const WELCOME_HOLD_MS = 3200;
 export const WELCOME_EXIT_MS = 800;
@@ -23,13 +25,14 @@ export const PAGE_EASING_BEZIER = [0.22, 1, 0.36, 1];
 export const PAGE_EASING_CSS = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const SIDEBAR_TRANSITION_MAX_AGE_MS = 10000;
 
+// Exact top-to-bottom order matching the left sidebar rail in layouts/app.blade.php
 const PAGE_ROUTE_ORDER = [
     '/dashboard',
     '/projects',
     '/projects/intake',
-    '/approvals',
     '/chat',
     '/assistant',
+    '/approvals',
     '/settings/rate-card',
 ];
 
@@ -168,30 +171,16 @@ function resolveRouteOrderIndex(pathname = '') {
 export function computePageTransitionDirection(fromPath = '', toPath = '') {
     const fromIdx = resolveRouteOrderIndex(fromPath);
     const toIdx = resolveRouteOrderIndex(toPath);
-    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) {
-        return {
-            direction: 1,
-            exitX: -40,
-            enterX: 52,
-            exitOpacity: PAGE_TRANSITION_OPACITY,
-            enterOpacity: PAGE_TRANSITION_OPACITY,
-            scale: PAGE_TRANSITION_SCALE,
-        };
-    }
-    if (toIdx > fromIdx) {
-        return {
-            direction: 1,
-            exitX: -PAGE_EXIT_OFFSET_PX,
-            enterX: PAGE_ENTER_OFFSET_PX,
-            exitOpacity: PAGE_TRANSITION_OPACITY,
-            enterOpacity: PAGE_TRANSITION_OPACITY,
-            scale: PAGE_TRANSITION_SCALE,
-        };
-    }
+    const direction = fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx ? -1 : 1;
+    const enterY = direction > 0 ? PAGE_ENTER_OFFSET_PX : -Math.round(PAGE_ENTER_OFFSET_PX * 0.875);
+    const exitY = direction > 0 ? -PAGE_EXIT_OFFSET_PX : PAGE_EXIT_OFFSET_PX;
+
     return {
-        direction: -1,
-        exitX: PAGE_EXIT_OFFSET_PX,
-        enterX: -PAGE_ENTER_OFFSET_PX,
+        direction,
+        exitX: 0,
+        enterX: 0,
+        exitY,
+        enterY,
         exitOpacity: PAGE_TRANSITION_OPACITY,
         enterOpacity: PAGE_TRANSITION_OPACITY,
         scale: PAGE_TRANSITION_SCALE,
@@ -200,19 +189,25 @@ export function computePageTransitionDirection(fromPath = '', toPath = '') {
 
 export function buildPageVariants(direction = 1) {
     const dir = direction < 0 ? -1 : 1;
+    const enterY = dir > 0 ? PAGE_ENTER_OFFSET_PX : -Math.round(PAGE_ENTER_OFFSET_PX * 0.875);
+    const exitY = dir > 0 ? -PAGE_EXIT_OFFSET_PX : PAGE_EXIT_OFFSET_PX;
+
     return {
         initial: {
-            x: dir > 0 ? PAGE_ENTER_OFFSET_PX : -PAGE_ENTER_OFFSET_PX,
+            x: 0,
+            y: enterY,
             scale: PAGE_TRANSITION_SCALE,
             opacity: PAGE_TRANSITION_OPACITY,
         },
         animate: {
             x: 0,
+            y: 0,
             scale: 1,
             opacity: 1,
         },
         exit: {
-            x: dir > 0 ? -PAGE_EXIT_OFFSET_PX : PAGE_EXIT_OFFSET_PX,
+            x: 0,
+            y: exitY,
             scale: PAGE_TRANSITION_SCALE,
             opacity: PAGE_TRANSITION_OPACITY,
         },
@@ -372,12 +367,13 @@ function restoreMainElement(main) {
     }
     cancelActiveMainTransition();
     gsap.killTweensOf(main);
-    gsap.set(main, { clearProps: 'transform,opacity,visibility' });
+    gsap.set(main, { clearProps: 'transform,opacity,visibility,willChange' });
     main.style.removeProperty('opacity');
     main.style.removeProperty('transform');
     main.style.removeProperty('will-change');
     if (typeof document !== 'undefined') {
         delete document.documentElement.dataset.sidebarTransition;
+        document.documentElement.style.removeProperty('--sonex-page-enter-y');
     }
 }
 
@@ -386,7 +382,9 @@ function stopActiveMotionAnim(anim) {
         return;
     }
     try {
-        if (typeof anim.stop === 'function') {
+        if (typeof anim.kill === 'function') {
+            anim.kill();
+        } else if (typeof anim.stop === 'function') {
             anim.stop();
         } else if (typeof anim.cancel === 'function') {
             anim.cancel();
@@ -396,14 +394,10 @@ function stopActiveMotionAnim(anim) {
     }
 }
 
-function runMainExitAnimation(main, { exitX = -36, exitY = -6, exitScale = 0.986, endOpacity = 0.14 } = {}) {
+function runMainExitAnimation(main, { exitY = -PAGE_EXIT_OFFSET_PX } = {}) {
     if (!main) {
         return Promise.resolve();
     }
-
-    const computed = window.getComputedStyle(main);
-    const startOpacity = Number(computed.opacity);
-    const safeOpacity = Number.isFinite(startOpacity) ? startOpacity : 1;
 
     stopActiveMotionAnim(activeMainAnimation);
     activeMainAnimation = null;
@@ -411,39 +405,42 @@ function runMainExitAnimation(main, { exitX = -36, exitY = -6, exitScale = 0.986
     gsap.killTweensOf(main);
     if (typeof document !== 'undefined') {
         delete document.documentElement.dataset.sidebarTransition;
+        document.documentElement.style.removeProperty('--sonex-page-enter-y');
     }
-    main.style.willChange = 'transform, opacity';
 
-    const anim = motionAnimate(
-        main,
-        {
-            opacity: [safeOpacity, endOpacity],
-            x: [0, exitX],
-            y: [0, exitY],
-            scale: [1, exitScale],
-        },
-        {
+    return new Promise((resolve) => {
+        // Zero scale + force3D: false keeps every font & 2px border razor-sharp (zero subpixel blur)
+        const tween = gsap.to(main, {
+            opacity: 0,
+            y: exitY,
             duration: PAGE_EXIT_MS / 1000,
-            ease: PAGE_EASING_BEZIER,
-        },
-    );
-
-    activeMainAnimation = anim;
-    activeTransitionPhase = 'exit';
-
-    return Promise.resolve(anim.finished)
-        .catch(() => {})
-        .finally(() => {
-            if (activeMainAnimation === anim) {
-                activeMainAnimation = null;
-                activeTransitionPhase = null;
-            }
+            ease: 'power2.in',
+            force3D: false,
+            overwrite: 'auto',
+            onComplete: () => {
+                if (activeMainAnimation === tween) {
+                    activeMainAnimation = null;
+                    activeTransitionPhase = null;
+                }
+                resolve();
+            },
+            onInterrupt: () => {
+                if (activeMainAnimation === tween) {
+                    activeMainAnimation = null;
+                    activeTransitionPhase = null;
+                }
+                resolve();
+            },
         });
+
+        activeMainAnimation = tween;
+        activeTransitionPhase = 'exit';
+    });
 }
 
 function runMainEntranceAnimation(
     main,
-    { durationMs = PAGE_ENTER_MS, fromOpacity = 0, fromX = 46, fromY = 8, fromScale = 0.986 } = {},
+    { durationMs = PAGE_ENTER_MS, fromOpacity = 0, fromY = PAGE_ENTER_OFFSET_PX } = {},
 ) {
     if (!main) {
         return;
@@ -453,38 +450,33 @@ function runMainEntranceAnimation(
     cancelActiveMainTransition();
     gsap.killTweensOf(main);
 
-    main.style.willChange = 'transform, opacity';
+    // Set initial GSAP state before dropping pre-paint CSS attribute (zero flash, zero scale blur)
+    gsap.set(main, {
+        opacity: fromOpacity,
+        y: fromY,
+        force3D: false,
+    });
+    delete docEl.dataset.sidebarTransition;
+    docEl.style.removeProperty('--sonex-page-enter-y');
 
-    const anim = motionAnimate(
-        main,
-        {
-            opacity: [fromOpacity, 1],
-            x: [fromX, 0],
-            y: [fromY, 0],
-            scale: [fromScale, 1],
-        },
-        {
-            duration: durationMs / 1000,
-            ease: PAGE_EASING_BEZIER,
-        },
-    );
-
-    activeMainAnimation = anim;
-    activeTransitionPhase = 'enter';
-
-    Promise.resolve(anim.finished)
-        .catch(() => {})
-        .finally(() => {
-            if (activeMainAnimation === anim) {
+    const tween = gsap.to(main, {
+        opacity: 1,
+        y: 0,
+        duration: durationMs / 1000,
+        ease: PAGE_ENTER_EASE,
+        force3D: false,
+        overwrite: 'auto',
+        onComplete: () => {
+            if (activeMainAnimation === tween) {
                 activeMainAnimation = null;
                 activeTransitionPhase = null;
-                delete docEl.dataset.sidebarTransition;
-                docEl.style.removeProperty('--sonex-page-enter-x');
-                main.style.removeProperty('opacity');
-                main.style.removeProperty('transform');
-                main.style.removeProperty('will-change');
+                gsap.set(main, { clearProps: 'transform,opacity,visibility,willChange' });
             }
-        });
+        },
+    });
+
+    activeMainAnimation = tween;
+    activeTransitionPhase = 'enter';
 }
 
 const prefetchedUrls = new Set();
@@ -571,40 +563,6 @@ export function computeGhostContinuation(elapsedMs = 0, totalMs = PAGE_TRANSITIO
     };
 }
 
-function stripGhostInteractivity(root) {
-    const stripNode = (el) => {
-        if (!el || !el.attributes) {
-            return;
-        }
-        const toRemove = [];
-        for (const attr of Array.from(el.attributes)) {
-            const name = attr.name.toLowerCase();
-            if (
-                name === 'id' ||
-                name === 'name' ||
-                name === 'tabindex' ||
-                name === 'autofocus' ||
-                name.startsWith('wire:') ||
-                name.startsWith('x-') ||
-                name.startsWith('@') ||
-                name.startsWith(':') ||
-                name.startsWith('data-sonex-') ||
-                name.startsWith('data-gsap-') ||
-                name.startsWith('data-motion-')
-            ) {
-                toRemove.push(attr.name);
-            }
-        }
-        toRemove.forEach((name) => el.removeAttribute(name));
-        if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') {
-            el.removeAttribute('autoplay');
-        }
-    };
-
-    stripNode(root);
-    root.querySelectorAll?.('*').forEach(stripNode);
-}
-
 function cleanupOutgoingGhost() {
     if (activeGhostAnim) {
         stopActiveMotionAnim(activeGhostAnim);
@@ -614,93 +572,9 @@ function cleanupOutgoingGhost() {
         activeOutgoingGhost.el?.remove?.();
         activeOutgoingGhost = null;
     }
-}
-
-function createOutgoingGhost(main, { exitX, startedAt }) {
-    cleanupOutgoingGhost();
-    if (!main || typeof document === 'undefined' || !document.body) {
-        return null;
+    if (typeof document !== 'undefined') {
+        document.querySelectorAll('[data-sonex-ghost]').forEach((el) => el.remove());
     }
-
-    const rect = main.getBoundingClientRect();
-    const header = document.querySelector('[data-sonex-header]');
-    const headerBottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
-    const clone = main.cloneNode(true);
-    stripGhostInteractivity(clone);
-
-    const wrapper = document.createElement('div');
-    wrapper.setAttribute('data-sonex-ghost', 'true');
-    wrapper.setAttribute('aria-hidden', 'true');
-    wrapper.style.position = 'fixed';
-    wrapper.style.left = `${Math.round(rect.left)}px`;
-    wrapper.style.top = `${Math.round(rect.top)}px`;
-    wrapper.style.width = `${Math.round(rect.width)}px`;
-    wrapper.style.height = `${Math.round(Math.max(rect.height, window.innerHeight - rect.top))}px`;
-    wrapper.style.pointerEvents = 'none';
-    wrapper.style.zIndex = '15';
-    wrapper.style.overflow = 'hidden';
-    wrapper.style.willChange = 'transform, opacity';
-    if (headerBottom > rect.top) {
-        wrapper.style.clipPath = `inset(${Math.round(headerBottom - rect.top)}px 0 0 0)`;
-    }
-
-    clone.style.margin = '0';
-    clone.style.width = '100%';
-    clone.style.pointerEvents = 'none';
-    wrapper.appendChild(clone);
-    document.body.appendChild(wrapper);
-
-    activeOutgoingGhost = { el: wrapper, exitX, startedAt };
-    activeGhostAnim = motionAnimate(
-        wrapper,
-        {
-            x: [0, exitX],
-            scale: [1, PAGE_TRANSITION_SCALE],
-            opacity: [1, 0],
-        },
-        {
-            duration: PAGE_EXIT_MS / 1000,
-            ease: PAGE_EASING_BEZIER,
-        },
-    );
-
-    return activeOutgoingGhost;
-}
-
-function continueOutgoingGhost() {
-    if (!activeOutgoingGhost?.el || typeof document === 'undefined' || !document.body) {
-        return;
-    }
-
-    const { el, exitX, startedAt } = activeOutgoingGhost;
-    if (!el.isConnected) {
-        document.body.appendChild(el);
-    }
-
-    const cont = computeGhostContinuation(Date.now() - startedAt, PAGE_EXIT_MS, exitX);
-    stopActiveMotionAnim(activeGhostAnim);
-
-    const anim = motionAnimate(
-        el,
-        {
-            x: [cont.startX, exitX],
-            scale: [cont.startScale, PAGE_TRANSITION_SCALE],
-            opacity: [cont.startOpacity, 0],
-        },
-        {
-            duration: cont.remainingSec,
-            ease: PAGE_EASING_BEZIER,
-        },
-    );
-    activeGhostAnim = anim;
-
-    Promise.resolve(anim.finished)
-        .catch(() => {})
-        .finally(() => {
-            if (activeGhostAnim === anim) {
-                cleanupOutgoingGhost();
-            }
-        });
 }
 
 function performSpaOrFullNavigate(targetUrl) {
@@ -733,18 +607,14 @@ function bindSidebarPageTransitions() {
     if (!navigatingListenerBound) {
         navigatingListenerBound = true;
         document.addEventListener('livewire:navigating', () => {
-            // Browser Back/Forward via Alpine.navigate without click handler: capture ghost + reverse slide immediately
+            // Browser Back/Forward via Alpine.navigate without click handler: reverse vertical direction
             if (!pendingSpaTransition) {
-                const main = document.querySelector('[data-sonex-main]');
                 const startedAt = Date.now();
                 pendingSpaTransition = {
                     direction: -1,
-                    enterX: -56,
+                    enterY: -Math.round(PAGE_ENTER_OFFSET_PX * 0.875),
                     timestamp: startedAt,
                 };
-                if (main) {
-                    createOutgoingGhost(main, { exitX: 52, startedAt });
-                }
             }
         });
     }
@@ -786,28 +656,49 @@ function bindSidebarPageTransitions() {
         }
 
         event.preventDefault();
+        cleanupOutgoingGhost();
         cancelActiveMainTransition();
 
         const startedAt = Date.now();
         const move = computePageTransitionDirection(window.location.pathname, targetUrl);
-        ++navSequenceId;
+        const seq = ++navSequenceId;
 
         pendingSpaTransition = {
             direction: move.direction,
-            enterX: move.enterX,
+            enterY: move.enterY,
             timestamp: startedAt,
         };
         markSidebarTransition(getSessionStorage(), startedAt, move.direction);
 
-        // Quick tactile feedback on clicked nav icon (zero layout shift)
+        // Crisp tactile press feedback on clicked sidebar nav icon (zero blur, zero layout shift)
         const navIcon = link.querySelector('[data-sidebar-icon], svg');
         if (navIcon) {
-            motionAnimate(navIcon, { scale: [1, 0.86, 1.12, 1] }, { duration: 0.34, ease: PAGE_EASING_BEZIER });
+            gsap.fromTo(
+                navIcon,
+                { scale: 0.86 },
+                { scale: 1, duration: 0.28, ease: 'back.out(2)', clearProps: 'transform' },
+            );
         }
 
-        // Start outgoing ghost animation AND navigate IMMEDIATELY at t = 0ms (ZERO artificial delay!)
-        createOutgoingGhost(main, { exitX: move.exitX, startedAt });
-        performSpaOrFullNavigate(targetUrl);
+        // Failsafe recovery if navigation is aborted or slow
+        pendingNavTimer = window.setTimeout(() => {
+            if (seq === navSequenceId) {
+                pendingNavTimer = null;
+                restoreMainElement(main);
+            }
+        }, 900);
+
+        // Clean, crisp 145ms vertical fade-out (NO blurry overlapping ghost clone!), then navigate
+        runMainExitAnimation(main, { exitY: move.exitY }).then(() => {
+            if (seq !== navSequenceId) {
+                return;
+            }
+            if (pendingNavTimer) {
+                window.clearTimeout(pendingNavTimer);
+                pendingNavTimer = null;
+            }
+            performSpaOrFullNavigate(targetUrl);
+        });
     });
 }
 
@@ -952,7 +843,7 @@ function bindSpaceParallax(main, cleanups) {
     });
 }
 
-function animatePageCards(main, { isWelcome = false, startDelay = 0.08, fromX = 0 } = {}) {
+function animatePageCards(main, { isWelcome = false, startDelay = 0.05, direction = 1 } = {}) {
     const cards = collectAnimatableCards(main);
     if (cards.length === 0) {
         return;
@@ -974,43 +865,79 @@ function animatePageCards(main, { isWelcome = false, startDelay = 0.08, fromX = 
     });
 
     if (inViewCards.length > 0) {
-        const shiftX = fromX ? Math.sign(fromX) * 18 : 0;
-        motionAnimate(
+        const shiftY = isWelcome ? 18 : direction > 0 ? 12 : -10;
+        gsap.fromTo(
             inViewCards,
             {
-                x: [shiftX, 0],
-                y: [isWelcome ? 24 : 18, 0],
-                scale: [isWelcome ? 0.974 : 0.982, 1],
+                autoAlpha: 0,
+                y: shiftY,
             },
             {
-                duration: isWelcome ? 0.66 : 0.56,
-                delay: motionStagger(0.055, { startDelay }),
-                ease: PAGE_EASING_BEZIER,
+                autoAlpha: 1,
+                y: 0,
+                duration: isWelcome ? 0.46 : 0.34,
+                delay: startDelay,
+                stagger: 0.04,
+                ease: PAGE_ENTER_EASE,
+                force3D: false,
+                clearProps: 'transform,opacity,visibility',
             },
-        ).finished?.finally?.(() => {
-            inViewCards.forEach((el) => el.style.removeProperty('transform'));
-        });
+        );
     }
 
     if (belowFoldCards.length > 0) {
-        belowFoldCards.forEach((el) => {
-            el.style.opacity = '0';
-            el.style.transform = 'translate3d(0, 24px, 0) scale(0.978)';
-        });
+        gsap.set(belowFoldCards, { autoAlpha: 0, y: 18, force3D: false });
 
-        motionInView(
-            belowFoldCards,
-            (el) => {
-                motionAnimate(
-                    el,
-                    { opacity: [0, 1], y: [24, 0], scale: [0.978, 1] },
-                    { duration: 0.6, ease: PAGE_EASING_BEZIER },
-                ).finished?.finally?.(() => {
-                    el.style.removeProperty('opacity');
-                    el.style.removeProperty('transform');
+        ScrollTrigger.batch(belowFoldCards, {
+            start: 'top 93%',
+            once: true,
+            onEnter: (batch) => {
+                gsap.to(batch, {
+                    autoAlpha: 1,
+                    y: 0,
+                    duration: 0.42,
+                    stagger: 0.05,
+                    ease: PAGE_ENTER_EASE,
+                    force3D: false,
+                    overwrite: true,
+                    clearProps: 'transform,opacity,visibility',
                 });
             },
-            { amount: 0.08 },
+        });
+    }
+}
+
+function animateRouteChromeDetails({ header, sidebar, direction = 1 }) {
+    // Subtle vertical title glide inside the solid sticky header (header itself never blinks)
+    const headerTitle = header?.querySelector('h1');
+    if (headerTitle) {
+        gsap.fromTo(
+            headerTitle,
+            { autoAlpha: 0, y: direction > 0 ? 6 : -6 },
+            {
+                autoAlpha: 1,
+                y: 0,
+                duration: 0.28,
+                ease: PAGE_ENTER_EASE,
+                force3D: false,
+                clearProps: 'transform,opacity,visibility',
+            },
+        );
+    }
+
+    // Crisp micro-settle on the active sidebar route icon (sidebar rail stays rock-solid)
+    const activeIcon = sidebar?.querySelector('[data-sidebar-nav-item][aria-current="page"] [data-sidebar-icon]');
+    if (activeIcon) {
+        gsap.fromTo(
+            activeIcon,
+            { scale: 0.86, rotation: direction > 0 ? -7 : 7 },
+            {
+                scale: 1,
+                rotation: 0,
+                duration: 0.32,
+                ease: 'back.out(1.9)',
+                clearProps: 'transform',
+            },
         );
     }
 }
@@ -1379,13 +1306,13 @@ export function initWorkspaceMotion() {
     pendingSpaTransition = null;
 
     const transitionDir = freshSpa ? freshSpa.direction : readSidebarTransitionDir(storage);
-    const prePaintX = document.documentElement.style.getPropertyValue('--sonex-page-enter-x');
-    const resolvedEnterX = freshSpa
-        ? freshSpa.enterX
-        : prePaintX
-          ? parseInt(prePaintX, 10) || PAGE_ENTER_OFFSET_PX
+    const prePaintY = document.documentElement.style.getPropertyValue('--sonex-page-enter-y');
+    const resolvedEnterY = freshSpa
+        ? freshSpa.enterY
+        : prePaintY
+          ? parseInt(prePaintY, 10) || PAGE_ENTER_OFFSET_PX
           : transitionDir === -1
-            ? -PAGE_ENTER_OFFSET_PX
+            ? -Math.round(PAGE_ENTER_OFFSET_PX * 0.875)
             : PAGE_ENTER_OFFSET_PX;
     const consumedStorageFlag = consumeSidebarTransitionFlag(storage);
     const isSidebarTransition =
@@ -1417,7 +1344,7 @@ export function initWorkspaceMotion() {
             if (reduceMotion) {
                 cleanupOutgoingGhost();
                 delete document.documentElement.dataset.sidebarTransition;
-                document.documentElement.style.removeProperty('--sonex-page-enter-x');
+                document.documentElement.style.removeProperty('--sonex-page-enter-y');
                 restoreMainElement(main);
                 if (isWelcome) {
                     playWelcomeScreenSequence({
@@ -1441,7 +1368,7 @@ export function initWorkspaceMotion() {
             if (isWelcome) {
                 cleanupOutgoingGhost();
                 delete document.documentElement.dataset.sidebarTransition;
-                document.documentElement.style.removeProperty('--sonex-page-enter-x');
+                document.documentElement.style.removeProperty('--sonex-page-enter-y');
                 playWelcomeScreenSequence({
                     overlay: welcomeOverlay,
                     main,
@@ -1453,23 +1380,23 @@ export function initWorkspaceMotion() {
                     reduceMotion: false,
                 });
             } else if (isSidebarTransition) {
+                cleanupOutgoingGhost();
                 delete document.documentElement.dataset.welcomeScreen;
-                // Simultaneous overlapping transition (mode="sync", 850ms, ZERO artificial delay):
-                // Outgoing ghost continues gliding out while incoming page glides in immediately from opposite side.
-                continueOutgoingGhost();
+
+                // Crisp vertical directional entrance (zero ghost blur, zero fractional scale softening)
                 runMainEntranceAnimation(main, {
                     durationMs: PAGE_ENTER_MS,
                     fromOpacity: hasDashboard ? 1 : PAGE_TRANSITION_OPACITY,
-                    fromX: resolvedEnterX,
-                    fromY: 0,
-                    fromScale: PAGE_TRANSITION_SCALE,
+                    fromY: hasDashboard ? Math.sign(resolvedEnterY) * 10 : resolvedEnterY,
                 });
+
+                animateRouteChromeDetails({ header, sidebar, direction: transitionDir });
 
                 if (!hasDashboard && !denseRealtime) {
                     animatePageCards(main, {
                         isWelcome: false,
                         startDelay: 0.04,
-                        fromX: resolvedEnterX,
+                        direction: transitionDir,
                     });
                 }
             } else {
@@ -1478,7 +1405,7 @@ export function initWorkspaceMotion() {
                 // Never snap already-painted content from opacity: 1 -> 0 -> 1 or jump card positions!
                 delete document.documentElement.dataset.welcomeScreen;
                 delete document.documentElement.dataset.sidebarTransition;
-                document.documentElement.style.removeProperty('--sonex-page-enter-x');
+                document.documentElement.style.removeProperty('--sonex-page-enter-y');
             }
 
             bindSpaceParallax(main, cleanups);
@@ -1487,6 +1414,7 @@ export function initWorkspaceMotion() {
                 cleanups.forEach((fn) => fn());
             };
         },
+        main,
     );
 }
 
