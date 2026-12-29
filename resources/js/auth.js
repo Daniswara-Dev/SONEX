@@ -2,19 +2,20 @@ import { attachDelegatedIdrFormatter } from './currency-input';
 
 attachDelegatedIdrFormatter();
 
-// Tandai bahwa pengguna berasal dari halaman auth agar animasi sambutan workspace
-// hanya berjalan sekali tepat setelah login/registrasi berhasil (tanpa mengubah backend auth).
-function markPendingWorkspaceWelcome() {
+// Reset flag welcome screen saat pengguna masuk/daftar ulang melalui halaman auth
+// agar animasi sambutan workspace (workspace-motion.js) selalu sinkron dan tampil 1x.
+function resetWorkspaceWelcomeState() {
     try {
-        window.sessionStorage.setItem('sonex_pending_welcome', '1');
+        window.sessionStorage.removeItem('sonex_welcome_played');
+        window.sessionStorage.removeItem('sonex_pending_welcome');
         window.sessionStorage.removeItem('sonex_workspace_welcomed');
     } catch {
         // Ignore storage errors in private browsing mode
     }
 }
 
-markPendingWorkspaceWelcome();
-document.addEventListener('submit', markPendingWorkspaceWelcome);
+resetWorkspaceWelcomeState();
+document.addEventListener('submit', resetWorkspaceWelcomeState);
 
 const authPage = document.getElementById('authPage');
 const authCard = document.getElementById('authCard');
