@@ -371,6 +371,24 @@ export function initSidebarMotion() {
                 bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups });
             });
 
+            // Subtle spring settle on active menu icon after route change (zero layout shift)
+            if (!reduceMotion) {
+                const activeIcon = aside.querySelector('[data-sidebar-nav-item][aria-current="page"] [data-sidebar-icon]');
+                if (activeIcon) {
+                    gsap.fromTo(
+                        activeIcon,
+                        { scale: 0.84, rotation: -8 },
+                        {
+                            scale: 1,
+                            rotation: 0,
+                            duration: 0.34,
+                            ease: 'back.out(1.9)',
+                            clearProps: 'transform',
+                        },
+                    );
+                }
+            }
+
             return () => {
                 cleanups.forEach((fn) => fn());
             };
