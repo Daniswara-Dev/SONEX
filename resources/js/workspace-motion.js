@@ -477,6 +477,146 @@ export function shouldInterceptWorkspaceLink({
     }
 }
 
+const PRESERVED_HTML_CLASSES = ['sonex-js', 'lenis', 'lenis-smooth'];
+const PRESERVED_HTML_DATA_KEYS = ['threeBg', 'sidebarExpanded', 'solveSidebarCollapsed', 'avatarHasPos'];
+const PRESERVED_HTML_CSS_VARS = ['--sonex-chat-right-width', '--sonex-avatar-left', '--sonex-avatar-top'];
+
+/**
+ * Captures runtime classes, data-* attributes, and CSS custom properties on <html>
+ * before Livewire 4's `replaceHtmlAttributes(newHtml)` strips them during SPA swap.
+ */
+export function captureHtmlRuntimeState(docEl) {
+    if (!docEl) {
+        return null;
+    }
+
+    const classes = PRESERVED_HTML_CLASSES.filter((cls) => docEl.classList?.contains?.(cls));
+    const dataset = {};
+    for (const key of PRESERVED_HTML_DATA_KEYS) {
+        if (docEl.dataset && docEl.dataset[key] !== undefined) {
+            dataset[key] = docEl.dataset[key];
+        }
+    }
+    const cssVars = {};
+    if (typeof docEl.style?.getPropertyValue === 'function') {
+        for (const prop of PRESERVED_HTML_CSS_VARS) {
+            const val = docEl.style.getPropertyValue(prop);
+            if (val) {
+                cssVars[prop] = val;
+            }
+        }
+    }
+
+    return { classes, dataset, cssVars };
+}
+
+/**
+ * Restores preserved <html> runtime state synchronously inside Livewire 4's `onSwap`
+ * callback (right after `replaceHtmlAttributes` and `body.replaceWith`, BEFORE frame 0 paint)
+ * so WebGL 3D background, Lenis height, sidebar width, avatar position, and pre-paint cloaks
+ * NEVER blink or snap mid-transition.
+ */
+export function restoreHtmlRuntimeState(
+    docEl,
+    snapshot,
+    { enterX = PAGE_ENTER_OFFSET_PX, sidebarPillPending = false, applyEnterCloak = true } = {},
+) {
+    if (!docEl) {
+        return;
+    }
+
+    docEl.classList?.add?.('sonex-js');
+    if (snapshot?.classes?.length) {
+        for (const cls of snapshot.classes) {
+            docEl.classList?.add?.(cls);
+        }
+    }
+
+    if (snapshot?.dataset && docEl.dataset) {
+        for (const [key, value] of Object.entries(snapshot.dataset)) {
+            docEl.dataset[key] = value;
+        }
+    }
+
+    if (snapshot?.cssVars && typeof docEl.style?.setProperty === 'function') {
+        for (const [prop, value] of Object.entries(snapshot.cssVars)) {
+            docEl.style.setProperty(prop, value);
+        }
+    }
+
+    if (docEl.dataset) {
+        delete docEl.dataset.dashboardReady;
+        delete docEl.dataset.projectsReady;
+        delete docEl.dataset.workspaceRefresh;
+
+        if (sidebarPillPending) {
+            docEl.dataset.sidebarPillPending = '1';
+        }
+        if (applyEnterCloak) {
+            docEl.dataset.sidebarTransition = 'in';
+            docEl.style?.setProperty?.('--sonex-page-enter-x', `${enterX}px`);
+        }
+    }
+}
+
+export function isSamePageWorkspaceLink({
+    href = '',
+    currentUrl = '',
+    button = 0,
+    metaKey = false,
+    ctrlKey = false,
+    shiftKey = false,
+    altKey = false,
+    target = '',
+    hasDownload = false,
+    hasLivewireAction = false,
+} = {}) {
+    if (
+        !href ||
+        button !== 0 ||
+        metaKey ||
+        ctrlKey ||
+        shiftKey ||
+        altKey ||
+        hasDownload ||
+        hasLivewireAction
+    ) {
+        return false;
+    }
+
+    if (target && target !== '_self') {
+        return false;
+    }
+
+    const trimmed = href.trim();
+    if (
+        !trimmed ||
+        trimmed.startsWith('#') ||
+        trimmed.startsWith('mailto:') ||
+        trimmed.startsWith('tel:') ||
+        trimmed.startsWith('javascript:')
+    ) {
+        return false;
+    }
+
+    try {
+        const base = currentUrl || 'http://sonex.local/';
+        const currUrl = new URL(base);
+        const nextUrl = new URL(trimmed, currUrl);
+
+        if (nextUrl.origin !== currUrl.origin) {
+            return false;
+        }
+
+        const currPath = currUrl.pathname.replace(/\/+$/, '') || '/';
+        const nextPath = nextUrl.pathname.replace(/\/+$/, '') || '/';
+
+        return nextPath === currPath && nextUrl.search === currUrl.search && !nextUrl.hash;
+    } catch {
+        return false;
+    }
+}
+
 export function shouldInterceptSidebarLink(options = {}) {
     return shouldInterceptWorkspaceLink(options);
 }
@@ -629,7 +769,7 @@ function prefetchDocument(url) {
     document.head?.appendChild(link);
 }
 
-function getWorkspaceLinkFromEvent(event) {
+function getWorkspaceAnchorFromEvent(event) {
     const link = event.target?.closest?.('a[href]');
     if (!link) {
         return null;
@@ -638,6 +778,14 @@ function getWorkspaceLinkFromEvent(event) {
         return null;
     }
     if (link.closest('.sonex-ai-avatar, [data-sonex-welcome-screen]')) {
+        return null;
+    }
+    return link;
+}
+
+function getWorkspaceLinkFromEvent(event) {
+    const link = getWorkspaceAnchorFromEvent(event);
+    if (!link) {
         return null;
     }
     const shouldIntercept = shouldInterceptWorkspaceLink({
@@ -707,14 +855,36 @@ function bindSidebarPageTransitions() {
 
     if (!navigatingListenerBound) {
         navigatingListenerBound = true;
-        document.addEventListener('livewire:navigating', () => {
+        document.addEventListener('livewire:navigating', (event) => {
+            const docEl = document.documentElement;
+            const htmlSnapshot = captureHtmlRuntimeState(docEl);
             const reducedMotion =
                 typeof window.matchMedia === 'function' &&
                 window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            let hasFreshPillMove = false;
+            try {
+                const rawPill = getSessionStorage()?.getItem('sonex_sidebar_pill_move');
+                if (rawPill) {
+                    const parsed = JSON.parse(rawPill);
+                    hasFreshPillMove =
+                        typeof parsed?.startedAt === 'number' && Date.now() - parsed.startedAt < 1600;
+                }
+            } catch {
+                hasFreshPillMove = false;
+            }
+
             if (reducedMotion) {
                 transitionController.reset();
+                event?.detail?.onSwap?.(() => {
+                    restoreHtmlRuntimeState(docEl, htmlSnapshot, {
+                        sidebarPillPending: false,
+                        applyEnterCloak: false,
+                    });
+                });
                 return;
             }
+
             // Browser Back/Forward without click interception: set deterministic reverse direction
             if (transitionController.getState() === 'idle') {
                 transitionController.beginExit({
@@ -723,6 +893,44 @@ function bindSidebarPageTransitions() {
                     enterX: -PAGE_ENTER_OFFSET_PX,
                     timestamp: Date.now(),
                 });
+            }
+
+            const pending = transitionController.getPendingMeta();
+            const enterX = pending?.enterX ?? PAGE_ENTER_OFFSET_PX;
+
+            // Pause WebGL only across the brief DOM swap window (~180ms) so space background keeps flowing naturally
+            window.__sonexThreeBg?.pauseFor?.(180);
+
+            // Livewire 4 `replaceHtmlAttributes(newHtml)` strips runtime attributes/classes from <html> during swap.
+            // Re-apply them synchronously inside `onSwap` (AFTER replaceHtmlAttributes & body.replaceWith, BEFORE paint)
+            // so 3D canvas, Lenis, expanded sidebar, avatar coords, and <main> cloak NEVER blink mid-transition.
+            const applyPostSwapState = () => {
+                restoreHtmlRuntimeState(docEl, htmlSnapshot, {
+                    enterX,
+                    sidebarPillPending: hasFreshPillMove,
+                    applyEnterCloak: true,
+                });
+
+                const nextMain = document.querySelector('[data-sonex-main]');
+                if (nextMain) {
+                    const hasOwnChoreography = Boolean(
+                        nextMain.querySelector('[data-sonex-dashboard], [data-sonex-projects]'),
+                    );
+                    const shiftX = hasOwnChoreography ? Math.sign(enterX || 1) * 20 : enterX;
+                    nextMain.style.opacity = '0';
+                    nextMain.style.transform = `translate3d(${shiftX}px, 0, 0)`;
+                }
+
+                const nextHeaderTitle = document.querySelector('[data-sonex-header] h1');
+                if (nextHeaderTitle) {
+                    nextHeaderTitle.style.opacity = '0';
+                }
+            };
+
+            if (typeof event?.detail?.onSwap === 'function') {
+                event.detail.onSwap(applyPostSwapState);
+            } else {
+                applyPostSwapState();
             }
         });
     }
@@ -738,6 +946,37 @@ function bindSidebarPageTransitions() {
 
     document.addEventListener('click', (event) => {
         if (event.defaultPrevented) {
+            return;
+        }
+
+        // Prevent full browser restart/reload when clicking the active page link (e.g. clicking Dashboard while already on /dashboard)
+        const rawAnchor = getWorkspaceAnchorFromEvent(event);
+        if (
+            rawAnchor &&
+            isSamePageWorkspaceLink({
+                href: rawAnchor.getAttribute('href') || '',
+                currentUrl: window.location.href,
+                button: event.button ?? 0,
+                metaKey: Boolean(event.metaKey),
+                ctrlKey: Boolean(event.ctrlKey),
+                shiftKey: Boolean(event.shiftKey),
+                altKey: Boolean(event.altKey),
+                target: rawAnchor.getAttribute('target') || '',
+                hasDownload: rawAnchor.hasAttribute('download'),
+                hasLivewireAction:
+                    rawAnchor.hasAttribute('wire:click') ||
+                    rawAnchor.hasAttribute('wire:navigate') ||
+                    rawAnchor.hasAttribute('wire:navigate.hover'),
+            })
+        ) {
+            event.preventDefault();
+            if (window.scrollY > 24) {
+                if (typeof window.__sonexScrollExperience?.scrollToTop === 'function') {
+                    window.__sonexScrollExperience.scrollToTop();
+                } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
             return;
         }
 
@@ -777,30 +1016,46 @@ function bindSidebarPageTransitions() {
         });
         markSidebarTransition(getSessionStorage(), startedAt, move.direction);
 
-        // Pause background 3D WebGL briefly during route swap so sidebar clicks feel instant & 60fps
-        window.__sonexThreeBg?.pauseFor?.(760);
-
-        // Single clean horizontal Exit slide on current page (GPU-composited, no scale, no blur, no ghost clone)
+        // Smooth, complete Exit fade-out BEFORE Alpine.navigate swaps <body> (zero mid-flight hard cut)
         gsap.killTweensOf(main);
         gsap.set(main, { willChange: 'transform, opacity', force3D: true });
+        const exitShiftX = Math.sign(move.exitX || -1) * 28;
+        const headerTitle = document.querySelector('[data-sonex-header] h1');
         const exitTl = gsap.timeline();
-        exitTl.to(main, {
-            x: move.exitX,
-            opacity: 0.08,
-            force3D: true,
-            duration: 0.24,
-            ease: 'power2.in',
-            overwrite: 'auto',
-        });
+        exitTl.to(
+            main,
+            {
+                x: exitShiftX,
+                opacity: 0,
+                force3D: true,
+                duration: 0.14,
+                ease: 'power2.out',
+                overwrite: 'auto',
+            },
+            0,
+        );
+        if (headerTitle) {
+            exitTl.to(
+                headerTitle,
+                {
+                    x: Math.sign(move.exitX || -1) * 10,
+                    opacity: 0,
+                    duration: 0.11,
+                    ease: 'power2.out',
+                    overwrite: 'auto',
+                },
+                0,
+            );
+        }
         transitionController.setTimeline(exitTl);
 
-        // Kick off SPA fetch swiftly while exit glide runs (~90ms) so server latency overlaps exit animation
+        // Trigger SPA swap at ~120ms when exit is >95% faded so local responses land cleanly at opacity: 0
         const handoffId = window.setTimeout(() => {
             if (transitionController.getRunId() !== runId) {
                 return;
             }
             performSpaOrFullNavigate(targetUrl);
-        }, 90);
+        }, 120);
         transitionController.setHandoffTimer(handoffId);
 
         // Failsafe recovery if navigation is aborted or network fails
@@ -848,17 +1103,18 @@ function isDenseRealtimePage(main) {
     return path.startsWith('/chat') || path.startsWith('/assistant');
 }
 
-function animateHeaderTitle({ header }) {
+function animateHeaderTitle({ header, direction = 1 }) {
     const headerTitle = header?.querySelector('h1');
     if (headerTitle) {
         gsap.fromTo(
             headerTitle,
-            { autoAlpha: 0 },
+            { autoAlpha: 0, x: direction === -1 ? -10 : 10 },
             {
                 autoAlpha: 1,
-                duration: 0.32,
-                ease: 'power2.out',
-                clearProps: 'opacity,visibility',
+                x: 0,
+                duration: 0.28,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity,visibility',
             },
         );
     }
@@ -1189,6 +1445,11 @@ export function initWorkspaceMotion() {
     }
 
     window.__sonexWorkspaceReady = true;
+    try {
+        window.Alpine?.navigate?.disableProgressBar?.();
+    } catch {
+        // Ignore if Alpine.navigate is unavailable
+    }
 
     bindLogoutReset();
     bindSidebarPageTransitions();
@@ -1302,13 +1563,13 @@ export function initWorkspaceMotion() {
 
                 // ONE clean directional horizontal slide (zero overlap, GPU-composited)
                 runCleanEnter(main, {
-                    durationMs: hasOwnChoreography ? 340 : PAGE_ENTER_MS,
+                    durationMs: hasOwnChoreography ? 300 : 360,
                     fromX: enterOffsetX,
                     fromY: 0,
                     runId,
                 });
 
-                animateHeaderTitle({ header });
+                animateHeaderTitle({ header, direction: transitionDir });
             } else {
                 transitionController.reset();
                 delete document.documentElement.dataset.welcomeScreen;
