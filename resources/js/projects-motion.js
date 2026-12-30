@@ -9,20 +9,29 @@ const SHADOW_REST = '4px 4px 0 #1C1B1B';
 const SHADOW_HOVER = '7px 8px 0 #1C1B1B';
 const SHADOW_PRESS = '2px 2px 0 #1C1B1B';
 
+// Complementary motion media queries so gsap.matchMedia() always executes on every device
+export const PROJECTS_MEDIA_QUERIES = Object.freeze({
+    reduceMotion: '(prefers-reduced-motion: reduce)',
+    allowMotion: '(prefers-reduced-motion: no-preference)',
+});
+
 export const PROJECT_MOTION_CONFIG = {
     maxStaggerRows: 12,
+    spaEntryDelay: 0.02,
+    heroPillDuration: 0.44,
     heroHeadingDuration: 0.48,
     heroHeadingStagger: 0.038,
     heroItemDuration: 0.42,
     heroItemStagger: 0.045,
-    panelDuration: 0.52,
-    panelStagger: 0.08,
-    rowDuration: 0.46,
-    rowStagger: 0.06,
+    heroCtaDuration: 0.46,
+    panelDuration: 0.5,
+    panelStagger: 0.065,
+    rowDuration: 0.44,
+    rowStagger: 0.052,
     filterDuration: 0.44,
     scrollStart: 'top 88%',
     ease: 'power3.out',
-    popEase: 'back.out(1.6)',
+    popEase: 'back.out(1.7)',
 };
 
 const enteredElements = new WeakSet();
@@ -30,6 +39,75 @@ const animatedDynamicNodes = new WeakSet();
 
 let activeMatchMedia = null;
 let activeRoot = null;
+let scrollGuardBound = false;
+let guardedScrollState = null;
+
+function beginScrollRefreshGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || guardedScrollState) {
+        return;
+    }
+
+    const docEl = document.documentElement;
+    const body = document.body;
+    guardedScrollState = {
+        scrollY: window.scrollY,
+        docScrollBehavior: docEl.style.scrollBehavior,
+        bodyScrollBehavior: body ? body.style.scrollBehavior : '',
+    };
+
+    docEl.style.scrollBehavior = 'auto';
+    if (body) {
+        body.style.scrollBehavior = 'auto';
+    }
+}
+
+function endScrollRefreshGuard() {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !guardedScrollState) {
+        return;
+    }
+
+    const state = guardedScrollState;
+    guardedScrollState = null;
+
+    const docEl = document.documentElement;
+    const body = document.body;
+
+    try {
+        if (Math.abs(window.scrollY - state.scrollY) > 1) {
+            window.scrollTo({ top: state.scrollY, behavior: 'instant' });
+        }
+    } finally {
+        docEl.style.scrollBehavior = state.docScrollBehavior;
+        if (body) {
+            body.style.scrollBehavior = state.bodyScrollBehavior;
+        }
+    }
+}
+
+function bindScrollTriggerRefreshGuard() {
+    if (scrollGuardBound || typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    scrollGuardBound = true;
+    ScrollTrigger.addEventListener('refreshInit', beginScrollRefreshGuard);
+    ScrollTrigger.addEventListener('refresh', endScrollRefreshGuard);
+}
+
+export function refreshProjectsScrollTriggersSafely() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    if (ScrollTrigger.getAll().length === 0) {
+        return;
+    }
+    bindScrollTriggerRefreshGuard();
+    beginScrollRefreshGuard();
+    try {
+        ScrollTrigger.refresh();
+    } finally {
+        endScrollRefreshGuard();
+    }
+}
 
 export function prefersReducedMotion() {
     return (
@@ -47,16 +125,24 @@ function getFresh(elements) {
     return Array.from(elements).filter((el) => !enteredElements.has(el));
 }
 
-function isInInitialViewport(el, ratio = 0.92) {
+function isInInitialViewport(el, ratio = 0.94) {
     if (typeof window === 'undefined' || !el) {
         return true;
     }
     return el.getBoundingClientRect().top < (window.innerHeight || 900) * ratio;
 }
 
+function isTruncatedOverflow(el) {
+    if (!el || !el.classList?.contains('truncate')) {
+        return false;
+    }
+    return el.scrollWidth > el.clientWidth + 2;
+}
+
 /**
- * Lazy-initialized GSAP quickTo hover reaction for Neo-Brutalist cards on Proyek & Brief pages.
- * Follows gsap-performance: zero upfront tween allocations, GPU-only transforms, dynamic will-change.
+ * Lazy-initialized GSAP quickTo hover & press reaction for Neo-Brutalist cards on Proyek & Brief pages.
+ * Follows gsap-performance: zero upfront tween allocations, GPU-only transforms, dynamic will-change,
+ * and skips hover lift while actively scrolling so cards never stutter under the pointer.
  */
 function bindProjectCardQuickTo(card, { reduceMotion = false, cleanups }) {
     if (!card || card.dataset.projectsHoverBound === '1') {
@@ -96,7 +182,6 @@ function bindProjectCardQuickTo(card, { reduceMotion = false, cleanups }) {
     };
 
     const onEnter = () => {
-        // Avoid hover lift/shadow repaints while cards slide under the cursor during active scrolling
         if (typeof window !== 'undefined' && window.__sonexIsScrolling) {
             return;
         }
@@ -168,7 +253,10 @@ function bindProjectCardQuickTo(card, { reduceMotion = false, cleanups }) {
 }
 
 /**
- * Lazy-initialized GSAP quickTo micro-slide & badge lift for project list rows on /projects.
+ * Lazy-initialized GSAP quickTo micro-choreography for project list rows on /projects:
+ * - main title/meta glides gently right (+6px)
+ * - risk & status badges lift with subtle editorial tilt
+ * - Detail -> action button nudges subtly right (+2.5px)
  */
 function bindProjectRowQuickTo(row, { reduceMotion = false, cleanups }) {
     if (!row || reduceMotion || row.dataset.projectsRowBound === '1') {
@@ -178,46 +266,72 @@ function bindProjectRowQuickTo(row, { reduceMotion = false, cleanups }) {
 
     const content = row.querySelector('[data-projects-row-main]');
     const badges = Array.from(row.querySelectorAll('[data-projects-row-badge]'));
+    const actionBtn = row.querySelector('[data-projects-row-action]');
     if (!content) {
         return;
     }
 
     let xTo = null;
-    let badgeScales = null;
+    let actionXTo = null;
+    let badgeControls = null;
+
     const ensureQuickTo = () => {
         if (xTo) {
             return;
         }
-        xTo = gsap.quickTo(content, 'x', { duration: 0.26, ease: 'power3.out' });
+        xTo = gsap.quickTo(content, 'x', { duration: 0.24, ease: 'power3.out' });
+        if (actionBtn) {
+            actionXTo = gsap.quickTo(actionBtn, 'x', { duration: 0.24, ease: 'power3.out' });
+        }
         if (badges.length > 0) {
-            badgeScales = badges.map((badge) =>
-                gsap.quickTo(badge, 'scale', { duration: 0.24, ease: 'back.out(1.5)' }),
-            );
+            badgeControls = badges.map((badge) => ({
+                y: gsap.quickTo(badge, 'y', { duration: 0.24, ease: 'power3.out' }),
+                scale: gsap.quickTo(badge, 'scale', { duration: 0.24, ease: 'back.out(1.6)' }),
+                rot: gsap.quickTo(badge, 'rotation', { duration: 0.24, ease: 'power3.out' }),
+            }));
         }
     };
 
     const onEnter = () => {
+        if (typeof window !== 'undefined' && window.__sonexIsScrolling) {
+            return;
+        }
         ensureQuickTo();
         content.style.willChange = 'transform';
-        xTo(5);
-        badgeScales?.forEach((fn) => fn(1.04));
+        xTo(6);
+        actionXTo?.(2.5);
+        badgeControls?.forEach((ctrl, idx) => {
+            ctrl.y(-2);
+            ctrl.scale(1.045);
+            ctrl.rot(idx % 2 === 0 ? -1.5 : 1.5);
+        });
     };
 
     const onLeave = () => {
         if (xTo) {
             xTo(0);
         }
-        badgeScales?.forEach((fn) => fn(1));
+        actionXTo?.(0);
+        badgeControls?.forEach((ctrl) => {
+            ctrl.y(0);
+            ctrl.scale(1);
+            ctrl.rot(0);
+        });
         content.style.willChange = '';
     };
 
     row.addEventListener('pointerenter', onEnter);
     row.addEventListener('pointerleave', onLeave);
+    row.addEventListener('pointercancel', onLeave);
 
     cleanups.push(() => {
         row.removeEventListener('pointerenter', onEnter);
         row.removeEventListener('pointerleave', onLeave);
+        row.removeEventListener('pointercancel', onLeave);
         gsap.killTweensOf(content);
+        if (actionBtn) {
+            gsap.killTweensOf(actionBtn);
+        }
         if (badges.length > 0) {
             gsap.killTweensOf(badges);
         }
@@ -227,8 +341,11 @@ function bindProjectRowQuickTo(row, { reduceMotion = false, cleanups }) {
 }
 
 /**
- * Coordinates GSAP Flip + smooth height glide + ghost exit + staggered enter
+ * Coordinates GSAP Flip + smooth height glide + ghost exit + editorial staggered enter
  * whenever Livewire filters, searches, resets, or deletes rows in Daftar Proyek (/projects).
+ *
+ * Uses Livewire's `commit` hook (fires exactly ONCE per component round-trip) instead of
+ * per-node `morph`/`morphed` hooks, eliminating partial-snapshot corruption and flicker.
  */
 function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
     if (reduceMotion || typeof window === 'undefined') {
@@ -262,11 +379,8 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
         gsap.set(rowsContainer, { clearProps: 'height,overflow,position' });
     };
 
-    const captureBeforeMorph = (el) => {
+    const captureSnapshot = () => {
         if (!root.isConnected || !rowsContainer.isConnected) {
-            return;
-        }
-        if (el && el !== root && !el.contains(root) && !root.contains(el)) {
             return;
         }
 
@@ -307,12 +421,9 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
         };
     };
 
-    const animateAfterMorph = (el) => {
+    const animateAfterUpdate = () => {
         if (!pendingSnapshot || !root.isConnected || !rowsContainer.isConnected) {
             pendingSnapshot = null;
-            return;
-        }
-        if (el && el !== root && !el.contains(root) && !root.contains(el)) {
             return;
         }
 
@@ -355,6 +466,7 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
                 if (activeFilterTl === tl) {
                     activeFilterTl = null;
                 }
+                refreshProjectsScrollTriggersSafely();
             },
         });
         activeFilterTl = tl;
@@ -388,16 +500,17 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
                 ghostNodes,
                 {
                     autoAlpha: 0,
-                    y: -12,
-                    duration: 0.28,
-                    stagger: 0.03,
+                    x: -12,
+                    y: -6,
+                    duration: 0.26,
+                    stagger: 0.025,
                     ease: 'power2.in',
                 },
                 0,
             );
         }
 
-        // 3. Smoothly Flip surviving rows above fading ghosts into their new slots (just like Dashboard!)
+        // 3. Smoothly Flip surviving rows above fading ghosts into their new slots
         if (survivingRows.length > 0 && snap.flipState) {
             gsap.set(survivingRows, { position: 'relative', zIndex: 2 });
             const flipTween = Flip.from(snap.flipState, {
@@ -414,24 +527,26 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
         if (enteringRows.length > 0) {
             tl.fromTo(
                 enteringRows,
-                { autoAlpha: 0, y: 14 },
+                { autoAlpha: 0, x: -8, y: 12 },
                 {
                     autoAlpha: 1,
+                    x: 0,
                     y: 0,
                     duration: 0.42,
-                    stagger: 0.055,
+                    stagger: 0.05,
                     ease: PROJECT_MOTION_CONFIG.ease,
                     clearProps: 'transform,opacity,visibility',
                 },
-                0.06,
+                0.05,
             );
         } else if (nextEmpty) {
             tl.fromTo(
                 nextEmpty,
-                { autoAlpha: 0, y: 12 },
+                { autoAlpha: 0, y: 12, scale: 0.988 },
                 {
                     autoAlpha: 1,
                     y: 0,
+                    scale: 1,
                     duration: 0.36,
                     ease: PROJECT_MOTION_CONFIG.ease,
                     clearProps: 'transform,opacity,visibility',
@@ -459,15 +574,55 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
         }
     };
 
-    let offMorph = null;
-    let offMorphed = null;
+    let offCommit = null;
+
+    const matchesComponent = (component) => {
+        const compEl = component?.el;
+        if (!compEl) {
+            return false;
+        }
+        return compEl === root || compEl.contains(root) || root.contains(compEl);
+    };
 
     const attachLivewireHooks = () => {
         if (typeof window.Livewire?.hook !== 'function') {
             return;
         }
-        offMorph = window.Livewire.hook('morph', ({ el }) => captureBeforeMorph(el));
-        offMorphed = window.Livewire.hook('morphed', ({ el }) => animateAfterMorph(el));
+
+        // Capture exactly ONCE on the component root right before DOM diffing (`morph`)
+        // and animate ONCE right after DOM diffing completes (`morphed`), never per child node.
+        let morphInFlight = false;
+        const offMorph = window.Livewire.hook('morph', ({ el, component }) => {
+            if (morphInFlight || !matchesComponent(component)) {
+                return;
+            }
+            if (el && component?.el && el !== component.el) {
+                return;
+            }
+            morphInFlight = true;
+            captureSnapshot();
+        });
+
+        const offMorphed = window.Livewire.hook('morphed', ({ el, component }) => {
+            if (!morphInFlight || !matchesComponent(component)) {
+                return;
+            }
+            if (el && component?.el && el !== component.el) {
+                return;
+            }
+            morphInFlight = false;
+            animateAfterUpdate();
+        });
+
+        offCommit = () => {
+            morphInFlight = false;
+            if (typeof offMorph === 'function') {
+                offMorph();
+            }
+            if (typeof offMorphed === 'function') {
+                offMorphed();
+            }
+        };
     };
 
     if (window.Livewire) {
@@ -481,11 +636,9 @@ function bindIndexLivewireTransitions(root, { reduceMotion, cleanups }) {
     cleanups.push(() => {
         finishActiveFilterAnim();
         pendingSnapshot = null;
-        if (typeof offMorph === 'function') {
-            offMorph();
-        }
-        if (typeof offMorphed === 'function') {
-            offMorphed();
+        if (typeof offCommit === 'function') {
+            offCommit();
+            offCommit = null;
         }
     });
 }
@@ -565,10 +718,13 @@ function bindIntakeLivewireTransitions(root, { reduceMotion, cleanups }) {
             ).slice(0, PROJECT_MOTION_CONFIG.maxStaggerRows);
             auditItems.forEach((el) => animatedDynamicNodes.add(el));
 
-            const tl = gsap.timeline({ defaults: { ease: PROJECT_MOTION_CONFIG.ease } });
+            const tl = gsap.timeline({
+                defaults: { ease: PROJECT_MOTION_CONFIG.ease },
+                onComplete: () => refreshProjectsScrollTriggersSafely(),
+            });
             tl.fromTo(
                 auditSection,
-                { autoAlpha: 0, y: 22, scale: 0.988 },
+                { autoAlpha: 0, y: 20, scale: 0.988 },
                 {
                     autoAlpha: 1,
                     y: 0,
@@ -589,21 +745,22 @@ function bindIntakeLivewireTransitions(root, { reduceMotion, cleanups }) {
                         ease: PROJECT_MOTION_CONFIG.popEase,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    0.14,
+                    0.12,
                 );
             }
             if (auditItems.length > 0) {
                 tl.fromTo(
                     auditItems,
-                    { autoAlpha: 0, y: 10 },
+                    { autoAlpha: 0, x: -8, y: 8 },
                     {
                         autoAlpha: 1,
+                        x: 0,
                         y: 0,
                         duration: 0.36,
                         stagger: 0.04,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    0.18,
+                    0.16,
                 );
             }
             return;
@@ -634,7 +791,7 @@ function bindIntakeLivewireTransitions(root, { reduceMotion, cleanups }) {
 }
 
 /**
- * Adds tactile feedback on /projects/{id} when adjusting revisions or toggling deliverables.
+ * Adds tactile feedback on /projects/{id} when adjusting revisions.
  */
 function bindShowInteractions(root, { reduceMotion, cleanups }) {
     if (reduceMotion) {
@@ -649,10 +806,10 @@ function bindShowInteractions(root, { reduceMotion, cleanups }) {
     const observer = new MutationObserver(() => {
         gsap.fromTo(
             revDisplay,
-            { scale: 0.9 },
+            { scale: 0.88 },
             {
                 scale: 1,
-                duration: 0.28,
+                duration: 0.3,
                 ease: PROJECT_MOTION_CONFIG.popEase,
                 overwrite: 'auto',
                 clearProps: 'transform',
@@ -689,16 +846,14 @@ export function initProjectsMotion() {
     }
 
     cleanupProjectsMotion();
+    bindScrollTriggerRefreshGuard();
     activeRoot = root;
 
     const variant = root.dataset.sonexProjects || 'index';
     activeMatchMedia = gsap.matchMedia();
 
     activeMatchMedia.add(
-        {
-            reduceMotion: '(prefers-reduced-motion: reduce)',
-            allowMotion: '(prefers-reduced-motion: no-preference)',
-        },
+        PROJECTS_MEDIA_QUERIES,
         (context) => {
             const { reduceMotion } = context.conditions;
             const cleanups = [];
@@ -718,8 +873,10 @@ export function initProjectsMotion() {
                 };
             }
 
+            const heroPills = getFresh(root.querySelectorAll('[data-projects-hero-pill]'));
             const heroHeading = root.querySelector('[data-gsap-heading]');
             const heroItems = getFresh(root.querySelectorAll('[data-gsap-hero-item]'));
+            const heroCtas = getFresh(root.querySelectorAll('[data-projects-hero-cta]'));
             const panels = getFresh(root.querySelectorAll('[data-projects-panel]'));
             const rows = getFresh(root.querySelectorAll('[data-projects-row]'));
             const countPill = root.querySelector('[data-projects-count-pill]');
@@ -727,7 +884,7 @@ export function initProjectsMotion() {
             const immediatePanels = [];
             const scrollPanels = [];
             panels.forEach((panel) => {
-                if (isInInitialViewport(panel, 0.92)) {
+                if (isInInitialViewport(panel, 0.94)) {
                     immediatePanels.push(panel);
                 } else {
                     scrollPanels.push(panel);
@@ -736,37 +893,47 @@ export function initProjectsMotion() {
 
             const immediateRows = rows.slice(0, PROJECT_MOTION_CONFIG.maxStaggerRows);
             const overflowRows = rows.slice(PROJECT_MOTION_CONFIG.maxStaggerRows);
+            const rowBadges = immediateRows.flatMap((row) =>
+                Array.from(row.querySelectorAll('[data-projects-row-badge]')),
+            );
 
             const isWorkspaceTransition = Boolean(
                 window.__sonexTransitionController?.isTransitioning?.() ||
                     document.documentElement.dataset.sidebarTransition === 'in',
             );
 
-            // Set initial GSAP states synchronously BEFORE lifting pre-paint CSS cloak (zero flash, zero fractional scale border snap)
+            // Set initial GSAP states synchronously BEFORE lifting pre-paint CSS cloak (zero flash)
+            if (heroPills.length > 0) {
+                gsap.set(heroPills, { autoAlpha: 0, y: 10, scale: 0.94, rotation: -2 });
+            }
             if (heroItems.length > 0) {
-                gsap.set(heroItems, { autoAlpha: 0, y: 12 });
+                gsap.set(heroItems, { autoAlpha: 0, y: 12, scale: 0.99 });
+            }
+            if (heroCtas.length > 0) {
+                gsap.set(heroCtas, { autoAlpha: 0, x: 14, y: 6, scale: 0.97 });
             }
             if (immediatePanels.length > 0) {
-                gsap.set(immediatePanels, { autoAlpha: 0, y: 20 });
+                gsap.set(immediatePanels, { autoAlpha: 0, y: 18, scale: 0.988 });
             }
             if (scrollPanels.length > 0) {
-                gsap.set(scrollPanels, { autoAlpha: 0, y: 24 });
+                gsap.set(scrollPanels, { autoAlpha: 0, y: 24, scale: 0.986 });
             }
             if (immediateRows.length > 0) {
-                gsap.set(immediateRows, { autoAlpha: 0, y: 14 });
+                // Avoid double-opacity (parent list panel already fades 0 -> 1); glide rows cleanly on GPU transform only
+                gsap.set(immediateRows, { x: -10, y: 8 });
             }
             if (overflowRows.length > 0) {
                 gsap.set(overflowRows, { clearProps: 'all' });
                 markEntered(overflowRows);
             }
 
-            // Use SplitText masked reveal on fresh/refresh loads; during horizontal SPA swaps keep heading as a crisp
-            // compositor-only vertical glide so text never reflows mid-slide.
+            // Prepare SplitText masked word reveal (matching Dashboard signature feel)
+            // Keep truncated single-line titles as a crisp glide so long project titles never wrap mid-animation.
             let headingSplit = null;
             let plainHeading = null;
             if (heroHeading && !enteredElements.has(heroHeading)) {
                 enteredElements.add(heroHeading);
-                if (isWorkspaceTransition) {
+                if (isTruncatedOverflow(heroHeading)) {
                     plainHeading = heroHeading;
                     gsap.set(plainHeading, { autoAlpha: 0, y: 14 });
                 } else {
@@ -776,19 +943,38 @@ export function initProjectsMotion() {
                         mask: 'words',
                         aria: 'auto',
                     });
-                    gsap.set(headingSplit.words, { yPercent: 105, autoAlpha: 0 });
+                    gsap.set(headingSplit.words, { yPercent: 108, autoAlpha: 0 });
                 }
             }
 
             document.documentElement.dataset.projectsReady = 'true';
             delete document.documentElement.dataset.workspaceRefresh;
 
+            // Unified choreographed opening timeline matching Dashboard's SPA delay & rAF start (zero dropped frames)
             const tl = gsap.timeline({
                 paused: true,
+                delay: isWorkspaceTransition ? PROJECT_MOTION_CONFIG.spaEntryDelay : 0,
                 defaults: { duration: 0.48, ease: PROJECT_MOTION_CONFIG.ease },
             });
 
             tl.addLabel('intro', 0);
+
+            if (heroPills.length > 0) {
+                markEntered(heroPills);
+                tl.to(
+                    heroPills,
+                    {
+                        autoAlpha: 1,
+                        y: 0,
+                        scale: 1,
+                        rotation: 0,
+                        duration: PROJECT_MOTION_CONFIG.heroPillDuration,
+                        ease: PROJECT_MOTION_CONFIG.popEase,
+                        clearProps: 'transform,opacity,visibility',
+                    },
+                    'intro',
+                );
+            }
 
             if (headingSplit && headingSplit.words.length > 0) {
                 tl.to(
@@ -804,7 +990,7 @@ export function initProjectsMotion() {
                             headingSplit = null;
                         },
                     },
-                    'intro',
+                    heroPills.length > 0 ? 'intro+=0.03' : 'intro',
                 );
             } else if (plainHeading) {
                 tl.to(
@@ -815,7 +1001,7 @@ export function initProjectsMotion() {
                         duration: 0.44,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    'intro',
+                    heroPills.length > 0 ? 'intro+=0.03' : 'intro',
                 );
             }
 
@@ -826,15 +1012,33 @@ export function initProjectsMotion() {
                     {
                         autoAlpha: 1,
                         y: 0,
+                        scale: 1,
                         duration: PROJECT_MOTION_CONFIG.heroItemDuration,
                         stagger: PROJECT_MOTION_CONFIG.heroItemStagger,
                         clearProps: 'transform,opacity,visibility',
                     },
-                    'intro+=0.03',
+                    'intro+=0.05',
                 );
             }
 
-            tl.addLabel('content', 'intro+=0.07');
+            if (heroCtas.length > 0) {
+                markEntered(heroCtas);
+                tl.to(
+                    heroCtas,
+                    {
+                        autoAlpha: 1,
+                        x: 0,
+                        y: 0,
+                        scale: 1,
+                        duration: PROJECT_MOTION_CONFIG.heroCtaDuration,
+                        ease: PROJECT_MOTION_CONFIG.ease,
+                        clearProps: 'transform,opacity,visibility',
+                    },
+                    'intro+=0.07',
+                );
+            }
+
+            tl.addLabel('content', 'intro+=0.09');
 
             if (immediatePanels.length > 0) {
                 markEntered(immediatePanels);
@@ -843,6 +1047,7 @@ export function initProjectsMotion() {
                     {
                         autoAlpha: 1,
                         y: 0,
+                        scale: 1,
                         duration: PROJECT_MOTION_CONFIG.panelDuration,
                         stagger: PROJECT_MOTION_CONFIG.panelStagger,
                         clearProps: 'transform,opacity,visibility',
@@ -851,18 +1056,34 @@ export function initProjectsMotion() {
                 );
             }
 
+            // Cascade rows tightly with the list card (transform-only so parent × child opacity never compounds)
             if (immediateRows.length > 0) {
                 markEntered(immediateRows);
                 tl.to(
                     immediateRows,
                     {
-                        autoAlpha: 1,
+                        x: 0,
                         y: 0,
                         duration: PROJECT_MOTION_CONFIG.rowDuration,
                         stagger: PROJECT_MOTION_CONFIG.rowStagger,
-                        clearProps: 'transform,opacity,visibility',
+                        clearProps: 'transform',
                     },
-                    'content+=0.13',
+                    'content+=0.03',
+                );
+            }
+
+            if (rowBadges.length > 0) {
+                tl.fromTo(
+                    rowBadges.slice(0, PROJECT_MOTION_CONFIG.maxStaggerRows * 2),
+                    { scale: 0.88 },
+                    {
+                        scale: 1,
+                        duration: 0.34,
+                        stagger: 0.024,
+                        ease: PROJECT_MOTION_CONFIG.popEase,
+                        clearProps: 'transform',
+                    },
+                    'content+=0.14',
                 );
             }
 
@@ -870,14 +1091,14 @@ export function initProjectsMotion() {
                 enteredElements.add(countPill);
                 tl.fromTo(
                     countPill,
-                    { scale: 0.88 },
+                    { scale: 0.86 },
                     {
                         scale: 1,
                         duration: 0.34,
                         ease: PROJECT_MOTION_CONFIG.popEase,
                         clearProps: 'transform',
                     },
-                    'content+=0.18',
+                    'content+=0.16',
                 );
             }
 
@@ -888,7 +1109,8 @@ export function initProjectsMotion() {
                     gsap.to(panel, {
                         autoAlpha: 1,
                         y: 0,
-                        duration: 0.52,
+                        scale: 1,
+                        duration: 0.54,
                         ease: PROJECT_MOTION_CONFIG.ease,
                         clearProps: 'transform,opacity,visibility',
                         scrollTrigger: {
@@ -900,7 +1122,7 @@ export function initProjectsMotion() {
                 });
             }
 
-            // Start opening timeline cleanly on frame 1 via rAF so zero start frames are dropped
+            // Play entrance on the next animation frame so browser layout/Livewire boot never eats frame 1
             let startRafId = null;
             if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
                 startRafId = window.requestAnimationFrame(() => {
