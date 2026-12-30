@@ -12,7 +12,7 @@
     <div class="relative z-10 space-y-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div class="min-w-0">
-                <span data-gsap-hero-item data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
+                <span data-projects-hero-pill data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                     Manajemen Proyek
                 </span>
                 <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
@@ -22,17 +22,17 @@
                     Semua proyek beserta skor risiko kontrak dan baseline scope yang menjadi acuan Scope Creep Radar.
                 </p>
             </div>
-            <a
-                href="{{ route('projects.intake') }}"
-                data-gsap-hero-item
-                data-projects-reveal
-                class="neo-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#FF7E67] px-4 py-2.5 text-sm font-black text-[#1C1B1B]"
-            >
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-                <span>Audit Brief Baru</span>
-            </a>
+            <div data-projects-hero-cta data-projects-reveal class="shrink-0">
+                <a
+                    href="{{ route('projects.intake') }}"
+                    class="neo-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#FF7E67] px-4 py-2.5 text-sm font-black text-[#1C1B1B] sm:w-auto"
+                >
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span>Audit Brief Baru</span>
+                </a>
+            </div>
         </div>
 
         <x-toast />
@@ -97,9 +97,7 @@
             data-projects-panel="list"
             data-projects-list-card
             data-projects-reveal
-            class="neo-card overflow-hidden rounded-3xl transition-opacity duration-150"
-            wire:loading.class.delay.shortest="opacity-60"
-            wire:target="search,status,riskLevel,resetFilters"
+            class="neo-card overflow-hidden rounded-3xl"
         >
             <div class="flex items-center justify-between border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-3.5">
                 <h3 class="text-sm font-black text-[#1C1B1B]">Daftar Proyek</h3>
@@ -112,7 +110,12 @@
                 </span>
             </div>
 
-            <div data-projects-rows-container class="divide-y-2 divide-[#1C1B1B]/10">
+            <div
+                data-projects-rows-container
+                class="divide-y-2 divide-[#1C1B1B]/10 transition-opacity duration-150"
+                wire:loading.class.delay.shortest="opacity-60"
+                wire:target="search,status,riskLevel,resetFilters"
+            >
                 @forelse ($projects as $project)
                     @php
                         $riskNeoBadge = match ($project->risk_level) {
@@ -132,7 +135,6 @@
                         data-project-id="{{ $project->id }}"
                         data-flip-id="project-row-{{ $project->id }}"
                         data-projects-row
-                        data-projects-reveal
                         class="flex flex-col gap-4 px-5 py-4 transition-colors duration-200 hover:bg-[#FFFBF4] sm:flex-row sm:items-center sm:justify-between"
                     >
                         <a
@@ -179,6 +181,7 @@
                             <div class="flex items-center gap-2">
                                 <a
                                     href="{{ route('projects.show', $project) }}"
+                                    data-projects-row-action
                                     class="neo-btn rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
                                     Detail →
