@@ -570,7 +570,7 @@
 
         {{-- Main Content Area --}}
         <div class="flex min-w-0 flex-1 flex-col">
-            <header data-sonex-header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4]/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+            <header data-sonex-header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4]/92 px-4 backdrop-blur-md sm:px-6 lg:top-3.5 lg:mx-8 lg:mt-3.5 lg:h-[66px] lg:rounded-3xl lg:border-2 lg:border-[#1C1B1B] lg:bg-white lg:px-6 lg:shadow-[2px_3px_0_#1C1B1B] lg:backdrop-blur-none">
                 <div class="flex items-center gap-3">
                     <button
                         type="button"
@@ -589,7 +589,7 @@
 
                 <div class="flex items-center gap-2.5">
                     @if ($user)
-                        <span class="hidden items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] bg-white px-2.5 py-1 text-xs font-bold text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] sm:inline-flex">
+                        <span class="hidden items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] bg-[#FFFBF4] px-2.5 py-1 text-xs font-bold text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] sm:inline-flex">
                             <span class="h-2 w-2 rounded-full border border-[#1C1B1B] {{ $user->auto_mask_pii ? 'bg-[#60B2AB]' : 'bg-[#D6D0C8]' }}"></span>
                             Auto-Mask PII: {{ $user->auto_mask_pii ? 'Aktif' : 'Nonaktif' }}
                         </span>
@@ -597,9 +597,13 @@
                 </div>
             </header>
 
-            <main data-sonex-main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-                {{ $slot }}
-            </main>
+            <div class="relative flex flex-1 flex-col">
+                <main data-sonex-main class="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pt-5">
+                    {{ $slot }}
+                </main>
+
+                @include('layouts.partials.route-skeleton')
+            </div>
 
             {{-- NFR Legal & Financial Disclaimer --}}
             <footer class="border-t-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4 py-3.5 sm:px-6 lg:px-8">
