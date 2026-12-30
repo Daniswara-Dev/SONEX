@@ -12,8 +12,11 @@ import {
 } from '../../resources/js/dashboard-motion.js';
 import {
     SIDEBAR_MEDIA_QUERIES,
+    SIDEBAR_PILL_DURATION_MS,
+    SIDEBAR_PILL_STORAGE_KEY,
     SIDEBAR_STORAGE_KEY,
     SOLVE_DRAWER_MEDIA_QUERIES,
+    computePillContinuity,
     initSidebarMotion,
     initSolveDrawerMotion,
     readPersistedSidebarExpanded,
@@ -98,4 +101,26 @@ test('sidebar and Solve drawer gsap.matchMedia queries include complementary vie
     assert.equal(SIDEBAR_MEDIA_QUERIES.isMobile, '(max-width: 1023.98px)');
     assert.equal(SOLVE_DRAWER_MEDIA_QUERIES.isXl, '(min-width: 1280px)');
     assert.equal(SOLVE_DRAWER_MEDIA_QUERIES.isCompact, '(max-width: 1279.98px)');
+});
+
+test('computePillContinuity smoothly resumes sliding sidebar active pill across page navigation without teleporting', () => {
+    assert.equal(SIDEBAR_PILL_STORAGE_KEY, 'sonex_sidebar_pill_move');
+    assert.ok(SIDEBAR_PILL_DURATION_MS >= 300 && SIDEBAR_PILL_DURATION_MS <= 500);
+
+    // Mid-flight navigation after 120ms: starts partially between fromY and toY, finishes cleanly
+    const down = computePillContinuity({ fromY: 16, toY: 116, startedAt: 1000, now: 1120 });
+    assert.ok(down);
+    assert.ok(down.startY > 16 && down.startY < 116);
+    assert.ok(down.remainingSec >= 0.22 && down.remainingSec <= 0.38);
+    assert.equal(down.direction, 1);
+
+    // Upward navigation
+    const up = computePillContinuity({ fromY: 220, toY: 16, startedAt: 2000, now: 2100 });
+    assert.ok(up);
+    assert.ok(up.startY < 220 && up.startY > 16);
+    assert.equal(up.direction, -1);
+
+    // Stale or zero-distance navigation returns null
+    assert.equal(computePillContinuity({ fromY: 16, toY: 116, startedAt: 1000, now: 4000 }), null);
+    assert.equal(computePillContinuity({ fromY: 16, toY: 17, startedAt: 1000, now: 1050 }), null);
 });
