@@ -2229,11 +2229,33 @@ export function initAiAvatar() {
 }
 
 if (typeof document !== 'undefined') {
+    let avatarNavRafId = null;
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAiAvatar, { once: true });
     } else {
         initAiAvatar();
     }
 
-    document.addEventListener('livewire:navigated', initAiAvatar);
+    document.addEventListener('livewire:navigating', () => {
+        if (avatarNavRafId !== null && typeof window !== 'undefined') {
+            window.cancelAnimationFrame(avatarNavRafId);
+            avatarNavRafId = null;
+        }
+    });
+
+    document.addEventListener('livewire:navigated', () => {
+        // Defer non-critical avatar rebind 1 frame so SPA page-enter frame 0 stays locked at 60fps
+        if (avatarNavRafId !== null && typeof window !== 'undefined') {
+            window.cancelAnimationFrame(avatarNavRafId);
+        }
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            avatarNavRafId = window.requestAnimationFrame(() => {
+                avatarNavRafId = null;
+                initAiAvatar();
+            });
+        } else {
+            initAiAvatar();
+        }
+    });
 }
