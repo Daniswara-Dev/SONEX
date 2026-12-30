@@ -10,6 +10,9 @@ const SOLVE_CLOSE_EASE = CustomEase.create('sonexSolveClose', '0.32, 0.72, 0, 1'
 const WIDTH_COLLAPSED = 70;
 const WIDTH_EXPANDED = 240;
 export const SIDEBAR_STORAGE_KEY = 'sonex_sidebar_expanded';
+export const SIDEBAR_PILL_STORAGE_KEY = 'sonex_sidebar_pill_move';
+export const SIDEBAR_PILL_DURATION_MS = 400;
+const SIDEBAR_PILL_MAX_AGE_MS = 1600;
 
 // Always include complementary viewport queries so gsap.matchMedia() ALWAYS executes
 // its callback at every screen width (otherwise GSAP skips the callback when all conditions are false).
@@ -27,7 +30,96 @@ export const SOLVE_DRAWER_MEDIA_QUERIES = Object.freeze({
 
 let activeSidebarMm = null;
 let activeAside = null;
-let lastActiveNavOffsetTop = null;
+let activePillController = null;
+let lastPillMove = null;
+
+/**
+ * Computes seamless cross-page continuity for the sliding sidebar active pill so it
+ * never teleports or restarts from scratch when a full reload or SPA navigation lands.
+ */
+export function computePillContinuity({
+    fromY,
+    toY,
+    startedAt,
+    now = Date.now(),
+    durationMs = SIDEBAR_PILL_DURATION_MS,
+} = {}) {
+    if (
+        typeof fromY !== 'number' ||
+        typeof toY !== 'number' ||
+        typeof startedAt !== 'number' ||
+        !Number.isFinite(fromY) ||
+        !Number.isFinite(toY) ||
+        !Number.isFinite(startedAt)
+    ) {
+        return null;
+    }
+
+    const elapsed = now - startedAt;
+    if (elapsed < 0 || elapsed > SIDEBAR_PILL_MAX_AGE_MS) {
+        return null;
+    }
+
+    const delta = toY - fromY;
+    if (Math.abs(delta) < 2) {
+        return null;
+    }
+
+    const safeDuration = Math.max(durationMs, 120);
+    const linear = Math.min(1, Math.max(0, elapsed / safeDuration));
+    const eased = 1 - (1 - linear) ** 3;
+    // Cap initial progress so the landing glide always finishes visibly & smoothly on the new page
+    const progress = Math.min(0.72, eased * 0.85);
+    const startY = fromY + delta * progress;
+    const remainingSec = Math.min(0.38, Math.max(0.22, (safeDuration - elapsed * 0.65) / 1000));
+
+    return {
+        startY,
+        remainingSec,
+        direction: delta >= 0 ? 1 : -1,
+    };
+}
+
+function getSafeSessionStorage() {
+    try {
+        return typeof window !== 'undefined' ? window.sessionStorage : null;
+    } catch {
+        return null;
+    }
+}
+
+function savePillMove(payload) {
+    lastPillMove = payload;
+    const storage = getSafeSessionStorage();
+    if (!storage) {
+        return;
+    }
+    try {
+        storage.setItem(SIDEBAR_PILL_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+        // Ignore private mode storage failures
+    }
+}
+
+function consumePillMove() {
+    let payload = lastPillMove;
+    lastPillMove = null;
+
+    const storage = getSafeSessionStorage();
+    if (storage) {
+        try {
+            const raw = storage.getItem(SIDEBAR_PILL_STORAGE_KEY);
+            storage.removeItem(SIDEBAR_PILL_STORAGE_KEY);
+            if (!payload && raw) {
+                payload = JSON.parse(raw);
+            }
+        } catch {
+            // Ignore malformed storage payload
+        }
+    }
+
+    return payload && typeof payload === 'object' ? payload : null;
+}
 
 export function readPersistedSidebarExpanded({
     storage = null,
@@ -64,77 +156,338 @@ function isSidebarExpanded(aside) {
 
 let activeIndicatorTl = null;
 
-function animateActiveIndicatorGlide(aside, { reduceMotion }) {
-    const activeLink = aside.querySelector('[data-sidebar-nav-item][aria-current="page"]');
-    if (!activeLink) {
-        return;
+/**
+ * Drives the physical sliding black active pill behind sidebar nav items.
+ * Reacts at 0ms on click (liquid glide + subtle stretch + icon micro-pop) and
+ * resumes seamlessly across both Livewire SPA swaps and full page loads.
+ */
+function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
+    const nav = aside.querySelector('[data-sidebar-nav]');
+    const pill = nav?.querySelector('[data-sidebar-active-pill]');
+    if (!nav || !pill) {
+        return { syncPosition: () => {} };
     }
 
-    const currentTop = activeLink.getBoundingClientRect().top;
-    const prevTop = lastActiveNavOffsetTop;
-    lastActiveNavOffsetTop = currentTop;
+    const getNavLinks = () => Array.from(nav.querySelectorAll('a[data-sidebar-nav-item]'));
+    const getVisualOrCurrentLink = () =>
+        nav.querySelector('a[data-sidebar-nav-item][data-visual-active="true"]') ||
+        nav.querySelector('a[data-sidebar-nav-item][aria-current="page"]');
+    const getCurrentRouteLink = () => nav.querySelector('a[data-sidebar-nav-item][aria-current="page"]');
 
-    if (reduceMotion || prevTop === null) {
-        return;
-    }
+    const measureLink = (link) => {
+        if (!link) {
+            return null;
+        }
+        // Use layout offsetTop of the wrapper inside `nav` (position: relative) so hover/press scale
+        // transforms on the link itself NEVER skew vertical measurement.
+        const wrapper = link.closest('[data-sidebar-nav-wrapper]');
+        const y = wrapper && wrapper.offsetParent === nav
+            ? wrapper.offsetTop
+            : link.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+        const height = link.offsetHeight || wrapper?.offsetHeight || 44;
+        return { y, height };
+    };
 
-    const deltaY = prevTop - currentTop;
-    if (Math.abs(deltaY) < 4 || Math.abs(deltaY) > 520) {
-        return;
-    }
-
-    activeIndicatorTl?.kill();
-    const activeIcon = activeLink.querySelector('[data-sidebar-icon]');
-    const activeLabel = activeLink.querySelector('[data-sidebar-label]');
-
-    const tl = gsap.timeline({
-        onComplete: () => {
-            if (activeIndicatorTl === tl) {
-                activeIndicatorTl = null;
+    const setVisualActive = (targetLink) => {
+        getNavLinks().forEach((link) => {
+            if (link === targetLink) {
+                link.dataset.visualActive = 'true';
+            } else {
+                delete link.dataset.visualActive;
             }
-        },
-    });
-    activeIndicatorTl = tl;
+        });
+    };
 
-    tl.fromTo(
-        activeLink,
-        { y: gsap.utils.clamp(-12, 12, deltaY * 0.12) },
-        {
-            y: 0,
-            duration: 0.36,
-            ease: 'power3.out',
-            clearProps: 'transform',
-        },
-        0,
-    );
+    const snapPillTo = (link) => {
+        delete document.documentElement.dataset.sidebarPillPending;
+        if (!link) {
+            gsap.set(pill, { autoAlpha: 0 });
+            nav.dataset.pillReady = 'true';
+            return;
+        }
+        const rect = measureLink(link);
+        if (!rect) {
+            return;
+        }
+        setVisualActive(link);
+        gsap.set(pill, {
+            x: 0,
+            y: rect.y,
+            height: rect.height,
+            scaleY: 1,
+            autoAlpha: 1,
+        });
+        nav.dataset.pillReady = 'true';
+    };
 
-    if (activeIcon) {
-        tl.fromTo(
-            activeIcon,
-            { scale: 0.9 },
-            {
-                scale: 1,
-                duration: 0.3,
-                ease: 'power3.out',
-                clearProps: 'transform',
-            },
-            0.02,
-        );
-    }
+    const glidePillTo = (targetLink, { fromYOverride = null, durationSec = SIDEBAR_PILL_DURATION_MS / 1000 } = {}) => {
+        if (!targetLink) {
+            return;
+        }
+        const target = measureLink(targetLink);
+        if (!target) {
+            return;
+        }
 
-    if (activeLabel && isSidebarExpanded(aside)) {
-        tl.fromTo(
-            activeLabel,
-            { x: -5 },
-            {
+        const currentActive = getVisualOrCurrentLink();
+        const fallbackFrom = currentActive ? measureLink(currentActive)?.y : target.y;
+        const pillOpacity = Number(gsap.getProperty(pill, 'opacity')) || 0;
+        const currentPillY = pillOpacity > 0.05 ? Number(gsap.getProperty(pill, 'y')) : fallbackFrom;
+        const fromY =
+            typeof fromYOverride === 'number' && Number.isFinite(fromYOverride)
+                ? fromYOverride
+                : Number.isFinite(currentPillY)
+                  ? currentPillY
+                  : target.y;
+
+        setVisualActive(targetLink);
+        nav.dataset.pillReady = 'true';
+        delete document.documentElement.dataset.sidebarPillPending;
+
+        const delta = target.y - fromY;
+        if (reduceMotion || Math.abs(delta) < 2) {
+            gsap.set(pill, {
                 x: 0,
-                duration: 0.3,
-                ease: 'power3.out',
-                clearProps: 'transform',
+                y: target.y,
+                height: target.height,
+                scaleY: 1,
+                autoAlpha: 1,
+            });
+            return;
+        }
+
+        activeIndicatorTl?.kill();
+
+        const movingDown = delta > 0;
+        const stretchScale = gsap.utils.clamp(1.04, 1.12, 1 + Math.abs(delta) / 1800);
+
+        gsap.set(pill, {
+            x: 0,
+            y: fromY,
+            height: target.height,
+            autoAlpha: 1,
+            transformOrigin: movingDown ? 'top center' : 'bottom center',
+        });
+
+        const tl = gsap.timeline({
+            onComplete: () => {
+                if (activeIndicatorTl === tl) {
+                    activeIndicatorTl = null;
+                }
+                const settled = measureLink(targetLink) || target;
+                gsap.set(pill, { x: 0, y: settled.y, height: settled.height, scaleY: 1 });
             },
-            0.03,
-        );
+        });
+        activeIndicatorTl = tl;
+
+        tl.to(
+            pill,
+            {
+                y: target.y,
+                height: target.height,
+                duration: durationSec,
+                ease: 'power3.out',
+            },
+            0,
+        )
+            .to(
+                pill,
+                {
+                    scaleY: stretchScale,
+                    duration: durationSec * 0.3,
+                    ease: 'power2.out',
+                },
+                0,
+            )
+            .to(
+                pill,
+                {
+                    scaleY: 1,
+                    duration: durationSec * 0.7,
+                    ease: 'back.out(1.6)',
+                },
+                durationSec * 0.28,
+            );
+
+        const targetIcon = targetLink.querySelector('[data-sidebar-icon]');
+        if (targetIcon) {
+            tl.fromTo(
+                targetIcon,
+                { scale: 0.86 },
+                {
+                    scale: 1,
+                    duration: 0.32,
+                    ease: 'back.out(2.1)',
+                    clearProps: 'transform',
+                },
+                0.05,
+            );
+        }
+
+        const targetLabel = targetLink.querySelector('[data-sidebar-label]');
+        if (targetLabel && isSidebarExpanded(aside)) {
+            tl.fromTo(
+                targetLabel,
+                { x: -4 },
+                {
+                    x: 0,
+                    duration: 0.28,
+                    ease: 'power3.out',
+                    clearProps: 'transform',
+                },
+                0.04,
+            );
+        }
+    };
+
+    const syncPosition = ({ animate = false, duration = 0.26 } = {}) => {
+        const activeLink = getVisualOrCurrentLink();
+        if (!activeLink) {
+            return;
+        }
+        const rect = measureLink(activeLink);
+        if (!rect) {
+            return;
+        }
+        if (!animate || reduceMotion) {
+            gsap.set(pill, { x: 0, y: rect.y, height: rect.height, scaleY: 1, autoAlpha: 1 });
+            return;
+        }
+        gsap.to(pill, {
+            x: 0,
+            y: rect.y,
+            height: rect.height,
+            scaleY: 1,
+            autoAlpha: 1,
+            duration,
+            ease: 'power3.out',
+            overwrite: 'auto',
+        });
+    };
+
+    const alignToCurrentRoute = ({ allowGlide = true } = {}) => {
+        const routeLink = getCurrentRouteLink();
+        const pendingMove = consumePillMove();
+
+        if (!routeLink) {
+            snapPillTo(null);
+            return;
+        }
+
+        const targetRect = measureLink(routeLink);
+        if (!targetRect) {
+            snapPillTo(routeLink);
+            return;
+        }
+
+        if (allowGlide && !reduceMotion) {
+            if (pendingMove) {
+                const continuity = computePillContinuity({
+                    fromY: pendingMove.fromY,
+                    toY: targetRect.y,
+                    startedAt: pendingMove.startedAt,
+                });
+                if (continuity) {
+                    glidePillTo(routeLink, {
+                        fromYOverride: continuity.startY,
+                        durationSec: continuity.remainingSec,
+                    });
+                    return;
+                }
+            }
+
+            const pillOpacity = Number(gsap.getProperty(pill, 'opacity')) || 0;
+            const currentPillY = Number(gsap.getProperty(pill, 'y'));
+            if (pillOpacity > 0.05 && Number.isFinite(currentPillY) && Math.abs(targetRect.y - currentPillY) >= 2) {
+                glidePillTo(routeLink, {
+                    fromYOverride: currentPillY,
+                    durationSec: 0.34,
+                });
+                return;
+            }
+        }
+
+        snapPillTo(routeLink);
+    };
+
+    // Initial mount / cross-page continuity
+    alignToCurrentRoute({ allowGlide: true });
+
+    // Immediate 0ms click response so the black active pill starts gliding the instant user clicks
+    const onNavClick = (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+            return;
+        }
+        const target = event.target instanceof Element ? event.target.closest('a[data-sidebar-nav-item]') : null;
+        if (!target || !nav.contains(target)) {
+            return;
+        }
+        if (target.getAttribute('aria-current') === 'page') {
+            // Prevent full-page restart when clicking the already-active sidebar item; give gentle feedback + scroll top
+            event.preventDefault();
+            if (!reduceMotion) {
+                const icon = target.querySelector('[data-sidebar-icon]');
+                if (icon) {
+                    gsap.fromTo(
+                        icon,
+                        { scale: 0.88 },
+                        { scale: 1, duration: 0.28, ease: 'back.out(2.2)', overwrite: 'auto', clearProps: 'transform' },
+                    );
+                }
+            }
+            if (window.scrollY > 24) {
+                if (typeof window.__sonexScrollExperience?.scrollToTop === 'function') {
+                    window.__sonexScrollExperience.scrollToTop();
+                } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+            return;
+        }
+
+        const currentActive = getVisualOrCurrentLink();
+        const pillOpacity = Number(gsap.getProperty(pill, 'opacity')) || 0;
+        const fromY =
+            pillOpacity > 0.05
+                ? Number(gsap.getProperty(pill, 'y'))
+                : currentActive
+                  ? measureLink(currentActive)?.y
+                  : null;
+        const targetRect = measureLink(target);
+        if (targetRect && typeof fromY === 'number' && Number.isFinite(fromY)) {
+            savePillMove({
+                fromY,
+                toY: targetRect.y,
+                startedAt: Date.now(),
+            });
+        }
+
+        glidePillTo(target, {
+            fromYOverride: typeof fromY === 'number' && Number.isFinite(fromY) ? fromY : null,
+            durationSec: SIDEBAR_PILL_DURATION_MS / 1000,
+        });
+    };
+
+    nav.addEventListener('click', onNavClick, true);
+    cleanups.push(() => {
+        nav.removeEventListener('click', onNavClick, true);
+        activeIndicatorTl?.kill();
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+            if (!activeIndicatorTl) {
+                syncPosition({ animate: false });
+            }
+        });
+        ro.observe(nav);
+        cleanups.push(() => ro.disconnect());
     }
+
+    return {
+        syncPosition,
+        onNavigated: () => alignToCurrentRoute({ allowGlide: true }),
+    };
 }
 
 function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
@@ -287,6 +640,7 @@ function cleanupSidebarMotion() {
         activeSidebarMm = null;
     }
     activeAside = null;
+    activePillController = null;
 }
 
 export function initSidebarMotion() {
@@ -301,6 +655,8 @@ export function initSidebarMotion() {
     }
 
     if (aside === activeAside) {
+        // Livewire SPA navigation can preserve the same <aside> element while updating aria-current="page"
+        activePillController?.onNavigated?.();
         return;
     }
 
@@ -327,7 +683,11 @@ export function initSidebarMotion() {
                 gsap.set(labels, { clearProps: 'opacity,visibility,transform' });
                 gsap.set(sections, { clearProps: 'height,opacity,visibility,marginBottom' });
                 gsap.set(dotBadges, { autoAlpha: 0, scale: 0 });
-                return () => {};
+                activePillController = bindSidebarActivePill(aside, { reduceMotion, cleanups });
+                return () => {
+                    activePillController = null;
+                    cleanups.forEach((fn) => fn());
+                };
             }
 
             const applyImmediateState = (expanded) => {
@@ -374,7 +734,8 @@ export function initSidebarMotion() {
             applyImmediateState(initialExpanded);
             aside.dataset.sidebarReady = 'true';
 
-            animateActiveIndicatorGlide(aside, { reduceMotion });
+            const pillController = bindSidebarActivePill(aside, { reduceMotion, cleanups });
+            activePillController = pillController;
 
             let activeToggleTl = null;
 
@@ -389,6 +750,7 @@ export function initSidebarMotion() {
 
                 if (reduceMotion) {
                     applyImmediateState(expanded);
+                    pillController.syncPosition({ animate: false });
                     window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
                     return;
                 }
@@ -405,6 +767,7 @@ export function initSidebarMotion() {
                     onComplete: () => {
                         activeToggleTl = null;
                         aside.style.willChange = '';
+                        pillController.syncPosition({ animate: false });
                         window.__sonexThreeBg?.resume?.();
                         window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
                     },
@@ -420,6 +783,7 @@ export function initSidebarMotion() {
                     if (sections.length > 0) {
                         gsap.set(sections, { height: 'auto', marginBottom: 4, autoAlpha: 0, x: -6 });
                     }
+                    pillController.syncPosition({ animate: true, duration: 0.28 });
 
                     tl.to(
                         aside,
@@ -487,6 +851,7 @@ export function initSidebarMotion() {
                                 onComplete: () => {
                                     if (!isSidebarExpanded(aside)) {
                                         gsap.set(sections, { height: 0, marginBottom: 0 });
+                                        pillController.syncPosition({ animate: true, duration: 0.22 });
                                     }
                                 },
                             },
@@ -542,6 +907,7 @@ export function initSidebarMotion() {
             });
 
             return () => {
+                activePillController = null;
                 cleanups.forEach((fn) => fn());
             };
         },
