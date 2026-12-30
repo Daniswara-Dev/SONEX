@@ -172,6 +172,7 @@
                                     type="button"
                                     @click="showSecurity = !showSecurity"
                                     data-chat-stagger-trigger="security"
+                                    :aria-expanded="showSecurity ? 'true' : 'false'"
                                     class="neo-btn inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                     title="Kelola akses perangkat klien"
                                 >
@@ -205,12 +206,13 @@
                         <div
                             x-show="showSecurity"
                             data-chat-stagger-container="security"
+                            :data-open="showSecurity ? 'true' : 'false'"
                             x-transition:enter="sonex-chat-t-drawer-enter"
-                            x-transition:enter-start="opacity-0 -translate-y-4 scale-[0.96] blur-[2px]"
-                            x-transition:enter-end="opacity-100 translate-y-0 scale-100 blur-0"
+                            x-transition:enter-start="opacity-0 -translate-y-2.5 scale-[0.98]"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
                             x-transition:leave="sonex-chat-t-drawer-leave"
                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave-end="opacity-0 -translate-y-4 scale-[0.96]"
+                            x-transition:leave-end="opacity-0 -translate-y-2.5 scale-[0.98]"
                             class="mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
                             style="display: none;"
                         >
@@ -662,6 +664,7 @@
                                 <div
                                     x-show="attachMenuOpen"
                                     data-chat-stagger-container="attach-menu"
+                                    :data-open="attachMenuOpen ? 'true' : 'false'"
                                     x-transition:enter="sonex-chat-t-menu-enter"
                                     x-transition:enter-start="opacity-0 scale-90 -translate-x-2 translate-y-4"
                                     x-transition:enter-end="opacity-100 scale-100 translate-x-0 translate-y-0"
@@ -726,19 +729,19 @@
 
                 {{-- DRAG DIVIDER ANTARA CHAT E2EE & PANEL KANAN (XL DESKTOP) --}}
                 <div
-                    x-show="rightPanelOpen"
                     role="separator"
                     aria-orientation="vertical"
                     aria-label="Geser batas lebar ruang chat dan panel kanan"
                     aria-valuemin="22"
                     aria-valuemax="46"
                     :aria-valuenow="ariaValueNow"
-                    tabindex="0"
+                    :aria-hidden="!rightPanelOpen ? 'true' : 'false'"
+                    :tabindex="rightPanelOpen ? 0 : -1"
                     title="Geser kanan/kiri untuk mengatur lebar panel kanan (klik ganda untuk reset)"
                     @pointerdown="startResize($event)"
                     @dblclick="resetWidth()"
                     @keydown="onKeyDown($event)"
-                    class="group hidden w-4 shrink-0 cursor-col-resize select-none touch-none items-center justify-center focus:outline-none xl:flex"
+                    class="sonex-chat-divider group hidden shrink-0 cursor-col-resize select-none touch-none items-center justify-center focus:outline-none xl:flex"
                 >
                     <span
                         class="h-14 w-1.5 rounded-full border border-[#1C1B1B] transition-colors"
@@ -747,15 +750,14 @@
                 </div>
 
                 {{-- COLUMN 3: PANEL PRIVAT SONEX AI COPILOT & SCOPE RADAR --}}
+                <div
+                    :aria-hidden="!rightPanelOpen ? 'true' : 'false'"
+                    :inert="!rightPanelOpen"
+                    :class="{ 'max-xl:hidden': !rightPanelOpen }"
+                    class="sonex-chat-right-slot"
+                >
                 <section
-                    x-show="rightPanelOpen"
-                    x-transition:enter="sonex-chat-t-panel-enter"
-                    x-transition:enter-start="opacity-0 translate-x-16 scale-[0.97]"
-                    x-transition:enter-end="opacity-100 translate-x-0 scale-100"
-                    x-transition:leave="sonex-chat-t-panel-leave"
-                    x-transition:leave-start="opacity-100 translate-x-0 scale-100"
-                    x-transition:leave-end="opacity-0 translate-x-16 scale-[0.97]"
-                    class="neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]"
+                    class="sonex-chat-right-panel neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]"
                 >
                     {{-- Tab Navigation + Tombol Sembunyikan ke Kanan --}}
                     <div class="flex items-center gap-1 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-1.5">
@@ -951,6 +953,7 @@
                     @endif
                     </div>
                 </section>
+                </div>
             @endif
         </div>
     @endif
