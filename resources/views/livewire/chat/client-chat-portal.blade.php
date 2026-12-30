@@ -617,6 +617,7 @@
                                 <div
                                     x-show="attachMenuOpen"
                                     data-chat-stagger-container="attach-menu"
+                                    :data-open="attachMenuOpen ? 'true' : 'false'"
                                     x-transition:enter="sonex-chat-t-menu-enter"
                                     x-transition:enter-start="opacity-0 scale-90 -translate-x-2 translate-y-4"
                                     x-transition:enter-end="opacity-100 scale-100 translate-x-0 translate-y-0"
