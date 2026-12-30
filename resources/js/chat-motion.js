@@ -166,6 +166,71 @@ export function animateStaggerItems(
     );
 }
 
+/**
+ * Keamanan drawer: the container is owned by CSS (Alpine x-transition); GSAP only
+ * animates the inner items so the two never fight over the same transform.
+ * `onDone` lets callers hold the Alpine state change until the exit timeline finishes.
+ */
+export function animateSecurityPanel(container, items, open, { onDone = null } = {}) {
+    if (!container || prefersReducedMotion()) {
+        onDone?.();
+        return;
+    }
+
+    const list = Array.from(items || []);
+
+    gsap.killTweensOf([container, ...list]);
+
+    if (open) {
+        gsap.set(container, { autoAlpha: 1, y: 0 });
+        if (list.length > 0) {
+            gsap.fromTo(
+                list,
+                { autoAlpha: 0, y: 8 },
+                {
+                    autoAlpha: 1,
+                    y: 0,
+                    duration: 0.28,
+                    delay: 0.08,
+                    stagger: 0.04,
+                    ease: CHAT_EASE_SMOOTH,
+                    overwrite: 'auto',
+                    clearProps: 'transform,opacity,visibility',
+                },
+            );
+        }
+        onDone?.();
+        return;
+    }
+
+    // Items leave first, then the empty shell fades out so the panel never blinks away.
+    gsap.to(container, {
+        autoAlpha: 0,
+        y: -6,
+        duration: 0.22,
+        delay: list.length > 0 ? 0.14 : 0,
+        ease: CHAT_EASE_EXIT,
+        overwrite: 'auto',
+        onComplete: () => {
+            // Keep it hidden while Alpine writes display:none, so the shell never flashes back in.
+            gsap.set(container, { autoAlpha: 0 });
+            onDone?.();
+            requestAnimationFrame(() => gsap.set(container, { clearProps: 'transform,opacity,visibility' }));
+        },
+    });
+
+    if (list.length > 0) {
+        gsap.to(list, {
+            autoAlpha: 0,
+            y: -6,
+            duration: 0.18,
+            stagger: { each: 0.025, from: 'end' },
+            ease: CHAT_EASE_EXIT,
+            overwrite: 'auto',
+        });
+    }
+}
+
 let lastRoomId = null;
 let lastRoomIndex = 0;
 let lastRoomSlide = { enterX: 38, exitX: -28 };
@@ -174,6 +239,7 @@ let activeRoomTl = null;
 let activeTabTl = null;
 let chatCtx = null;
 let chatMotionCleanup = null;
+let securityClosing = false;
 
 function findProjectIndexFromButton(button) {
     if (!button || !button.parentElement) {
@@ -347,8 +413,7 @@ export function initChatMotion() {
     chatCtx = gsap.context(() => {}, scope);
 
     // Click interceptor (non-blocking!) to animate outgoing room exit BEFORE Livewire swaps DOM
-    const onScopeClick = (event) => {
-        if (prefersReducedMotion()) {
+    const onScopeClick = (event) => {        if (prefersReducedMotion()) {
             return;
         }
         const projectBtn = event.target?.closest?.('.sonex-chat-list-item');
@@ -375,17 +440,49 @@ export function initChatMotion() {
         const trigger = event.target?.closest?.('[data-chat-stagger-trigger]');
         if (trigger) {
             const targetName = trigger.dataset.chatStaggerTrigger;
+
+            if (targetName === 'security') {
+                const container = scope.querySelector('[data-chat-stagger-container="security"]');
+                const items = container?.querySelectorAll('[data-chat-stagger-item]') || [];
+                const willClose = container?.dataset.open !== 'false';
+
+                if (securityClosing) {
+                    return;
+                }
+
+                if (willClose) {
+                    // Capture phase runs before Alpine's @click: hold the close until the exit
+                    // timeline finishes, then re-fire the click so Alpine hides the panel once.
+                    event.preventDefault();
+                    event.stopPropagation();
+                    securityClosing = true;
+                    animateSecurityPanel(container, items, false, {
+                        onDone: () => {
+                            trigger.click();
+                            setTimeout(() => {
+                                securityClosing = false;
+                                gsap.set(items, { clearProps: 'transform,opacity,visibility' });
+                            }, 60);
+                        },
+                    });
+                    return;
+                }
+
+                requestAnimationFrame(() => {
+                    animateSecurityPanel(container, items, true);
+                });
+                return;
+            }
+
+            const expanded = trigger.getAttribute('aria-expanded') !== 'false';
+
             requestAnimationFrame(() => {
                 const container = scope.querySelector(`[data-chat-stagger-container="${targetName}"]`);
                 if (!container) {
                     return;
                 }
                 const items = container.querySelectorAll('[data-chat-stagger-item]');
-                const isClosing =
-                    trigger.getAttribute('aria-expanded') === 'false' ||
-                    container.dataset.open === 'false' ||
-                    container.classList.contains('sonex-chat-t-drawer-leave') ||
-                    container.classList.contains('sonex-chat-t-menu-leave');
+                const isClosing = !expanded || container.dataset.open === 'false';
 
                 if (isClosing || container.offsetParent === null) {
                     gsap.killTweensOf(items);
@@ -405,7 +502,7 @@ export function initChatMotion() {
         }
     };
 
-    scope.addEventListener('click', onScopeClick);
+    scope.addEventListener('click', onScopeClick, true);
 
     const observer =
         typeof MutationObserver !== 'undefined'
@@ -474,8 +571,9 @@ export function initChatMotion() {
         activeTabTl = null;
         chatCtx?.revert();
         chatCtx = null;
-        scope.removeEventListener('click', onScopeClick);
+        scope.removeEventListener('click', onScopeClick, true);
         observer?.disconnect();
+        securityClosing = false;
         delete scope.dataset.chatMotionBound;
     };
 }
