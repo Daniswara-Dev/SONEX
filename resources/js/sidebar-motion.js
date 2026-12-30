@@ -4,8 +4,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(CustomEase, ScrollTrigger);
 
-const SOLVE_OPEN_EASE = CustomEase.create('sonexSolveOpen', '0.22, 1, 0.36, 1');
-const SOLVE_CLOSE_EASE = CustomEase.create('sonexSolveClose', '0.32, 0.72, 0, 1');
+const SOLVE_OPEN_EASE = CustomEase.create('sonexSolveOpen', '0.32, 0, 0.15, 1');
+const SOLVE_CLOSE_EASE = CustomEase.create('sonexSolveClose', '0.4, 0, 0.6, 1');
 
 const WIDTH_COLLAPSED = 70;
 const WIDTH_EXPANDED = 240;
@@ -934,6 +934,23 @@ export function initSolveDrawerMotion() {
     }
 
     if (drawer === activeSolveAside) {
+        // Same element after a Livewire navigation: Alpine may have reset x-data, so make
+        // sure the visual state matches data-open instead of keeping a stale transform.
+        const shouldBeOpen = drawer.dataset.open === 'true';
+        const isXlNow = window.matchMedia('(min-width: 1280px)').matches;
+        const staleCard = drawer.querySelector('[data-solve-drawer-card]');
+        if (isXlNow) {
+            gsap.set(drawer, { width: shouldBeOpen ? 400 : 0, x: 0, xPercent: 0 });
+        } else {
+            const x = Number(gsap.getProperty(drawer, 'x')) || 0;
+            const expected = shouldBeOpen ? 0 : window.innerWidth;
+            if (Math.abs(x - expected) > 1) {
+                gsap.set(drawer, { x: expected, xPercent: 0 });
+            }
+        }
+        if (staleCard) {
+            gsap.set(staleCard, { clearProps: 'transform,opacity,visibility' });
+        }
         return;
     }
 
@@ -949,6 +966,7 @@ export function initSolveDrawerMotion() {
     }
     const header = card.querySelector('[data-solve-header]');
     const body = card.querySelector('[data-solve-body]');
+    const backdrop = document.querySelector('[data-solve-backdrop]');
     const innerSections = [header, body].filter(Boolean);
 
     activeSolveMm = gsap.matchMedia();
@@ -958,51 +976,55 @@ export function initSolveDrawerMotion() {
         (context) => {
             const { isXl, reduceMotion } = context.conditions;
             const DESKTOP_WIDTH = 400; // 396px card + 4px hard ink shadow clearance
-            const DESKTOP_MARGIN_RIGHT = 12;
+            const OPEN_DURATION = 0.32;
+            const CLOSE_DURATION = 0.26;
+            const backdropBlur = backdrop?.querySelector('[data-solve-backdrop-blur]') || null;
 
             let activeTl = null;
 
+            const slideDistance = () => {
+                const isXlNow = window.matchMedia('(min-width: 1280px)').matches;
+                return isXlNow ? 400 : window.innerWidth;
+            };
+
+            const setBackdropState = (open) => {
+                if (!backdrop) {
+                    return;
+                }
+                gsap.set(backdrop, { autoAlpha: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none' });
+                if (backdropBlur) {
+                    gsap.set(backdropBlur, { autoAlpha: open ? 1 : 0 });
+                }
+            };
+
             const setClosedState = () => {
                 if (isXl) {
-                    gsap.set(drawer, {
-                        width: 0,
-                        marginRight: 0,
-                        x: 0,
-                        xPercent: 0,
-                        autoAlpha: 1,
-                        pointerEvents: 'none',
-                    });
+                    gsap.set(drawer, { width: 0, x: 0, xPercent: 0, autoAlpha: 1, pointerEvents: 'none' });
                     gsap.set(card, { autoAlpha: 0, x: 28, scale: 0.985, transformOrigin: 'right center' });
                 } else {
-                    gsap.set(drawer, { clearProps: 'width,marginRight' });
-                    gsap.set(drawer, { x: 0, xPercent: 100, autoAlpha: 0, pointerEvents: 'none' });
+                    gsap.set(drawer, { clearProps: 'width' });
+                    gsap.set(drawer, { x: slideDistance(), xPercent: 0, autoAlpha: 1, pointerEvents: 'none' });
                     gsap.set(card, { clearProps: 'transform,opacity,visibility' });
                 }
                 if (innerSections.length > 0) {
                     gsap.set(innerSections, { autoAlpha: 0, y: 0 });
                 }
+                setBackdropState(false);
             };
 
             const setOpenState = () => {
                 if (isXl) {
-                    gsap.set(drawer, {
-                        width: DESKTOP_WIDTH,
-                        marginRight: DESKTOP_MARGIN_RIGHT,
-                        x: 0,
-                        xPercent: 0,
-                        autoAlpha: 1,
-                        pointerEvents: 'auto',
-                    });
-                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
-                    gsap.set(card, { clearProps: 'transform' });
+                    gsap.set(drawer, { width: DESKTOP_WIDTH, x: 0, xPercent: 0, autoAlpha: 1, pointerEvents: 'auto' });
+                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1, transformOrigin: 'right center' });
                 } else {
-                    gsap.set(drawer, { clearProps: 'width,marginRight' });
+                    gsap.set(drawer, { clearProps: 'width' });
                     gsap.set(drawer, { x: 0, xPercent: 0, autoAlpha: 1, pointerEvents: 'auto' });
                     gsap.set(card, { clearProps: 'transform,opacity,visibility' });
                 }
                 if (innerSections.length > 0) {
-                    gsap.set(innerSections, { clearProps: 'transform,opacity,visibility' });
+                    gsap.set(innerSections, { autoAlpha: 1, y: 0 });
                 }
+                setBackdropState(true);
             };
 
             if (drawer.dataset.open === 'true') {
@@ -1017,7 +1039,7 @@ export function initSolveDrawerMotion() {
                     activeTl.kill();
                     activeTl = null;
                 }
-                gsap.killTweensOf([drawer, card, ...innerSections]);
+                gsap.killTweensOf([drawer, card, ...innerSections, backdrop, backdropBlur].filter(Boolean));
 
                 if (reduceMotion) {
                     if (open) {
@@ -1029,22 +1051,20 @@ export function initSolveDrawerMotion() {
                 }
 
                 drawer.style.pointerEvents = open ? 'auto' : 'none';
-                drawer.style.willChange = isXl ? 'width, margin-right' : 'transform';
+                drawer.style.willChange = isXl ? 'width' : 'transform';
                 card.style.willChange = 'transform, opacity';
-                window.__sonexThreeBg?.pauseFor?.(open ? 520 : 400);
+                window.__sonexThreeBg?.pauseFor(open ? 380 : 320);
+
+                const duration = open ? OPEN_DURATION : CLOSE_DURATION;
+                const ease = open ? SOLVE_OPEN_EASE : SOLVE_CLOSE_EASE;
 
                 const tl = gsap.timeline({
                     onComplete: () => {
                         activeTl = null;
                         drawer.style.willChange = '';
                         card.style.willChange = '';
-                        window.__sonexThreeBg?.resume?.();
-                        if (open) {
-                            if (innerSections.length > 0) {
-                                gsap.set(innerSections, { clearProps: 'transform,opacity,visibility' });
-                            }
-                            gsap.set(card, { clearProps: 'transform' });
-                        } else {
+                        drawer.style.pointerEvents = open ? 'auto' : 'none';
+                        if (!open) {
                             setClosedState();
                         }
                     },
@@ -1066,51 +1086,22 @@ export function initSolveDrawerMotion() {
                         }
 
                         tl.addLabel('open', 0)
-                            .to(
-                                drawer,
-                                {
-                                    width: DESKTOP_WIDTH,
-                                    marginRight: DESKTOP_MARGIN_RIGHT,
-                                    duration: 0.48,
-                                    ease: SOLVE_OPEN_EASE,
-                                },
-                                'open',
-                            )
-                            .to(
-                                card,
-                                {
-                                    autoAlpha: 1,
-                                    x: 0,
-                                    scale: 1,
-                                    duration: 0.44,
-                                    ease: SOLVE_OPEN_EASE,
-                                },
-                                'open+=0.02',
-                            );
+                            .to(drawer, { width: DESKTOP_WIDTH, duration, ease }, 'open')
+                            .to(card, { autoAlpha: 1, x: 0, scale: 1, duration: duration * 0.92, ease }, 'open+=' + (duration * 0.04).toFixed(3));
 
                         if (header) {
                             tl.to(
                                 header,
-                                {
-                                    autoAlpha: 1,
-                                    y: 0,
-                                    duration: 0.3,
-                                    ease: 'power3.out',
-                                },
-                                'open+=0.09',
+                                { autoAlpha: 1, y: 0, duration: duration * 0.55, ease: 'power3.out' },
+                                'open+=' + (duration * 0.18).toFixed(3),
                             );
                         }
 
                         if (body) {
                             tl.to(
                                 body,
-                                {
-                                    autoAlpha: 1,
-                                    y: 0,
-                                    duration: 0.36,
-                                    ease: 'power3.out',
-                                },
-                                'open+=0.13',
+                                { autoAlpha: 1, y: 0, duration: duration * 0.7, ease: 'power3.out' },
+                                'open+=' + (duration * 0.27).toFixed(3),
                             );
                         }
                     } else {
@@ -1119,77 +1110,53 @@ export function initSolveDrawerMotion() {
                         if (innerSections.length > 0) {
                             tl.to(
                                 innerSections,
-                                {
-                                    autoAlpha: 0,
-                                    y: 4,
-                                    duration: 0.14,
-                                    ease: 'power2.in',
-                                },
+                                { autoAlpha: 0, y: 4, duration: duration * 0.42, ease: 'power2.in' },
                                 'close',
                             );
                         }
 
-                        tl.to(
+                        tl.to(drawer, { width: 0, duration, ease }, 'close+=' + (duration * 0.08).toFixed(3)).to(
                             card,
                             {
                                 autoAlpha: 0,
                                 x: 26,
                                 scale: 0.985,
                                 transformOrigin: 'right center',
-                                duration: 0.22,
-                                ease: 'power2.in',
+                                duration: duration * 0.86,
+                                ease,
                             },
                             'close',
-                        ).to(
-                            drawer,
-                            {
-                                width: 0,
-                                marginRight: 0,
-                                duration: 0.34,
-                                ease: SOLVE_CLOSE_EASE,
-                            },
-                            'close+=0.04',
                         );
                     }
-                } else if (open) {
-                    gsap.set(drawer, { clearProps: 'width,marginRight' });
-                    gsap.set(drawer, { autoAlpha: 1 });
-                    gsap.set(card, { autoAlpha: 1, x: 0, scale: 1 });
-                    if (header) {
-                        gsap.set(header, { autoAlpha: 0, y: -6 });
-                    }
-                    if (body) {
-                        gsap.set(body, { autoAlpha: 0, y: 10 });
-                    }
-
-                    tl.addLabel('open', 0).to(
-                        drawer,
-                        {
-                            x: 0,
-                            xPercent: 0,
-                            duration: 0.42,
-                            ease: SOLVE_OPEN_EASE,
-                        },
-                        'open',
-                    );
-
-                    if (header) {
-                        tl.to(header, { autoAlpha: 1, y: 0, duration: 0.26, ease: 'power3.out' }, 'open+=0.1');
-                    }
-                    if (body) {
-                        tl.to(body, { autoAlpha: 1, y: 0, duration: 0.32, ease: 'power3.out' }, 'open+=0.14');
-                    }
                 } else {
-                    tl.addLabel('close', 0).to(
-                        drawer,
-                        {
-                            x: 0,
-                            xPercent: 100,
-                            duration: 0.32,
-                            ease: SOLVE_CLOSE_EASE,
-                        },
-                        'close',
-                    );
+                    tl.to(drawer, { x: open ? 0 : slideDistance(), xPercent: 0, duration, ease }, 0);
+
+                    if (open) {
+                        const openTargets = [header, body].filter(Boolean);
+                        if (openTargets.length > 0) {
+                            tl.fromTo(
+                                openTargets,
+                                { autoAlpha: 0, y: 14 },
+                                {
+                                    autoAlpha: 1,
+                                    y: 0,
+                                    duration: duration * 0.55,
+                                    ease: 'power2.out',
+                                    stagger: duration * 0.12,
+                                },
+                                duration * 0.22,
+                            );
+                        }
+                    } else if (innerSections.length > 0) {
+                        tl.to(innerSections, { autoAlpha: 0, y: 4, duration: duration * 0.35, ease: 'power2.in' }, 0);
+                    }
+
+                    if (backdrop) {
+                        tl.to(backdrop, { autoAlpha: open ? 1 : 0, duration: duration * 0.9, ease }, 0);
+                    }
+                    if (backdropBlur) {
+                        tl.to(backdropBlur, { autoAlpha: open ? 1 : 0, duration: duration * 0.9, ease }, 0);
+                    }
                 }
             };
 
@@ -1203,7 +1170,7 @@ export function initSolveDrawerMotion() {
                 window.removeEventListener('sonex:solve-drawer-before-toggle', onToggle);
                 activeTl?.kill();
                 activeTl = null;
-                gsap.killTweensOf([drawer, card, ...innerSections]);
+                gsap.killTweensOf([drawer, card, ...innerSections, backdrop].filter(Boolean));
                 drawer.style.willChange = '';
                 card.style.willChange = '';
             };
