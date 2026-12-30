@@ -89,6 +89,14 @@ export function shouldPreventLenisScroll(node) {
 
     const excludedMatch = node.closest(EXCLUDED_SCROLL_SELECTORS);
     if (excludedMatch) {
+        // In real DOM, single-row <select> dropdowns do not scroll internally — never cut off Lenis smooth wheel over them
+        if (
+            excludedMatch.tagName === 'SELECT' &&
+            !excludedMatch.multiple &&
+            Number(excludedMatch.size || 0) <= 1
+        ) {
+            return false;
+        }
         // In real DOM, never trap page wheel scrolling over an unfocused or non-overflowing <textarea>
         if (
             excludedMatch.tagName === 'TEXTAREA' &&
@@ -249,7 +257,10 @@ export function initLenisSingleton() {
     refreshCachedScrollLimit();
 
     lenisInstance.on('scroll', (e) => {
-        ScrollTrigger.update();
+        const extraTriggerCount = ScrollTrigger.getAll().length - (activeDustScrollTrigger ? 1 : 0);
+        if (extraTriggerCount > 0) {
+            ScrollTrigger.update();
+        }
 
         // Mark brief active-scroll window so hover card repaints step aside while scrolling
         window.__sonexIsScrolling = true;
@@ -577,7 +588,10 @@ export function scheduleDynamicScrollRefresh(delayMs = 160) {
             }
         }
 
-        refreshScrollTriggersSafely();
+        const extraTriggerCount = ScrollTrigger.getAll().length - (activeDustScrollTrigger ? 1 : 0);
+        if (extraTriggerCount > 0) {
+            refreshScrollTriggersSafely();
+        }
 
         // Resync cached scroll limit & Three.js cosmic dust after Livewire/layout height changes
         const refreshedLimit = refreshCachedScrollLimit();
@@ -739,6 +753,7 @@ export function initScrollExperience({ isNavigation = false } = {}) {
         }
         if (isNavigation && lenis) {
             lenis.resize();
+            refreshCachedScrollLimit();
         }
         bindWorkspaceDustParallaxTrigger(main);
         observeMainLayoutHeight(main);
