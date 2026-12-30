@@ -887,10 +887,10 @@ export function initDashboardMotion() {
             document.documentElement.dataset.dashboardReady = 'true';
             delete document.documentElement.dataset.workspaceRefresh;
 
-            // 1. Unified, fluid opening timeline paused until frame 0 commits via rAF (zero dropped start frames on refresh)
+            // 1. Unified, fluid opening timeline paused until frame 0 commits via rAF (zero dead gap on SPA enter)
             const tl = gsap.timeline({
                 paused: true,
-                delay: isWorkspaceTransition ? 0.12 : 0,
+                delay: isWorkspaceTransition ? 0.02 : 0,
                 defaults: { duration: 0.48, ease: 'power3.out' },
             });
 
