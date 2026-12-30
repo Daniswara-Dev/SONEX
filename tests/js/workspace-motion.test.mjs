@@ -13,6 +13,7 @@ import {
     PAGE_TRANSITION_MS,
     PAGE_TRANSITION_OPACITY,
     PAGE_TRANSITION_SCALE,
+    ROUTE_SKELETON_DELAY_MS,
     SIDEBAR_TRANSITION_DIR_KEY,
     SIDEBAR_TRANSITION_KEY,
     WELCOME_ENTER_MS,
@@ -33,6 +34,7 @@ import {
     markSidebarTransition,
     markWelcomePlayed,
     readSidebarTransitionDir,
+    resolveRouteSkeletonVariant,
     restoreHtmlRuntimeState,
     shouldInterceptSidebarLink,
     shouldInterceptWorkspaceLink,
@@ -352,4 +354,29 @@ test('computePageTransitionDirection derives deterministic horizontal direction 
     clearSidebarTransitionFlag(storage);
     assert.equal(storage.getItem(SIDEBAR_TRANSITION_DIR_KEY), null);
     assert.equal(readSidebarTransitionDir(storage), 1);
+});
+
+test('smart delayed route skeleton maps workspace URLs to matching layout variants and enforces delay threshold', () => {
+    assert.ok(ROUTE_SKELETON_DELAY_MS >= 180 && ROUTE_SKELETON_DELAY_MS <= 300);
+
+    assert.equal(resolveRouteSkeletonVariant('/dashboard'), 'dashboard');
+    assert.equal(resolveRouteSkeletonVariant('/'), 'dashboard');
+    assert.equal(resolveRouteSkeletonVariant('http://localhost:8000/dashboard/?filter=active'), 'dashboard');
+
+    assert.equal(resolveRouteSkeletonVariant('/projects'), 'projects');
+    assert.equal(resolveRouteSkeletonVariant('http://localhost:8000/projects/'), 'projects');
+
+    assert.equal(resolveRouteSkeletonVariant('/chat'), 'chat');
+    assert.equal(resolveRouteSkeletonVariant('/chat/12?tab=solve'), 'chat');
+
+    assert.equal(resolveRouteSkeletonVariant('/assistant'), 'assistant');
+    assert.equal(resolveRouteSkeletonVariant('/assistant/sessions'), 'assistant');
+
+    assert.equal(resolveRouteSkeletonVariant('/approvals'), 'approvals');
+    assert.equal(resolveRouteSkeletonVariant('/approvals?tab=history'), 'approvals');
+
+    assert.equal(resolveRouteSkeletonVariant('/projects/intake'), 'generic');
+    assert.equal(resolveRouteSkeletonVariant('/projects/12'), 'generic');
+    assert.equal(resolveRouteSkeletonVariant('/projects/12/radar'), 'generic');
+    assert.equal(resolveRouteSkeletonVariant('/settings/rate-card'), 'generic');
 });
