@@ -15,7 +15,7 @@
 <div data-sonex-projects="show" class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
-            <a data-gsap-hero-item data-projects-reveal href="{{ route('projects.index') }}" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4D4844] transition hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] underline-offset-4">
+            <a data-gsap-hero-item data-projects-reveal href="{{ route('projects.index') }}" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4D4844] transition-colors hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] underline-offset-4">
                 ← Kembali ke daftar proyek
             </a>
             <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -36,7 +36,7 @@
             </p>
         </div>
 
-        <div data-gsap-hero-item data-projects-reveal class="neo-card-sm shrink-0 rounded-2xl bg-[#FFF5D6] px-5 py-3 text-left sm:text-right">
+        <div data-projects-hero-cta data-projects-reveal class="neo-card-sm shrink-0 rounded-2xl bg-[#FFF5D6] px-5 py-3 text-left sm:text-right">
             <p class="text-[10px] font-black tracking-wider text-[#4D4844] uppercase">Total nilai proyek</p>
             <p class="mt-0.5 text-xl font-black text-[#1C1B1B] tabular-nums">{{ \App\Models\Project::formatRupiah($project->total_budget) }}</p>
             @if ($project->approved_addon_total > 0)
