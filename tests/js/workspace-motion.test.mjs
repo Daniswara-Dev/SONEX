@@ -20,6 +20,7 @@ import {
     WELCOME_HOLD_MS,
     WELCOME_STORAGE_KEY,
     buildPageVariants,
+    captureHtmlRuntimeState,
     clearSidebarTransitionFlag,
     clearWelcomePlayed,
     computePageTransitionDirection,
@@ -28,9 +29,11 @@ import {
     extractPathname,
     initWorkspaceMotion,
     isAuthPath,
+    isSamePageWorkspaceLink,
     markSidebarTransition,
     markWelcomePlayed,
     readSidebarTransitionDir,
+    restoreHtmlRuntimeState,
     shouldInterceptSidebarLink,
     shouldInterceptWorkspaceLink,
     shouldPlayWelcome,
@@ -220,6 +223,94 @@ test('shouldInterceptWorkspaceLink excludes auth, logout, portal, PDF downloads,
     assert.equal(shouldInterceptWorkspaceLink({ href: '/files/brief.pdf', currentUrl }), false);
     assert.equal(shouldInterceptWorkspaceLink({ href: '/projects/12', currentUrl, hasLivewireAction: true }), false);
     assert.equal(shouldInterceptWorkspaceLink({ href: '/projects/12', currentUrl, noTransition: true }), false);
+});
+
+test('isSamePageWorkspaceLink detects active-route clicks so navbar does not full-reload the app', () => {
+    assert.equal(
+        isSamePageWorkspaceLink({ href: '/dashboard', currentUrl: 'http://localhost:8000/dashboard' }),
+        true,
+    );
+    assert.equal(
+        isSamePageWorkspaceLink({ href: 'http://localhost:8000/dashboard/', currentUrl: 'http://localhost:8000/dashboard' }),
+        true,
+    );
+    assert.equal(
+        isSamePageWorkspaceLink({ href: '/projects', currentUrl: 'http://localhost:8000/dashboard' }),
+        false,
+    );
+    assert.equal(
+        isSamePageWorkspaceLink({ href: '/approvals?tab=history', currentUrl: 'http://localhost:8000/approvals' }),
+        false,
+    );
+    assert.equal(
+        isSamePageWorkspaceLink({ href: '/dashboard', currentUrl: 'http://localhost:8000/dashboard', ctrlKey: true }),
+        false,
+    );
+    assert.equal(
+        isSamePageWorkspaceLink({ href: '/dashboard', currentUrl: 'http://localhost:8000/dashboard', target: '_blank' }),
+        false,
+    );
+    assert.equal(
+        isSamePageWorkspaceLink({ href: '/dashboard', currentUrl: 'http://localhost:8000/dashboard', hasLivewireAction: true }),
+        false,
+    );
+});
+
+test('captureHtmlRuntimeState and restoreHtmlRuntimeState survive Livewire replaceHtmlAttributes swap without 3D/sidebar/cloak blink', () => {
+    const classSet = new Set(['h-full', 'sonex-js', 'lenis', 'lenis-smooth']);
+    const props = new Map([
+        ['--sonex-chat-right-width', '34%'],
+        ['--sonex-avatar-left', '920px'],
+        ['--sonex-avatar-top', '640px'],
+    ]);
+    const docEl = {
+        classList: {
+            contains: (c) => classSet.has(c),
+            add: (c) => classSet.add(c),
+        },
+        dataset: {
+            threeBg: 'active',
+            sidebarExpanded: '1',
+            solveSidebarCollapsed: '1',
+            avatarHasPos: '1',
+            dashboardReady: 'true',
+            projectsReady: 'true',
+        },
+        style: {
+            getPropertyValue: (k) => props.get(k) || '',
+            setProperty: (k, v) => props.set(k, v),
+        },
+    };
+
+    const snapshot = captureHtmlRuntimeState(docEl);
+
+    // Simulate Livewire 4 replaceHtmlAttributes(newHtml) wiping all runtime classes, dataset, and style
+    classSet.clear();
+    classSet.add('h-full');
+    docEl.dataset = {};
+    props.clear();
+
+    restoreHtmlRuntimeState(docEl, snapshot, {
+        enterX: 56,
+        sidebarPillPending: true,
+        applyEnterCloak: true,
+    });
+
+    assert.equal(classSet.has('sonex-js'), true);
+    assert.equal(classSet.has('lenis'), true);
+    assert.equal(classSet.has('lenis-smooth'), true);
+    assert.equal(docEl.dataset.threeBg, 'active');
+    assert.equal(docEl.dataset.sidebarExpanded, '1');
+    assert.equal(docEl.dataset.solveSidebarCollapsed, '1');
+    assert.equal(docEl.dataset.avatarHasPos, '1');
+    assert.equal(docEl.dataset.sidebarTransition, 'in');
+    assert.equal(docEl.dataset.sidebarPillPending, '1');
+    assert.equal(docEl.dataset.dashboardReady, undefined);
+    assert.equal(docEl.dataset.projectsReady, undefined);
+    assert.equal(props.get('--sonex-page-enter-x'), '56px');
+    assert.equal(props.get('--sonex-chat-right-width'), '34%');
+    assert.equal(props.get('--sonex-avatar-left'), '920px');
+    assert.equal(props.get('--sonex-avatar-top'), '640px');
 });
 
 test('welcome screen runs 800ms entrance + 2400ms hold + 800ms exit (4000ms total)', () => {
