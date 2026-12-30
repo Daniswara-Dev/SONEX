@@ -150,6 +150,8 @@
 <body
     data-no-progress-bar
     class="h-full bg-[#FFFBF4] text-[#1C1B1B]"
+    style="scrollbar-gutter: stable;"
+    x-effect="document.documentElement.style.overflow = mobileMenuOpen ? 'hidden' : ''"
     x-data="{
         mobileMenuOpen: false,
         solveDrawerOpen: false,
@@ -622,9 +624,11 @@
             <div
                 aria-hidden="true"
                 @click="setSolveDrawer(false)"
-                :class="solveDrawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'"
-                class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs transition-opacity duration-250 ease-out xl:hidden"
-            ></div>
+                data-solve-backdrop
+                class="fixed inset-0 z-40 bg-[#1C1B1B]/45 opacity-0 pointer-events-none xl:hidden"
+            >
+                <div data-solve-backdrop-blur class="absolute inset-0 backdrop-blur-xs"></div>
+            </div>
 
             {{-- Global Side Panel Solve (1 rigid sheet glide matching reference video, responsif penuh di semua lebar window) --}}
             <aside
@@ -636,11 +640,11 @@
                 :inert="!solveDrawerOpen"
                 :data-ready="solveDrawerReady ? 'true' : 'false'"
                 :data-open="solveDrawerOpen ? 'true' : 'false'"
-                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex h-dvh w-full flex-col overflow-hidden pointer-events-none p-0 sm:w-[min(400px,86vw)] xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100dvh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
+                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden pointer-events-none w-[400px] max-w-[92vw] p-0 xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100dvh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
             >
                 <div
                     data-solve-drawer-card
-                    class="flex h-full w-full shrink-0 flex-col overflow-hidden bg-white shadow-2xl sm:rounded-l-3xl sm:border-l-2 sm:border-[#1C1B1B] xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:w-[396px] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
+                    class="flex h-full w-[396px] max-w-[92vw] shrink-0 flex-col overflow-hidden border-l-2 border-[#1C1B1B] bg-white shadow-2xl xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
                 >
                     <div data-solve-header class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
                         <div class="flex min-w-0 items-center gap-2.5">
