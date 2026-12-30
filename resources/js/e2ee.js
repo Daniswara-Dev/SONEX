@@ -518,14 +518,18 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
         pendingOutgoingQueue: [], // [{ clientId, text, attachment, replyTo, stage, progress }]
         uploadProgress: 0,
         lightboxImage: null, // { url, name }
+        _lastLightboxImage: null,
         selectedMessageIds: [],
         analyzingAi: false,
         copiedLink: false,
         lastState: initialState,
         contextMenu: null,
         infoModal: null,
+        _lastInfoModal: null,
         deleteModal: null, // { id, canDeleteForEveryone, isDeletedForEveryone, senderName }
+        _lastDeleteModal: null,
         undoToast: null, // { messageId, scope, label, remainingSeconds }
+        _lastUndoToast: null,
         undoingDelete: false,
         replyingTo: null,
         editingMessage: null,
@@ -1112,6 +1116,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
             const info = this.attachmentInfo(msgId);
             if (info?.url) {
                 this.lightboxImage = { url: info.url, name: info.name, msgId };
+                this._lastLightboxImage = this.lightboxImage;
             }
         },
 
@@ -1218,6 +1223,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 ...item,
                 preview: this.displaySummary(item.id),
             };
+            this._lastInfoModal = this.infoModal;
         },
 
         closeMessageInfo() {
@@ -1282,6 +1288,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 isDeletedForEveryone: Boolean(item.isDeletedForEveryone),
                 senderName: item.senderName || '',
             };
+            this._lastDeleteModal = this.deleteModal;
         },
 
         closeDeleteModal() {
@@ -1378,6 +1385,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                             : 'Pesan dihapus untuk saya',
                         remainingSeconds: totalSeconds,
                     };
+                    this._lastUndoToast = this.undoToast;
 
                     const expiresAt = Date.now() + undoDurationMs;
                     this._undoTickInterval = setInterval(() => {
@@ -1387,6 +1395,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                         }
                         const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
                         this.undoToast = { ...this.undoToast, remainingSeconds: left };
+                        this._lastUndoToast = this.undoToast;
                     }, 250);
 
                     this._undoTimer = setTimeout(() => {

@@ -2,6 +2,21 @@ import { attachDelegatedIdrFormatter } from './currency-input';
 
 attachDelegatedIdrFormatter();
 
+// Reset flag welcome screen saat pengguna masuk/daftar ulang melalui halaman auth
+// agar animasi sambutan workspace (workspace-motion.js) selalu sinkron dan tampil 1x.
+function resetWorkspaceWelcomeState() {
+    try {
+        window.sessionStorage.removeItem('sonex_welcome_played');
+        window.sessionStorage.removeItem('sonex_pending_welcome');
+        window.sessionStorage.removeItem('sonex_workspace_welcomed');
+    } catch {
+        // Ignore storage errors in private browsing mode
+    }
+}
+
+resetWorkspaceWelcomeState();
+document.addEventListener('submit', resetWorkspaceWelcomeState);
+
 const authPage = document.getElementById('authPage');
 const authCard = document.getElementById('authCard');
 const authContent = document.getElementById('authContent');

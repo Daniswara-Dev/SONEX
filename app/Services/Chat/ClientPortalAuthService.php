@@ -48,13 +48,16 @@ class ClientPortalAuthService
 
     public function maskEmailHint(string $email): string
     {
-        if (! str_contains($email, '@')) {
-            return '***';
+        $trimmed = trim($email);
+
+        if (! str_contains($trimmed, '@')) {
+            return '******';
         }
 
-        [, $domain] = explode('@', $email, 2);
+        [$local, $domain] = explode('@', $trimmed, 2);
+        $firstChar = mb_substr($local, 0, 1);
 
-        return '***@'.$domain;
+        return ($firstChar !== '' ? $firstChar : '').'******@'.$domain;
     }
 
     public function resolveVerifiedDevice(Project $project, ?string $rawToken = null): ?ProjectClientDevice

@@ -1,6 +1,15 @@
 import './markdown';
 import './chat-ux';
+import './chat-motion';
 import './currency-input';
 import './chat-split-pane';
 import './e2ee';
 import './client-portal-otp';
+import './sidebar-motion';
+import './workspace-motion';
+import './scroll-experience';
+import './dashboard-motion';
+import './projects-motion';
+import './three-bg-loader';
+import './ai-avatar';
+import './motion-system';

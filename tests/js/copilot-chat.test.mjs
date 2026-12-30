@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sonexCopilotChat, sonexSolveSidebar } from '../../resources/js/chat-ux.js';
+import { resolveMessageEnterClass, sonexCopilotChat, sonexSolveSidebar } from '../../resources/js/chat-ux.js';
 
 test('sonexCopilotChat immediately appends optimistic prompt, shows loading, and prevents double submit', async () => {
     let resolveSend;
@@ -216,4 +216,12 @@ test('sonexSolveSidebar collapses, expands on search/section, and submits rename
     await sidebar.submitRename();
     assert.deepEqual(renameCalls, [{ id: 7, title: 'Judul Baru' }]);
     assert.equal(sidebar.renameModal, null);
+});
+
+test('resolveMessageEnterClass maps incoming, outgoing, and system message directions cleanly', () => {
+    assert.equal(resolveMessageEnterClass('left'), 'sonex-chat-msg-enter-left');
+    assert.equal(resolveMessageEnterClass('right'), 'sonex-chat-msg-enter-right');
+    assert.equal(resolveMessageEnterClass('center'), 'sonex-chat-msg-enter-center');
+    assert.equal(resolveMessageEnterClass(''), null);
+    assert.equal(resolveMessageEnterClass('unknown'), null);
 });

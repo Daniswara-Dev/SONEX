@@ -1,3 +1,5 @@
+import { animateChatMessageNode } from './chat-motion.js';
+
 /**
  * SONEX Chat Input & Smart Scroll UX Helpers
  *
@@ -16,11 +18,26 @@ export function sonexAutoResize(el, maxHeight = 144) {
     el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
 }
 
+export function resolveMessageEnterClass(dir = '') {
+    if (dir === 'left') {
+        return 'sonex-chat-msg-enter-left';
+    }
+    if (dir === 'right') {
+        return 'sonex-chat-msg-enter-right';
+    }
+    if (dir === 'center') {
+        return 'sonex-chat-msg-enter-center';
+    }
+    return null;
+}
+
 export function sonexChatScroll() {
     return {
         nearBottom: true,
         hasUnseenBelow: false,
         lastScrollHeight: 0,
+        readyForMsgAnim: false,
+        animReadyTimer: null,
         observer: null,
 
         init() {
@@ -31,11 +48,32 @@ export function sonexChatScroll() {
                 if (this.$refs.scrollBox) {
                     this.lastScrollHeight = this.$refs.scrollBox.scrollHeight;
                 }
+                // Wait past initial hydration so existing history never replays entrance animations
+                this.animReadyTimer = setTimeout(() => {
+                    this.animReadyTimer = null;
+                    this.readyForMsgAnim = true;
+                }, 140);
             });
 
             const box = this.$refs.scrollBox;
             if (box && typeof MutationObserver !== 'undefined') {
-                this.observer = new MutationObserver(() => {
+                this.observer = new MutationObserver((mutations) => {
+                    if (this.readyForMsgAnim && Array.isArray(mutations)) {
+                        for (const mutation of mutations) {
+                            if (mutation.type !== 'childList' || !mutation.addedNodes) {
+                                continue;
+                            }
+                            for (const node of mutation.addedNodes) {
+                                if (!node || node.nodeType !== 1 || !node.dataset) {
+                                    continue;
+                                }
+                                if (node.dataset.chatMsgDir) {
+                                    animateChatMessageNode(node);
+                                }
+                            }
+                        }
+                    }
+
                     const currentHeight = box.scrollHeight;
                     const contentGrew = currentHeight > this.lastScrollHeight + 4;
                     this.lastScrollHeight = currentHeight;
@@ -45,7 +83,7 @@ export function sonexChatScroll() {
                     }
 
                     if (this.nearBottom) {
-                        this.scrollToBottom(false);
+                        this.scrollToBottom(this.readyForMsgAnim);
                     } else {
                         this.hasUnseenBelow = true;
                     }
@@ -60,6 +98,11 @@ export function sonexChatScroll() {
         },
 
         destroy() {
+            if (this.animReadyTimer) {
+                clearTimeout(this.animReadyTimer);
+                this.animReadyTimer = null;
+            }
+            this.readyForMsgAnim = false;
             if (this.observer) {
                 this.observer.disconnect();
                 this.observer = null;
@@ -473,9 +516,23 @@ export function sonexCopilotChat(config = {}) {
 
 export function sonexSolveSidebar() {
     const STORAGE_KEY = 'sonex_solve_sidebar_collapsed';
+    const initialCollapsed = (() => {
+        if (typeof document !== 'undefined' && document.documentElement?.dataset?.solveSidebarCollapsed === '1') {
+            return true;
+        }
+        try {
+            if (typeof localStorage !== 'undefined') {
+                return localStorage.getItem(STORAGE_KEY) === '1';
+            }
+        } catch (_) {
+            // ignore
+        }
+        return false;
+    })();
 
     return {
-        collapsed: false,
+        collapsed: initialCollapsed,
+        ready: false,
         railHovered: false,
         searchOpen: false,
         mobileOpen: false,
@@ -491,6 +548,22 @@ export function sonexSolveSidebar() {
             } catch (_) {
                 this.collapsed = false;
             }
+            if (typeof document !== 'undefined' && document.documentElement) {
+                if (this.collapsed) {
+                    document.documentElement.dataset.solveSidebarCollapsed = '1';
+                } else {
+                    delete document.documentElement.dataset.solveSidebarCollapsed;
+                }
+            }
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        this.ready = true;
+                    });
+                });
+            } else {
+                this.ready = true;
+            }
         },
 
         _persist() {
@@ -500,6 +573,13 @@ export function sonexSolveSidebar() {
                 }
             } catch (_) {
                 // ignore
+            }
+            if (typeof document !== 'undefined' && document.documentElement) {
+                if (this.collapsed) {
+                    document.documentElement.dataset.solveSidebarCollapsed = '1';
+                } else {
+                    delete document.documentElement.dataset.solveSidebarCollapsed;
+                }
             }
         },
 
