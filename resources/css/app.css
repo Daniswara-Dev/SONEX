@@ -47,11 +47,20 @@
     }
 }
 
-/* Chat E2EE desktop grid with anti-squish resizable & collapsible right panel */
+/* Chat E2EE desktop grid with anti-squish resizable & smoothly collapsible right panel */
 @media (min-width: 1280px) {
     .sonex-chat-grid {
-        grid-template-columns: minmax(230px, 23%) minmax(340px, 1fr) 16px var(--sonex-chat-right-width, 33%);
+        grid-template-columns:
+            minmax(230px, 23%)
+            minmax(340px, 1fr)
+            var(--sonex-chat-divider-width, 16px)
+            var(--sonex-chat-right-track, var(--sonex-chat-right-width, 33%));
         gap: 0;
+        transition: grid-template-columns 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sonex-chat-grid[data-resizing='true'] {
+        transition: none;
     }
 
     .sonex-chat-grid>.sonex-chat-projects {
@@ -59,7 +68,61 @@
     }
 
     .sonex-chat-grid[data-right-panel='closed'] {
-        grid-template-columns: minmax(230px, 23%) minmax(340px, 1fr);
+        --sonex-chat-divider-width: 0px;
+        --sonex-chat-right-track: 0px;
+    }
+
+    .sonex-chat-divider {
+        width: 100%;
+        overflow: hidden;
+        transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sonex-chat-grid[data-right-panel='closed'] .sonex-chat-divider {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .sonex-chat-right-slot {
+        min-width: 0;
+        overflow: hidden;
+        margin-right: -6px;
+        margin-bottom: -6px;
+        padding-right: 6px;
+        padding-bottom: 6px;
+        transition:
+            margin-right 360ms cubic-bezier(0.22, 1, 0.36, 1),
+            padding-right 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sonex-chat-grid[data-right-panel='closed'] .sonex-chat-right-slot {
+        margin-right: 0;
+        padding-right: 0;
+        pointer-events: none;
+    }
+
+    .sonex-chat-right-panel {
+        width: 100%;
+        min-width: 300px;
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+        transition:
+            transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sonex-chat-grid[data-right-panel='closed'] .sonex-chat-right-panel {
+        transform: translate3d(28px, 0, 0) scale(0.985);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sonex-chat-grid,
+    .sonex-chat-divider,
+    .sonex-chat-right-slot,
+    .sonex-chat-right-panel {
+        transition: none !important;
     }
 }
 
@@ -1332,6 +1395,86 @@ html:not(.sonex-js) [data-aos] {
 }
 
 /* ============================================================================
+   Warm Space Neo-Brutalist Route Skeleton Loading (GPU-composited shimmer)
+   ============================================================================ */
+@keyframes sonex-skeleton-shimmer {
+    0% {
+        transform: translate3d(-100%, 0, 0);
+    }
+    100% {
+        transform: translate3d(100%, 0, 0);
+    }
+}
+
+.sonex-skeleton,
+.sonex-skeleton-warm,
+.sonex-skeleton-teal,
+.sonex-skeleton-coral {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+.sonex-skeleton {
+    background-color: #EFE7DA;
+}
+
+.sonex-skeleton-warm {
+    background-color: #F6E9C3;
+}
+
+.sonex-skeleton-teal {
+    background-color: #D7ECE9;
+}
+
+.sonex-skeleton-coral {
+    background-color: #FBDAD3;
+}
+
+.sonex-skeleton::after,
+.sonex-skeleton-warm::after,
+.sonex-skeleton-teal::after,
+.sonex-skeleton-coral::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translate3d(-100%, 0, 0);
+    animation: sonex-skeleton-shimmer 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    pointer-events: none;
+}
+
+.sonex-skeleton::after {
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 251, 244, 0.8) 48%,
+        rgba(255, 245, 214, 0.65) 56%,
+        transparent 100%
+    );
+}
+
+.sonex-skeleton-warm::after,
+.sonex-skeleton-teal::after,
+.sonex-skeleton-coral::after {
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 251, 244, 0.82) 50%,
+        transparent 100%
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sonex-skeleton::after,
+    .sonex-skeleton-warm::after,
+    .sonex-skeleton-teal::after,
+    .sonex-skeleton-coral::after {
+        animation: none;
+        display: none;
+    }
+}
+
+/* ============================================================================
    Post-Login Animated Welcome Screen (matching Login / auth.css identity)
    ============================================================================ */
 
@@ -1673,73 +1816,71 @@ html.sonex-js[data-welcome-screen='active'] .sonex-welcome-overlay {
 
 .sonex-chat-t-drawer-enter {
     transition:
-        opacity 640ms var(--sonex-chat-ease),
-        transform 700ms var(--sonex-chat-spring),
-        filter 520ms var(--sonex-chat-ease);
+        opacity 200ms var(--sonex-chat-ease),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-drawer-leave {
     transition:
-        opacity 440ms var(--sonex-chat-ease-exit),
-        transform 480ms var(--sonex-chat-ease-exit);
+        opacity 150ms var(--sonex-chat-ease-exit),
+        transform 170ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-backdrop-enter {
-    transition: opacity 580ms var(--sonex-chat-ease);
+    transition: opacity 160ms var(--sonex-chat-ease);
 }
 .sonex-chat-t-backdrop-leave {
-    transition: opacity 420ms var(--sonex-chat-ease-exit);
+    transition: opacity 130ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-modal-enter {
     transition:
-        opacity 620ms var(--sonex-chat-ease),
-        transform 680ms var(--sonex-chat-spring),
-        filter 480ms var(--sonex-chat-ease);
+        opacity 180ms var(--sonex-chat-ease),
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-modal-leave {
     transition:
-        opacity 420ms var(--sonex-chat-ease-exit),
-        transform 460ms var(--sonex-chat-ease-exit);
+        opacity 130ms var(--sonex-chat-ease-exit),
+        transform 140ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-menu-backdrop-enter {
-    transition: opacity 380ms var(--sonex-chat-ease);
+    transition: opacity 120ms var(--sonex-chat-ease);
 }
 .sonex-chat-t-menu-backdrop-leave {
-    transition: opacity 280ms var(--sonex-chat-ease-exit);
+    transition: opacity 90ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-menu-enter {
     transition:
-        opacity 450ms var(--sonex-chat-ease),
-        transform 520ms var(--sonex-chat-spring);
+        opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+        transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-menu-leave {
     transition:
-        opacity 320ms var(--sonex-chat-ease-exit),
-        transform 360ms var(--sonex-chat-ease-exit);
+        opacity 110ms var(--sonex-chat-ease-exit),
+        transform 120ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-toast-enter {
     transition:
-        opacity 520ms var(--sonex-chat-ease),
-        transform 600ms var(--sonex-chat-spring);
+        opacity 200ms var(--sonex-chat-ease),
+        transform 240ms var(--sonex-chat-spring);
 }
 .sonex-chat-t-toast-leave {
     transition:
-        opacity 380ms var(--sonex-chat-ease-exit),
-        transform 420ms var(--sonex-chat-ease-exit);
+        opacity 150ms var(--sonex-chat-ease-exit),
+        transform 160ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-btn-enter {
     transition:
-        opacity 420ms var(--sonex-chat-ease),
-        transform 480ms var(--sonex-chat-spring);
+        opacity 200ms var(--sonex-chat-ease),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-btn-leave {
     transition:
-        opacity 300ms var(--sonex-chat-ease-exit),
-        transform 320ms var(--sonex-chat-ease-exit);
+        opacity 130ms var(--sonex-chat-ease-exit),
+        transform 150ms var(--sonex-chat-ease-exit);
 }
 
 /* Smooth button & control micro-interactions scoped strictly to Chat Client */
