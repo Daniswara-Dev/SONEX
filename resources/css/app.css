@@ -566,7 +566,7 @@ html[data-sidebar-pill-pending='1'] [data-sidebar-nav]:not([data-pill-ready='tru
     color: var(--sonex-yellow);
 }
 
-/* Global Solve Side Panel: rigid sheet glide matching reference video (0px closed, zero padding/border glitch) */
+/* Global Solve Side Panel: overlay sheet, slides in from the right without reflowing <main> */
 .sonex-solve-panel {
     padding: 0;
 }
@@ -580,16 +580,14 @@ html[data-sidebar-pill-pending='1'] [data-sidebar-nav]:not([data-pill-ready='tru
     visibility: hidden;
 }
 
-@media (max-width: 1279.98px) {
-    .sonex-solve-panel:not([data-gsap-ready='1']) {
-        transform: translate3d(100%, 0, 0);
-    }
+.sonex-solve-panel:not([data-gsap-ready='1']) {
+    transform: translate3d(100%, 0, 0);
 }
 
 @media (min-width: 1280px) {
     .sonex-solve-panel:not([data-gsap-ready='1']) {
         width: 0;
-        margin-right: 0;
+        transform: none;
     }
 }
 
@@ -1816,13 +1814,34 @@ html.sonex-js[data-welcome-screen='active'] .sonex-welcome-overlay {
 
 .sonex-chat-t-drawer-enter {
     transition:
-        opacity 200ms var(--sonex-chat-ease),
-        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        opacity 280ms var(--sonex-chat-ease),
+        transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-drawer-leave {
     transition:
-        opacity 150ms var(--sonex-chat-ease-exit),
-        transform 170ms var(--sonex-chat-ease-exit);
+        opacity 220ms var(--sonex-chat-ease-exit),
+        transform 260ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+.sonex-chat-t-drawer-enter-start {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+}
+.sonex-chat-t-drawer-enter-end {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+.sonex-chat-t-drawer-leave-start {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+.sonex-chat-t-drawer-leave-end {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+}
+
+/* Leave is instant for drawers that run their own GSAP exit before Alpine hides them. */
+.sonex-chat-t-drawer-leave-instant {
+    transition: none !important;
 }
 
 .sonex-chat-t-backdrop-enter {
