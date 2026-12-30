@@ -73,9 +73,16 @@
                     d.style.setProperty('--sonex-chat-right-width', (cr * 100).toFixed(2) + '%');
                 }
             } catch (_) {}
+            try {
+                var sp = JSON.parse(sessionStorage.getItem('sonex_sidebar_pill_move') || 'null');
+                if (sp && typeof sp.startedAt === 'number' && Date.now() - sp.startedAt < 1600) {
+                    d.dataset.sidebarPillPending = '1';
+                }
+            } catch (_) {}
             window.setTimeout(function () {
                 if (!window.__sonexWorkspaceReady) {
                     delete d.dataset.sidebarTransition;
+                    delete d.dataset.sidebarPillPending;
                     delete d.dataset.workspaceRefresh;
                     d.style.removeProperty('--sonex-page-enter-x');
                     d.dataset.dashboardReady = 'true';
@@ -141,6 +148,7 @@
     @livewireStyles
 </head>
 <body
+    data-no-progress-bar
     class="h-full bg-[#FFFBF4] text-[#1C1B1B]"
     x-data="{
         mobileMenuOpen: false,
@@ -174,14 +182,16 @@
     }"
     @keydown.escape.window="setSolveDrawer(false); userPopoverOpen = false; mobileMenuOpen = false;"
 >
-    {{-- Three.js 3D Space × Neubrutalism Background (persistent singleton canvas behind all workspace UI) --}}
-    <div
-        id="sonex-three-bg"
-        data-sonex-three-bg
-        wire:ignore
-        aria-hidden="true"
-        class="sonex-three-bg pointer-events-none fixed inset-0 z-0 overflow-hidden"
-    ></div>
+    {{-- Three.js 3D Space × Neubrutalism Background (persistent across Alpine.navigate SPA swaps -> zero WebGL blink/reattach) --}}
+    @persist('sonex-three-bg')
+        <div
+            id="sonex-three-bg"
+            data-sonex-three-bg
+            wire:ignore
+            aria-hidden="true"
+            class="sonex-three-bg pointer-events-none fixed inset-0 z-0 overflow-hidden"
+        ></div>
+    @endpersist
 
     <div class="relative z-10 min-h-full overflow-x-clip lg:flex">
         {{-- Mobile Sidebar Overlay --}}
@@ -242,8 +252,15 @@
                     data-sidebar-nav
                     data-lenis-prevent
                     aria-label="Navigasi utama SONEX"
-                    class="flex min-h-0 flex-1 flex-col gap-1.5 px-[11px] py-4 max-lg:overflow-y-auto"
+                    class="relative flex min-h-0 flex-1 flex-col gap-1.5 px-[11px] py-4 max-lg:overflow-y-auto"
                 >
+                    {{-- Sliding GSAP Active Pill (wire:ignore agar morph Livewire tidak pernah mereset posisi transform GSAP) --}}
+                    <span
+                        wire:ignore
+                        data-sidebar-active-pill
+                        aria-hidden="true"
+                        class="sonex-sidebar-active-pill pointer-events-none absolute top-0 right-[11px] left-[11px] z-0 rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] opacity-0 shadow-[2px_2px_0_#FFD56C]"
+                    ></span>
                     @php
                         $navItems = [
                             [
@@ -297,13 +314,14 @@
                     </p>
 
                     @foreach ($navItems as $item)
-                        <div data-sidebar-nav-wrapper class="relative w-full">
+                        <div data-sidebar-nav-wrapper class="relative z-10 w-full">
                             <a
                                 href="{{ route($item['route']) }}"
                                 data-sidebar-nav-item
+                                data-sidebar-route="{{ $item['route'] }}"
                                 aria-label="{{ $item['label'] }}"
-                                @if ($item['active']) aria-current="page" @endif
-                                class="relative flex h-11 w-full items-center rounded-2xl text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ $item['active']
+                                @if ($item['active']) aria-current="page" data-visual-active="true" @endif
+                                class="sonex-sidebar-nav-link relative flex h-11 w-full items-center rounded-2xl text-sm font-bold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ $item['active']
                                     ? 'border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]'
                                     : 'border-2 border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                             >
@@ -366,13 +384,14 @@
                         Pengaturan
                     </p>
 
-                    <div data-sidebar-nav-wrapper class="relative w-full">
+                    <div data-sidebar-nav-wrapper class="relative z-10 w-full">
                         <a
                             href="{{ route('settings.rate-card') }}"
                             data-sidebar-nav-item
+                            data-sidebar-route="settings.rate-card"
                             aria-label="Pricing & Privasi"
-                            @if (request()->routeIs('settings.*')) aria-current="page" @endif
-                            class="relative flex h-11 w-full items-center rounded-2xl text-sm font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ request()->routeIs('settings.*')
+                            @if (request()->routeIs('settings.*')) aria-current="page" data-visual-active="true" @endif
+                            class="sonex-sidebar-nav-link relative flex h-11 w-full items-center rounded-2xl text-sm font-bold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1B1B] {{ request()->routeIs('settings.*')
                                 ? 'border-2 border-[#1C1B1B] bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]'
                                 : 'border-2 border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                         >
