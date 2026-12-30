@@ -27,6 +27,9 @@ export const WELCOME_ENTER_MS = 800;
 export const WELCOME_HOLD_MS = 3200;
 export const WELCOME_EXIT_MS = 800;
 
+// Smart Delayed Route Skeleton threshold (only appears on slow/laggy navigations >220ms)
+export const ROUTE_SKELETON_DELAY_MS = 220;
+
 const SIDEBAR_TRANSITION_MAX_AGE_MS = 10000;
 
 // Exact top-to-bottom order matching the left sidebar rail in layouts/app.blade.php
@@ -50,6 +53,8 @@ let pageShowListenerBound = false;
 let welcomeEventTimer = null;
 let welcomeSafetyTimer = null;
 let welcomeTimeline = null;
+let routeSkeletonTimer = null;
+let routeSkeletonTween = null;
 
 /**
  * Single centralized state-machine controller enforcing strict lifecycle:
@@ -817,6 +822,7 @@ function bindPageShowRecovery() {
         if (!event.persisted) {
             return;
         }
+        hideRouteSkeleton();
         transitionController.reset();
         clearSidebarTransitionFlag(getSessionStorage());
         const main = document.querySelector('[data-sonex-main]');
@@ -824,6 +830,119 @@ function bindPageShowRecovery() {
         document.documentElement.dataset.dashboardReady = 'true';
         document.documentElement.dataset.projectsReady = 'true';
     });
+}
+
+export function resolveRouteSkeletonVariant(urlOrPath) {
+    const pathname = extractPathname(urlOrPath);
+    if (!pathname || pathname === '/' || pathname === '/dashboard') {
+        return 'dashboard';
+    }
+    if (pathname === '/projects') {
+        return 'projects';
+    }
+    if (pathname === '/chat' || pathname.startsWith('/chat/')) {
+        return 'chat';
+    }
+    if (pathname === '/assistant' || pathname.startsWith('/assistant/')) {
+        return 'assistant';
+    }
+    if (pathname === '/approvals' || pathname.startsWith('/approvals/')) {
+        return 'approvals';
+    }
+    return 'generic';
+}
+
+function hideRouteSkeleton() {
+    if (routeSkeletonTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(routeSkeletonTimer);
+        routeSkeletonTimer = null;
+    }
+    if (routeSkeletonTween) {
+        try {
+            routeSkeletonTween.kill();
+        } catch {
+            // Ignore already-killed tween
+        }
+        routeSkeletonTween = null;
+    }
+    if (typeof document === 'undefined') {
+        return;
+    }
+    const overlay = document.querySelector('[data-route-skeleton]');
+    if (!overlay) {
+        return;
+    }
+    gsap.killTweensOf(overlay);
+    overlay.style.display = 'none';
+    overlay.style.opacity = '0';
+    overlay.style.removeProperty('transform');
+    overlay.style.removeProperty('will-change');
+    overlay.setAttribute('aria-hidden', 'true');
+}
+
+function showRouteSkeleton(targetUrl) {
+    if (typeof document === 'undefined') {
+        return;
+    }
+    const overlay = document.querySelector('[data-route-skeleton]');
+    if (!overlay) {
+        return;
+    }
+
+    const variant = resolveRouteSkeletonVariant(targetUrl);
+    const panels = overlay.querySelectorAll('[data-skeleton-variant]');
+    let matched = false;
+    panels.forEach((panel) => {
+        const isMatch = panel.getAttribute('data-skeleton-variant') === variant;
+        panel.classList.toggle('hidden', !isMatch);
+        if (isMatch) {
+            matched = true;
+        }
+    });
+    if (!matched) {
+        overlay.querySelector('[data-skeleton-variant="generic"]')?.classList.remove('hidden');
+    }
+
+    overlay.style.display = 'block';
+    overlay.setAttribute('aria-hidden', 'false');
+
+    const reducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    gsap.killTweensOf(overlay);
+    if (reducedMotion) {
+        overlay.style.opacity = '1';
+        return;
+    }
+
+    routeSkeletonTween = gsap.fromTo(
+        overlay,
+        { opacity: 0, y: 8 },
+        {
+            opacity: 1,
+            y: 0,
+            duration: 0.22,
+            ease: 'power2.out',
+            force3D: true,
+            clearProps: 'transform,willChange',
+        },
+    );
+}
+
+function scheduleRouteSkeleton(targetUrl, runId) {
+    hideRouteSkeleton();
+    if (typeof window === 'undefined') {
+        return;
+    }
+    routeSkeletonTimer = window.setTimeout(() => {
+        routeSkeletonTimer = null;
+        if (transitionController.getRunId() !== runId || transitionController.getState() !== 'exiting') {
+            return;
+        }
+        showRouteSkeleton(targetUrl);
+    }, ROUTE_SKELETON_DELAY_MS);
 }
 
 function performSpaOrFullNavigate(targetUrl) {
@@ -856,6 +975,9 @@ function bindSidebarPageTransitions() {
     if (!navigatingListenerBound) {
         navigatingListenerBound = true;
         document.addEventListener('livewire:navigating', (event) => {
+            // HTML response has arrived — cancel/hide route skeleton BEFORE Livewire snapshots outgoing DOM for history
+            hideRouteSkeleton();
+
             const docEl = document.documentElement;
             const htmlSnapshot = captureHtmlRuntimeState(docEl);
             const reducedMotion =
@@ -1049,6 +1171,9 @@ function bindSidebarPageTransitions() {
         }
         transitionController.setTimeline(exitTl);
 
+        // Schedule smart delayed skeleton overlay (only renders if target route takes >220ms)
+        scheduleRouteSkeleton(targetUrl, runId);
+
         // Trigger SPA swap at ~120ms when exit is >95% faded so local responses land cleanly at opacity: 0
         const handoffId = window.setTimeout(() => {
             if (transitionController.getRunId() !== runId) {
@@ -1061,11 +1186,12 @@ function bindSidebarPageTransitions() {
         // Failsafe recovery if navigation is aborted or network fails
         const failsafeId = window.setTimeout(() => {
             if (transitionController.getRunId() === runId && transitionController.getState() === 'exiting') {
+                hideRouteSkeleton();
                 window.__sonexThreeBg?.resume?.();
                 transitionController.reset();
                 restoreMainElement(main);
             }
-        }, 2000);
+        }, 8000);
         transitionController.setFailsafeTimer(failsafeId);
     });
 }
@@ -1421,6 +1547,7 @@ function playWelcomeScreenSequence({
 }
 
 export function cleanupWorkspaceMotion() {
+    hideRouteSkeleton();
     if (welcomeEventTimer) {
         window.clearTimeout(welcomeEventTimer);
         welcomeEventTimer = null;
