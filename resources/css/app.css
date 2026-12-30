@@ -459,6 +459,50 @@
         transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Sliding GSAP active indicator pill behind left sidebar links (eliminates abrupt black snap during navigation) */
+.sonex-sidebar-active-pill {
+    will-change: transform, height;
+}
+
+.sonex-sidebar-nav-link [data-sidebar-icon] {
+    transition: color 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Pre-paint guard: avoid 1-frame static black flash on destination link while sliding pill resumes */
+html[data-sidebar-pill-pending='1'] [data-sidebar-nav]:not([data-pill-ready='true']) .sonex-sidebar-nav-link[aria-current='page'] {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+[data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+[data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link:not([data-visual-active='true']) {
+    color: #4D4844;
+}
+
+[data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link:not([data-visual-active='true']) [data-sidebar-icon] {
+    color: currentColor;
+}
+
+[data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link:not([data-visual-active='true']):hover {
+    background-color: var(--sonex-yellow-soft);
+    border-color: var(--sonex-ink);
+    color: var(--sonex-ink);
+}
+
+[data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link[data-visual-active='true'] {
+    color: var(--sonex-cream);
+}
+
+[data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link[data-visual-active='true'] [data-sidebar-icon] {
+    color: var(--sonex-yellow);
+}
+
 /* Global Solve Side Panel: rigid sheet glide matching reference video (0px closed, zero padding/border glitch) */
 .sonex-solve-panel {
     padding: 0;
