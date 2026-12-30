@@ -376,20 +376,31 @@ export function initChatMotion() {
         if (trigger) {
             const targetName = trigger.dataset.chatStaggerTrigger;
             requestAnimationFrame(() => {
-                setTimeout(() => {
-                    const container = scope.querySelector(`[data-chat-stagger-container="${targetName}"]`);
-                    if (container && container.offsetParent !== null) {
-                        const items = container.querySelectorAll('[data-chat-stagger-item]');
-                        animateStaggerItems(items, {
-                            fromX: targetName === 'security' ? 0 : -10,
-                            fromY: targetName === 'security' ? 10 : 8,
-                            fromScale: 0.96,
-                            duration: 0.38,
-                            delay: 0.06,
-                            staggerStep: 0.048,
-                        });
-                    }
-                }, 40);
+                const container = scope.querySelector(`[data-chat-stagger-container="${targetName}"]`);
+                if (!container) {
+                    return;
+                }
+                const items = container.querySelectorAll('[data-chat-stagger-item]');
+                const isClosing =
+                    trigger.getAttribute('aria-expanded') === 'false' ||
+                    container.dataset.open === 'false' ||
+                    container.classList.contains('sonex-chat-t-drawer-leave') ||
+                    container.classList.contains('sonex-chat-t-menu-leave');
+
+                if (isClosing || container.offsetParent === null) {
+                    gsap.killTweensOf(items);
+                    gsap.set(items, { clearProps: 'transform,opacity,visibility' });
+                    return;
+                }
+
+                animateStaggerItems(items, {
+                    fromX: targetName === 'security' ? 0 : -8,
+                    fromY: targetName === 'security' ? 8 : 6,
+                    fromScale: 0.97,
+                    duration: 0.22,
+                    delay: 0.01,
+                    staggerStep: 0.028,
+                });
             });
         }
     };
@@ -435,26 +446,24 @@ export function initChatMotion() {
         });
     }
 
-    window.sonexStaggerChatContainer = (name, { fromX = -8, fromY = 10, delay = 0.08, stagger: st = 0.048 } = {}) => {
+    window.sonexStaggerChatContainer = (name, { fromX = -6, fromY = 8, delay = 0.02, stagger: st = 0.03 } = {}) => {
         if (prefersReducedMotion()) {
             return;
         }
         requestAnimationFrame(() => {
-            setTimeout(() => {
-                const container = document.querySelector(`[data-chat-stagger-container="${name}"]`);
-                if (!container) {
-                    return;
-                }
-                const items = container.querySelectorAll('[data-chat-stagger-item]');
-                animateStaggerItems(items, {
-                    fromX,
-                    fromY,
-                    fromScale: 0.96,
-                    duration: 0.42,
-                    delay,
-                    staggerStep: st,
-                });
-            }, 32);
+            const container = document.querySelector(`[data-chat-stagger-container="${name}"]`);
+            if (!container) {
+                return;
+            }
+            const items = container.querySelectorAll('[data-chat-stagger-item]');
+            animateStaggerItems(items, {
+                fromX,
+                fromY,
+                fromScale: 0.97,
+                duration: 0.24,
+                delay,
+                staggerStep: st,
+            });
         });
     };
 
