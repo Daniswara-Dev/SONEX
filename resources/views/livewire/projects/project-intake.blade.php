@@ -1,7 +1,7 @@
 <div data-sonex-projects="intake" class="mx-auto max-w-5xl space-y-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div class="min-w-0">
-            <span data-gsap-hero-item data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
+            <span data-projects-hero-pill data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                 Modul 1 · Smart Brief Audit
             </span>
             <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
@@ -11,17 +11,17 @@
             </p>
         </div>
 
-        <a
-            href="{{ route('projects.index') }}"
-            data-gsap-hero-item
-            data-projects-reveal
-            class="neo-btn inline-flex shrink-0 items-center gap-2 self-start rounded-2xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6] sm:self-end"
-        >
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            <span>Kembali ke Proyek</span>
-        </a>
+        <div data-projects-hero-cta data-projects-reveal class="shrink-0 self-start sm:self-end">
+            <a
+                href="{{ route('projects.index') }}"
+                class="neo-btn inline-flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+            >
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                </svg>
+                <span>Kembali ke Proyek</span>
+            </a>
+        </div>
     </div>
 
     <x-toast />
