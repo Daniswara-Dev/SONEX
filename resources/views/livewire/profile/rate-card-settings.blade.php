@@ -11,7 +11,7 @@
 
     <x-toast />
 
-    <form wire:submit="save" class="neo-card space-y-6 rounded-3xl p-5 sm:p-7">
+    <form wire:submit="save" class="neo-card space-y-6 rounded-3xl p-5 [contain:layout_style] sm:p-7">
         {{-- Profil Dasar --}}
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
