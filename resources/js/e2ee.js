@@ -518,14 +518,18 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
         pendingOutgoingQueue: [], // [{ clientId, text, attachment, replyTo, stage, progress }]
         uploadProgress: 0,
         lightboxImage: null, // { url, name }
+        _lastLightboxImage: null,
         selectedMessageIds: [],
         analyzingAi: false,
         copiedLink: false,
         lastState: initialState,
         contextMenu: null,
         infoModal: null,
+        _lastInfoModal: null,
         deleteModal: null, // { id, canDeleteForEveryone, isDeletedForEveryone, senderName }
+        _lastDeleteModal: null,
         undoToast: null, // { messageId, scope, label, remainingSeconds }
+        _lastUndoToast: null,
         undoingDelete: false,
         replyingTo: null,
         editingMessage: null,
@@ -1112,6 +1116,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
             const info = this.attachmentInfo(msgId);
             if (info?.url) {
                 this.lightboxImage = { url: info.url, name: info.name, msgId };
+                this._lastLightboxImage = this.lightboxImage;
             }
         },
 
@@ -1170,9 +1175,6 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 x,
                 y,
             };
-            if (typeof window !== 'undefined' && typeof window.sonexStaggerChatContainer === 'function') {
-                window.sonexStaggerChatContainer('context-menu', { fromX: -10, fromY: 8, delay: 0.06, stagger: 0.045 });
-            }
         },
 
         closeMessageMenu() {
@@ -1221,9 +1223,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 ...item,
                 preview: this.displaySummary(item.id),
             };
-            if (typeof window !== 'undefined' && typeof window.sonexStaggerChatContainer === 'function') {
-                window.sonexStaggerChatContainer('info-modal', { fromX: 0, fromY: 14, delay: 0.08, stagger: 0.055 });
-            }
+            this._lastInfoModal = this.infoModal;
         },
 
         closeMessageInfo() {
@@ -1288,9 +1288,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                 isDeletedForEveryone: Boolean(item.isDeletedForEveryone),
                 senderName: item.senderName || '',
             };
-            if (typeof window !== 'undefined' && typeof window.sonexStaggerChatContainer === 'function') {
-                window.sonexStaggerChatContainer('delete-modal', { fromX: 0, fromY: 14, delay: 0.08, stagger: 0.05 });
-            }
+            this._lastDeleteModal = this.deleteModal;
         },
 
         closeDeleteModal() {
@@ -1387,6 +1385,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                             : 'Pesan dihapus untuk saya',
                         remainingSeconds: totalSeconds,
                     };
+                    this._lastUndoToast = this.undoToast;
 
                     const expiresAt = Date.now() + undoDurationMs;
                     this._undoTickInterval = setInterval(() => {
@@ -1396,6 +1395,7 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                         }
                         const left = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
                         this.undoToast = { ...this.undoToast, remainingSeconds: left };
+                        this._lastUndoToast = this.undoToast;
                     }, 250);
 
                     this._undoTimer = setTimeout(() => {
