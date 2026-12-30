@@ -22,7 +22,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Throwable;
 
-#[Title('Chat Klien E2EE')]
+#[Title('Chat Klien')]
 class ProjectChatWorkspace extends Component
 {
     #[Url(as: 'project')]
