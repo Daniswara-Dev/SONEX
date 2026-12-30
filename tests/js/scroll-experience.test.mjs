@@ -58,6 +58,22 @@ test('shouldPreventLenisScroll protects internal scroll containers, modals, draw
     assert.equal(shouldPreventLenisScroll(makeNode(['.sonex-solve-panel'])), true);
     assert.equal(shouldPreventLenisScroll(makeNode(['.sonex-ai-avatar'])), true);
     assert.equal(shouldPreventLenisScroll(makeNode(['textarea'])), true);
+    assert.equal(
+        shouldPreventLenisScroll({
+            nodeType: 1,
+            closest: () => ({ tagName: 'SELECT', multiple: false, size: 0 }),
+            parentElement: null,
+        }),
+        false,
+    );
+    assert.equal(
+        shouldPreventLenisScroll({
+            nodeType: 1,
+            closest: () => ({ tagName: 'SELECT', multiple: true, size: 4 }),
+            parentElement: null,
+        }),
+        true,
+    );
     assert.equal(shouldPreventLenisScroll(makeNode([])), false);
     assert.equal(shouldPreventLenisScroll(null), false);
 });
