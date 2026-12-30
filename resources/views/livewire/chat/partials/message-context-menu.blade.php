@@ -1,14 +1,8 @@
 {{-- Seluruh overlay interaksi chat di-isolate dengan wire:ignore agar polling 4 detik Livewire tidak mengganggu state/modal Alpine --}}
 <div wire:ignore>
-    {{-- Context Menu Pesan Chat (Klik Kanan Desktop / Tahan di HP) --}}
+    {{-- Context Menu Pesan Chat (Klik Kanan Desktop / Tahan di HP — tampil instan tanpa animasi) --}}
     <div
         x-show="contextMenu !== null"
-        x-transition:enter="sonex-chat-t-menu-backdrop-enter"
-        x-transition:enter-start="opacity-0"
-        x-transition:enter-end="opacity-100"
-        x-transition:leave="sonex-chat-t-menu-backdrop-leave"
-        x-transition:leave-start="opacity-100"
-        x-transition:leave-end="opacity-0"
         @click="closeMessageMenu()"
         @contextmenu.prevent="closeMessageMenu()"
         @keydown.escape.window="closeMessageMenu(); closeMessageInfo(); closeDeleteModal(); closeLightbox(); closeAttachMenu();"
@@ -16,19 +10,11 @@
         class="fixed inset-0 z-50"
     >
         <div
-            x-show="contextMenu !== null"
-            data-chat-stagger-container="context-menu"
-            x-transition:enter="sonex-chat-t-menu-enter"
-            x-transition:enter-start="opacity-0 scale-[0.92] -translate-y-3.5"
-            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-            x-transition:leave="sonex-chat-t-menu-leave"
-            x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-            x-transition:leave-end="opacity-0 scale-[0.94] -translate-y-2.5"
             @click.stop
             :style="contextMenu ? `left: ${contextMenu.x}px; top: ${contextMenu.y}px;` : ''"
             role="menu"
             aria-label="Aksi pesan chat"
-            class="origin-top fixed w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
+            class="fixed w-48 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] p-1.5 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]"
         >
             <div x-show="contextMenu && !contextMenu.isDeletedForEveryone">
                 <button
@@ -105,24 +91,22 @@
     >
         <div
             x-show="deleteModal !== null"
-            data-chat-stagger-container="delete-modal"
             x-transition:enter="sonex-chat-t-modal-enter"
-            x-transition:enter-start="opacity-0 scale-[0.93] translate-y-7 blur-[2px]"
-            x-transition:enter-end="opacity-100 scale-100 translate-y-0 blur-0"
+            x-transition:enter-start="opacity-0 scale-[0.95] translate-y-3"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
             x-transition:leave="sonex-chat-t-modal-leave"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-            x-transition:leave-end="opacity-0 scale-[0.95] translate-y-5"
+            x-transition:leave-end="opacity-0 scale-[0.96] translate-y-2"
             @click.stop
             role="dialog"
             aria-modal="true"
             aria-label="Hapus pesan"
             class="w-full max-w-xs overflow-hidden rounded-3xl border-2 border-[#1C1B1B] bg-white p-5 shadow-[6px_6px_0_#1C1B1B]"
         >
-            <h3 data-chat-stagger-item class="text-sm font-black text-[#1C1B1B]">Hapus pesan?</h3>
+            <h3 class="text-sm font-black text-[#1C1B1B]">Hapus pesan?</h3>
             <p
-                data-chat-stagger-item
                 class="mt-1.5 text-xs font-medium leading-relaxed text-[#77716C]"
-                x-text="deleteModal?.canDeleteForEveryone
+                x-text="(deleteModal || _lastDeleteModal)?.canDeleteForEveryone
                     ? 'Pilih apakah pesan ini dihapus untuk semua orang di ruang chat atau hanya untuk Anda.'
                     : 'Pesan ini hanya akan dihapus dari tampilan chat Anda.'"
             ></p>
@@ -130,8 +114,7 @@
             <div class="mt-4 flex flex-col gap-2">
                 <button
                     type="button"
-                    data-chat-stagger-item
-                    x-show="deleteModal?.canDeleteForEveryone"
+                    x-show="(deleteModal || _lastDeleteModal)?.canDeleteForEveryone"
                     @click="executeDeleteMessage('everyone')"
                     :disabled="deletingMessageId !== null"
                     class="neo-btn w-full rounded-xl bg-[#FF7E67] px-3.5 py-2.5 text-xs font-black text-[#1C1B1B] disabled:opacity-50"
@@ -141,7 +124,6 @@
 
                 <button
                     type="button"
-                    data-chat-stagger-item
                     @click="executeDeleteMessage('me')"
                     :disabled="deletingMessageId !== null"
                     class="neo-btn w-full rounded-xl bg-[#FFF5D6] px-3.5 py-2.5 text-xs font-extrabold text-[#1C1B1B] disabled:opacity-50"
@@ -151,7 +133,6 @@
 
                 <button
                     type="button"
-                    data-chat-stagger-item
                     @click="closeDeleteModal()"
                     class="w-full rounded-xl px-3.5 py-2 text-xs font-bold text-[#77716C] transition hover:bg-[#FFFBF4] hover:text-[#1C1B1B]"
                 >
@@ -177,10 +158,10 @@
     >
         <div class="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#1C1B1B] px-4 py-3 text-xs text-[#FFFBF4] shadow-[4px_4px_0_#FFD56C]">
             <div class="flex min-w-0 items-center gap-2">
-                <span class="truncate font-bold text-[#FFFBF4]" x-text="undoToast?.label || ''"></span>
+                <span class="truncate font-bold text-[#FFFBF4]" x-text="(undoToast || _lastUndoToast)?.label || ''"></span>
                 <span
                     class="shrink-0 rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#FFD56C] tabular-nums"
-                    x-text="(undoToast?.remainingSeconds ?? 0) + 'd'"
+                    x-text="((undoToast || _lastUndoToast)?.remainingSeconds ?? 0) + 'd'"
                 ></span>
             </div>
             <div class="flex shrink-0 items-center gap-2">
@@ -219,13 +200,12 @@
     >
         <div
             x-show="infoModal !== null"
-            data-chat-stagger-container="info-modal"
             x-transition:enter="sonex-chat-t-modal-enter"
-            x-transition:enter-start="opacity-0 scale-[0.93] translate-y-7 blur-[2px]"
-            x-transition:enter-end="opacity-100 scale-100 translate-y-0 blur-0"
+            x-transition:enter-start="opacity-0 scale-[0.95] translate-y-3"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0"
             x-transition:leave="sonex-chat-t-modal-leave"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-            x-transition:leave-end="opacity-0 scale-[0.95] translate-y-5"
+            x-transition:leave-end="opacity-0 scale-[0.96] translate-y-2"
             @click.stop
             role="dialog"
             aria-modal="true"
@@ -233,7 +213,7 @@
             class="w-full max-w-sm overflow-hidden rounded-3xl border-2 border-[#1C1B1B] bg-white shadow-[6px_6px_0_#1C1B1B]"
         >
             {{-- Header --}}
-            <div data-chat-stagger-item class="flex items-center gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3.5">
+            <div class="flex items-center gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3.5">
                 <button
                     type="button"
                     @click="closeMessageInfo()"
@@ -249,18 +229,18 @@
 
             <div>
                 {{-- Preview Bubble Pesan --}}
-                <div data-chat-stagger-item class="border-b-2 border-[#1C1B1B]/12 bg-[#FFFBF4] px-4 py-4">
-                    <div class="flex" :class="infoModal?.isOwn ? 'justify-end' : 'justify-start'">
+                <div class="border-b-2 border-[#1C1B1B]/12 bg-[#FFFBF4] px-4 py-4">
+                    <div class="flex" :class="(infoModal || _lastInfoModal)?.isOwn ? 'justify-end' : 'justify-start'">
                         <div
                             class="max-w-[85%] rounded-2xl border-2 border-[#1C1B1B] px-3.5 py-2"
-                            :class="infoModal?.isOwn ? 'rounded-tr-sm bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]' : 'rounded-tl-sm bg-white text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]'"
+                            :class="(infoModal || _lastInfoModal)?.isOwn ? 'rounded-tr-sm bg-[#1C1B1B] text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C]' : 'rounded-tl-sm bg-white text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]'"
                         >
-                            <p class="max-h-28 overflow-y-auto text-xs leading-relaxed whitespace-pre-wrap break-words" x-text="infoModal?.preview || ''"></p>
+                            <p class="max-h-28 overflow-y-auto text-xs leading-relaxed whitespace-pre-wrap break-words" x-text="(infoModal || _lastInfoModal)?.preview || ''"></p>
                             <div class="mt-1 flex items-center justify-end gap-1 text-[10px] text-zinc-400 tabular-nums">
-                                <span x-text="infoModal?.sentTime || ''"></span>
+                                <span x-text="(infoModal || _lastInfoModal)?.sentTime || ''"></span>
                                 <span
-                                    x-show="infoModal?.isOwn"
-                                    :class="infoModal?.isRead ? 'text-sky-400' : 'text-zinc-400'"
+                                    x-show="(infoModal || _lastInfoModal)?.isOwn"
+                                    :class="(infoModal || _lastInfoModal)?.isRead ? 'text-sky-400' : 'text-zinc-400'"
                                 >
                                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M2 12.5l4 4L15 7.5" />
@@ -274,7 +254,7 @@
 
                 {{-- Status Dibaca & Tersampaikan --}}
                 <div class="space-y-4 px-5 py-4 text-xs">
-                    <div data-chat-stagger-item>
+                    <div>
                         <div class="flex items-center gap-2 font-medium text-zinc-900">
                             <svg class="h-4 w-4 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2 12.5l4 4L15 7.5" />
@@ -282,10 +262,10 @@
                             </svg>
                             <span>Dibaca</span>
                         </div>
-                        <p class="mt-1 text-zinc-500" x-text="infoModal?.readAt || '-'"></p>
+                        <p class="mt-1 text-zinc-500" x-text="(infoModal || _lastInfoModal)?.readAt || '-'"></p>
                     </div>
 
-                    <div data-chat-stagger-item>
+                    <div>
                         <div class="flex items-center gap-2 font-medium text-zinc-900">
                             <svg class="h-4 w-4 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2 12.5l4 4L15 7.5" />
@@ -293,12 +273,12 @@
                             </svg>
                             <span>Tersampaikan</span>
                         </div>
-                        <p class="mt-1 text-zinc-500" x-text="infoModal?.deliveredAt || '-'"></p>
+                        <p class="mt-1 text-zinc-500" x-text="(infoModal || _lastInfoModal)?.deliveredAt || '-'"></p>
                     </div>
 
-                    <div data-chat-stagger-item x-show="Boolean(infoModal?.editedAt)" class="border-t border-zinc-100 pt-3">
+                    <div x-show="Boolean((infoModal || _lastInfoModal)?.editedAt)" class="border-t border-zinc-100 pt-3">
                         <p class="font-medium text-zinc-700">Diedit</p>
-                        <p class="mt-0.5 text-zinc-500" x-text="infoModal?.editedAt || ''"></p>
+                        <p class="mt-0.5 text-zinc-500" x-text="(infoModal || _lastInfoModal)?.editedAt || ''"></p>
                     </div>
                 </div>
             </div>
@@ -321,16 +301,16 @@
         <div
             x-show="lightboxImage !== null"
             x-transition:enter="sonex-chat-t-modal-enter"
-            x-transition:enter-start="opacity-0 scale-[0.9] translate-y-6"
+            x-transition:enter-start="opacity-0 scale-[0.95] translate-y-3"
             x-transition:enter-end="opacity-100 scale-100 translate-y-0"
             x-transition:leave="sonex-chat-t-modal-leave"
             x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-            x-transition:leave-end="opacity-0 scale-[0.92] translate-y-5"
+            x-transition:leave-end="opacity-0 scale-[0.96] translate-y-2"
             @click.stop
             class="relative flex max-h-[90vh] max-w-4xl flex-col items-center gap-3"
         >
             <div class="flex w-full items-center justify-between gap-4 text-xs text-white">
-                <span class="truncate font-medium" x-text="lightboxImage?.name || ''"></span>
+                <span class="truncate font-medium" x-text="(lightboxImage || _lastLightboxImage)?.name || ''"></span>
                 <div class="flex shrink-0 items-center gap-2">
                     <button
                         type="button"
@@ -350,8 +330,8 @@
                 </div>
             </div>
             <img
-                :src="lightboxImage?.url || ''"
-                :alt="lightboxImage?.name || ''"
+                :src="(lightboxImage || _lastLightboxImage)?.url || ''"
+                :alt="(lightboxImage || _lastLightboxImage)?.name || ''"
                 class="max-h-[82vh] max-w-full rounded-2xl object-contain shadow-2xl"
             >
         </div>
