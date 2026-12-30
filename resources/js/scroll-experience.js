@@ -468,7 +468,7 @@ export function initScrollTriggerCardGroups(main, { isNavigation = false } = {})
                     autoAlpha: 1,
                     duration: 0.5,
                     stagger: 0.055,
-                    delay: (isNavigation ? 0.12 : 0.03) + Math.min(groupIndex, 2) * 0.06,
+                    delay: (isNavigation ? 0.02 : 0.03) + Math.min(groupIndex, 2) * 0.06,
                     ease: CARD_SCROLL_CONFIG.ease,
                     paused: true,
                     clearProps: 'transform,opacity,visibility',
@@ -669,7 +669,13 @@ function bindWorkspaceDustParallaxTrigger(main) {
     syncFromDom(activeDustScrollTrigger.progress, { forceMeasure: true });
 }
 
+let initialNavSetupRafId = null;
+
 export function cleanupScrollExperienceForNavigation() {
+    if (initialNavSetupRafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(initialNavSetupRafId);
+        initialNavSetupRafId = null;
+    }
     if (refreshDebounceTimer) {
         window.clearTimeout(refreshDebounceTimer);
         refreshDebounceTimer = null;
@@ -718,16 +724,38 @@ export function initScrollExperience({ isNavigation = false } = {}) {
     if (isNavigation) {
         if (lenis) {
             lenis.scrollTo(0, { immediate: true });
-            lenis.resize();
         }
         window.__sonexThreeBg?.resetScrollState?.();
     }
 
-    // 2. Bind single main-workspace ScrollTrigger for Three.js 3-layer cosmic dust parallax
-    bindWorkspaceDustParallaxTrigger(main);
-
-    // 3. Bind per-group GSAP ScrollTrigger staggered card animations for current route
+    // 2. Bind per-group GSAP ScrollTrigger staggered card animations for current route
     initScrollTriggerCardGroups(main, { isNavigation });
+
+    // 3. Defer layout-measuring setup (dust ScrollTrigger, ResizeObserver, Lenis resize, AOS)
+    // off frame 0 during SPA navigations so the route entrance never stalls or drops frames.
+    const runDeferredScrollSetup = () => {
+        if (!main.isConnected) {
+            return;
+        }
+        if (isNavigation && lenis) {
+            lenis.resize();
+        }
+        bindWorkspaceDustParallaxTrigger(main);
+        observeMainLayoutHeight(main);
+    };
+
+    if (initialNavSetupRafId !== null) {
+        window.cancelAnimationFrame(initialNavSetupRafId);
+        initialNavSetupRafId = null;
+    }
+    if (isNavigation && typeof window.requestAnimationFrame === 'function') {
+        initialNavSetupRafId = window.requestAnimationFrame(() => {
+            initialNavSetupRafId = null;
+            runDeferredScrollSetup();
+        });
+    } else {
+        runDeferredScrollSetup();
+    }
 
     // 4. Initialize / refresh AOS section Fade Up on the next paint frame so route enter never stalls on frame 0
     if (initialAosRafId !== null) {
@@ -742,9 +770,6 @@ export function initScrollExperience({ isNavigation = false } = {}) {
     } else {
         initAosWorkspace();
     }
-
-    // 5. Observe dynamic height changes (charts, Livewire lists, accordions, modals)
-    observeMainLayoutHeight(main);
 
     // 5. Bind Livewire & window lifecycle hooks ONCE
     if (!hooksBound) {
@@ -784,6 +809,13 @@ export function initScrollExperience({ isNavigation = false } = {}) {
     window.__sonexScrollExperience = {
         getLenis: () => lenisInstance,
         refresh: () => scheduleDynamicScrollRefresh(60),
+        scrollToTop: () => {
+            if (lenisInstance) {
+                lenisInstance.scrollTo(0, { duration: 0.65 });
+            } else if (typeof window !== 'undefined') {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        },
     };
 }
 
