@@ -96,7 +96,21 @@ export function createChatSplitPaneController(options = {}) {
             if (!grid) return;
 
             if (typeof ResizeObserver === 'function') {
-                this._resizeObserver = new ResizeObserver(() => this.syncLayout());
+                this._resizeObserver = new ResizeObserver((entries) => {
+                    const next = entries?.[0]?.contentRect?.width ?? 0;
+                    if (Math.abs(next - (this._observedWidth ?? -1)) < 0.5) {
+                        return;
+                    }
+                    this._observedWidth = next;
+
+                    if (this._syncRaf) {
+                        return;
+                    }
+                    this._syncRaf = (globalTarget?.requestAnimationFrame ?? requestAnimationFrame)(() => {
+                        this._syncRaf = 0;
+                        this.syncLayout();
+                    });
+                });
                 this._resizeObserver.observe(grid);
             } else if (globalTarget?.addEventListener) {
                 this._onWindowResize = () => this.syncLayout();
