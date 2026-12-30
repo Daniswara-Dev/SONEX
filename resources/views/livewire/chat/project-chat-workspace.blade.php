@@ -118,8 +118,8 @@
                 >
                     {{-- Header Ruang Chat + Kontrol Link & Perangkat --}}
                     <div x-data="{ showSecurity: false }" class="border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div data-chat-header-item class="min-w-0">
+                        <div class="flex flex-nowrap items-center justify-between gap-2">
+                            <div data-chat-header-item class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2">
                                     <a href="{{ route('projects.show', $activeProject) }}" class="truncate text-sm font-black tracking-tight text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C]">
                                         {{ $activeProject->title }}
@@ -139,12 +139,12 @@
                                 </p>
                             </div>
 
-                            <div data-chat-header-item class="flex flex-wrap items-center gap-1.5">
+                            <div data-chat-header-item class="flex shrink-0 flex-nowrap items-center gap-1.5">
                                 @if ($portalUrl)
                                     <button
                                         type="button"
                                         @click="copyPortalUrl(@js($portalUrl))"
-                                        class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                                        class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                     >
                                         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
@@ -157,7 +157,7 @@
                                         wire:click="sendClientPortalInvitation"
                                         wire:loading.attr="disabled"
                                         wire:target="sendClientPortalInvitation"
-                                        class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#E5F4F2] px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#60B2AB] disabled:opacity-60"
+                                        class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#E5F4F2] px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#60B2AB] disabled:opacity-60"
                                         title="Kirim link undangan ke email klien"
                                     >
                                         <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
@@ -173,7 +173,7 @@
                                     @click="showSecurity = !showSecurity"
                                     data-chat-stagger-trigger="security"
                                     :aria-expanded="showSecurity ? 'true' : 'false'"
-                                    class="neo-btn inline-flex items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                                    class="neo-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                     title="Kelola akses perangkat klien"
                                 >
                                     <span>Keamanan</span>
@@ -182,16 +182,11 @@
 
                                 <button
                                     type="button"
-                                    x-show="!rightPanelOpen"
-                                    x-transition:enter="sonex-chat-t-btn-enter"
-                                    x-transition:enter-start="opacity-0 scale-90 translate-x-3"
-                                    x-transition:enter-end="opacity-100 scale-100 translate-x-0"
-                                    x-transition:leave="sonex-chat-t-btn-leave"
-                                    x-transition:leave-start="opacity-100 scale-100 translate-x-0"
-                                    x-transition:leave-end="opacity-0 scale-90 translate-x-3"
                                     @click="openRightPanel()"
-                                    style="display: none;"
-                                    class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#1C1B1B] px-2.5 py-1.5 text-[11px] font-black text-[#FFD56C]"
+                                    :aria-hidden="rightPanelOpen ? 'true' : 'false'"
+                                    :tabindex="rightPanelOpen ? -1 : 0"
+                                    :class="rightPanelOpen ? 'invisible' : 'visible'"
+                                    class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1C1B1B] px-2.5 py-1.5 text-[11px] font-black text-[#FFD56C]"
                                     title="Buka kembali panel Tanya Solve, Scope Radar & Progres"
                                 >
                                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -205,16 +200,16 @@
                         {{-- Panel Keamanan Portal & Perangkat Klien --}}
                         <div
                             x-show="showSecurity"
+                            x-cloak
                             data-chat-stagger-container="security"
                             :data-open="showSecurity ? 'true' : 'false'"
                             x-transition:enter="sonex-chat-t-drawer-enter"
-                            x-transition:enter-start="opacity-0 -translate-y-2.5 scale-[0.98]"
-                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave="sonex-chat-t-drawer-leave"
-                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave-end="opacity-0 -translate-y-2.5 scale-[0.98]"
+                            x-transition:enter-start="sonex-chat-t-drawer-enter-start"
+                            x-transition:enter-end="sonex-chat-t-drawer-enter-end"
+                            x-transition:leave="sonex-chat-t-drawer-leave-instant"
+                            x-transition:leave-start="sonex-chat-t-drawer-leave-instant"
+                            x-transition:leave-end="sonex-chat-t-drawer-leave-instant"
                             class="mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
-                            style="display: none;"
                         >
                             <div data-chat-stagger-item class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
@@ -761,25 +756,28 @@
                 >
                     {{-- Tab Navigation + Tombol Sembunyikan ke Kanan --}}
                     <div class="flex items-center gap-1 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-1.5">
-                        <div class="grid min-w-0 flex-1 grid-cols-3 gap-1">
+                        <div class="grid min-w-0 flex-1 grid-cols-3 gap-1 [&>button]:min-w-0 [&>button]:truncate [&>button]:whitespace-nowrap">
                             <button
                                 type="button"
                                 wire:click="setRightTab('copilot')"
-                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-xs font-black {{ $rightTab === 'copilot' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
+                                title="Tanya Solve"
+                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-[11px] font-black leading-tight {{ $rightTab === 'copilot' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
                             >
                                 Tanya Solve
                             </button>
                             <button
                                 type="button"
                                 wire:click="setRightTab('radar')"
-                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-xs font-black {{ $rightTab === 'radar' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
+                                title="Scope Radar"
+                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-[11px] font-black leading-tight {{ $rightTab === 'radar' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
                             >
                                 Scope Radar
                             </button>
                             <button
                                 type="button"
                                 wire:click="setRightTab('baseline')"
-                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-xs font-black {{ $rightTab === 'baseline' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
+                                title="Progres & Trace"
+                                class="sonex-chat-tab-btn rounded-xl border-2 px-2 py-2 text-[11px] font-black leading-tight {{ $rightTab === 'baseline' ? 'border-[#1C1B1B] bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#1C1B1B]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B]/25 hover:bg-white hover:text-[#1C1B1B]' }}"
                             >
                                 Progres &amp; Trace
                             </button>
