@@ -756,7 +756,13 @@ function bindDynamicObserver() {
     });
 }
 
+let deferredInitTimer = null;
+
 export function cleanupMotionSystem() {
+    if (deferredInitTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(deferredInitTimer);
+        deferredInitTimer = null;
+    }
     if (rebindRafId !== null && typeof window !== 'undefined') {
         window.cancelAnimationFrame(rebindRafId);
         rebindRafId = null;
@@ -810,7 +816,14 @@ export function initMotionSystem() {
             cleanupMotionSystem();
         });
         document.addEventListener('livewire:navigated', () => {
-            initMotionSystem();
+            // Defer non-critical hover/badge/observer scan off frame 0-2 so SPA entrance stays locked at 60fps
+            if (deferredInitTimer !== null) {
+                window.clearTimeout(deferredInitTimer);
+            }
+            deferredInitTimer = window.setTimeout(() => {
+                deferredInitTimer = null;
+                initMotionSystem();
+            }, 90);
         });
     }
 }
