@@ -448,7 +448,10 @@ export function sonexCopilotChat(config = {}) {
             this.pendingTime = this.formatNowTime();
             this.sending = true;
             this.uploadProgress = 0;
-            this.uploadStage = attached ? 'Mengunggah lampiran…' : 'Solve sedang menyiapkan jawaban…';
+            this.uploadStage = attached ? 'Mengunggah lampiran…' : '';
+            if (this.$refs?.aiStatusEl) {
+                this.$refs.aiStatusEl.textContent = attached ? 'Memproses lampiran…' : 'Memahami pertanyaan…';
+            }
 
             let pendingThumbUrl = null;
             if (attached?.kind === 'image' && attached.file && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
@@ -481,7 +484,10 @@ export function sonexCopilotChat(config = {}) {
                 let attachmentToken = null;
                 if (attached) {
                     attachmentToken = await this.uploadAttachment(attached.file);
-                    this.uploadStage = 'Solve sedang menganalisis lampiran…';
+                    this.uploadStage = '';
+                    if (this.$refs?.aiStatusEl) {
+                        this.$refs.aiStatusEl.textContent = 'Memproses lampiran…';
+                    }
                 }
 
                 if (this.$wire && typeof this.$wire.send === 'function') {
