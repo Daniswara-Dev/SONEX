@@ -57,14 +57,18 @@ export const MOTION_DURATIONS = {
 };
 
 const EXCLUDED_SELECTOR =
-    '.sonex-ai-avatar, [data-sonex-ai-avatar], [data-sonex-welcome-screen], [data-sonex-ghost], [data-auth-card], .auth-card';
+    '.sonex-ai-avatar, [data-sonex-ai-avatar], [data-sonex-welcome-screen], [data-sonex-ghost], [data-auth-card], .auth-card, [data-route-skeleton]';
 
 const activeCleanups = [];
+let boundButtons = new WeakSet();
+let boundCards = new WeakSet();
+let boundInputs = new WeakSet();
 let activeCtx = null;
 let mutationObserver = null;
 let rebindRafId = null;
 let livewireHookBound = false;
 let initializedScope = null;
+let initializedMain = null;
 const countedElements = new WeakSet();
 const revealedElements = new WeakSet();
 const badgeTextCache = new WeakMap();
@@ -117,8 +121,8 @@ export function parseStatCounterText(rawText = '') {
     const prefix = match[1] || '';
     const digits = match[2].replace(/\./g, '');
     const suffix = match[3] || '';
-    // Avoid animating ratios/dates/times like "12/20", "14:30", or percentages
-    if (/^[/:,\d]/.test(suffix.trim()) || suffix.includes('%')) {
+    // Avoid animating ratios/dates/times/percentages or compound subtitles (e.g. "1 risiko tinggi · 3 perangkat klien")
+    if (/^[/:,\d]/.test(suffix.trim()) || suffix.includes('%') || /\d/.test(suffix) || suffix.includes('·')) {
         return null;
     }
     const value = Number(digits);
@@ -144,6 +148,12 @@ export function bindButtonReactions(scope) {
 
     const buttons = scope.querySelectorAll('.neo-btn, [data-motion-btn]');
     buttons.forEach((btn) => {
+        if (boundButtons.has(btn)) {
+            // Livewire morphs strip non-Blade data-* attrs; re-stamp without attaching duplicate listeners
+            btn.dataset.motionBtnBound = '1';
+            btn.dataset.motionBound = '1';
+            return;
+        }
         if (
             btn.dataset.motionBtnBound === '1' ||
             !shouldAnimateElement(btn) ||
@@ -154,10 +164,11 @@ export function bindButtonReactions(scope) {
             return;
         }
 
+        boundButtons.add(btn);
         btn.dataset.motionBtnBound = '1';
         btn.dataset.motionBound = '1';
 
-        const icon = btn.querySelector('svg');
+        const icon = btn.querySelector('svg:not(.animate-spin):not([wire\\:loading])');
         const isDangerOrClose =
             btn.getAttribute('aria-label')?.toLowerCase().includes('tutup') ||
             btn.classList.contains('hover:bg-[#FFE8E3]');
@@ -275,6 +286,11 @@ export function bindCardReactions(scope) {
 
     const cards = scope.querySelectorAll('.neo-card-interactive, a.neo-card, a.neo-card-sm');
     cards.forEach((card) => {
+        if (boundCards.has(card)) {
+            card.dataset.motionCardBound = '1';
+            card.dataset.motionBound = '1';
+            return;
+        }
         if (
             card.dataset.motionCardBound === '1' ||
             !shouldAnimateElement(card) ||
@@ -285,6 +301,7 @@ export function bindCardReactions(scope) {
             return;
         }
 
+        boundCards.add(card);
         card.dataset.motionCardBound = '1';
         card.dataset.motionBound = '1';
 
@@ -359,6 +376,10 @@ export function bindInputReactions(scope) {
 
     const inputs = scope.querySelectorAll('.neo-input, .neo-input-sm');
     inputs.forEach((input) => {
+        if (boundInputs.has(input)) {
+            input.dataset.motionInputBound = '1';
+            return;
+        }
         if (
             input.tagName === 'SELECT' ||
             input.dataset.motionInputBound === '1' ||
@@ -366,6 +387,7 @@ export function bindInputReactions(scope) {
         ) {
             return;
         }
+        boundInputs.add(input);
         input.dataset.motionInputBound = '1';
 
         const onFocus = () => {
@@ -409,7 +431,7 @@ export function bindIconReactions(scope) {
             return;
         }
         el.dataset.motionIconBound = '1';
-        const svg = el.querySelector('svg');
+        const svg = el.querySelector('svg:not(.animate-spin):not([wire\\:loading])');
         if (!svg) {
             return;
         }
@@ -506,10 +528,11 @@ export function runStatCountUps(scope) {
     }
 
     const counters = scope.querySelectorAll(
-        '[data-motion-card="kpi"] p.tabular-nums, [data-sonex-stat], main .neo-card p.text-3xl.tabular-nums',
+        '[data-motion-card="kpi"] p.text-2xl.tabular-nums, [data-motion-card="kpi"] p.text-3xl.tabular-nums, [data-sonex-stat], main .neo-card p.text-3xl.tabular-nums',
     );
 
-    const startDelay = window.__sonexTransitionController?.isTransitioning?.() ? 0.24 : 0.12;
+    const startDelay =
+        typeof window !== 'undefined' && window.__sonexTransitionController?.isTransitioning?.() ? 0.24 : 0.12;
 
     counters.forEach((el) => {
         if (countedElements.has(el) || !shouldAnimateElement(el)) {
@@ -525,6 +548,7 @@ export function runStatCountUps(scope) {
         countedElements.add(el);
         el.textContent = formatStatCounterValue(parsed, 0);
 
+        let completed = false;
         const proxy = { progress: 0 };
         const tween = gsap.to(proxy, {
             progress: 1,
@@ -539,6 +563,7 @@ export function runStatCountUps(scope) {
                 );
             },
             onComplete: () => {
+                completed = true;
                 el.textContent = parsed.original;
             },
         });
@@ -559,6 +584,10 @@ export function runStatCountUps(scope) {
                 rafId = null;
             }
             tween.kill();
+            // Always restore authoritative server text if cleanup interrupts a count-up mid-flight
+            if (!completed) {
+                el.textContent = parsed.original;
+            }
         });
     });
 }
@@ -783,6 +812,37 @@ export function cleanupMotionSystem() {
         mutationObserver.disconnect();
         mutationObserver = null;
     }
+    boundButtons = new WeakSet();
+    boundCards = new WeakSet();
+    boundInputs = new WeakSet();
+    initializedMain = null;
+}
+
+function bindInteractiveMotion(main) {
+    if (!main || !main.isConnected || typeof document === 'undefined') {
+        return;
+    }
+
+    if (activeCtx) {
+        activeCtx.revert();
+        activeCtx = null;
+    }
+    if (mutationObserver) {
+        mutationObserver.disconnect();
+        mutationObserver = null;
+    }
+
+    initializedScope = document.body;
+    activeCtx = gsap.context(() => {
+        bindButtonReactions(document.body);
+        bindCardReactions(document.body);
+        bindInputReactions(document.body);
+        bindIconReactions(document.body);
+        bindScrollReveals(main);
+        observeBadgeChanges(document.body);
+    }, document.body);
+
+    bindDynamicObserver();
 }
 
 export function initMotionSystem() {
@@ -796,19 +856,9 @@ export function initMotionSystem() {
     }
 
     cleanupMotionSystem();
-    initializedScope = document.body;
-
-    activeCtx = gsap.context(() => {
-        bindButtonReactions(document.body);
-        bindCardReactions(document.body);
-        bindInputReactions(document.body);
-        bindIconReactions(document.body);
-        bindScrollReveals(main);
-        runStatCountUps(main);
-        observeBadgeChanges(document.body);
-    }, document.body);
-
-    bindDynamicObserver();
+    initializedMain = main;
+    runStatCountUps(main);
+    bindInteractiveMotion(main);
 
     if (!livewireHookBound) {
         livewireHookBound = true;
@@ -816,14 +866,20 @@ export function initMotionSystem() {
             cleanupMotionSystem();
         });
         document.addEventListener('livewire:navigated', () => {
-            // Defer non-critical hover/badge/observer scan off frame 0-2 so SPA entrance stays locked at 60fps
-            if (deferredInitTimer !== null) {
-                window.clearTimeout(deferredInitTimer);
+            // Skip redundant teardown when Livewire fires its initial boot navigated event on the exact same <main>
+            const currentMain = document.querySelector('[data-sonex-main]');
+            if (!currentMain || currentMain === initializedMain) {
+                return;
             }
+            cleanupMotionSystem();
+            initializedMain = currentMain;
+            // Start lightweight KPI count-ups immediately without interrupting them later
+            runStatCountUps(currentMain);
+            // Defer heavy full-body hover/input/observer scans until after the 360ms SPA slide settles at 60fps
             deferredInitTimer = window.setTimeout(() => {
                 deferredInitTimer = null;
-                initMotionSystem();
-            }, 90);
+                bindInteractiveMotion(currentMain);
+            }, 380);
         });
     }
 }
