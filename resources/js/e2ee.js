@@ -61,12 +61,13 @@ const PIN_PREFIX = 'sonex_e2ee_pin_v1_';
 export const ATTACHMENT_ENVELOPE_PREFIX = '__SONEX_ATT_V1__:';
 const UPLOAD_CHUNK_BYTES = Math.floor(1.5 * 1024 * 1024); // 1.5 MB per chunk
 
-// In-memory-only plaintext & blob URL caches per tab & scope (never written to localStorage/server).
+// In-memory-only plaintext, CryptoKey & blob URL caches per tab & scope (never written to localStorage/server).
 // Survives Livewire morphs or project switching within the same tab without losing decrypted bubbles.
 const memoryDecryptedCache = new Map();
 const memoryIvCache = new Map();
 const memoryAttachmentSourceCache = new Map();
 const memoryAttachmentStateCache = new Map();
+const memoryAesKeyCache = new Map(); // key: `${scope}:${roomKeyBase64}` -> Promise<CryptoKey>
 
 export function encodeEncryptedContent(caption, attachmentMeta = null) {
     const cleanCaption = typeof caption === 'string' ? caption : '';
@@ -352,14 +353,34 @@ export const SonexE2EE = {
         return bytesToBase64(decrypted);
     },
 
-    async encryptMessage(scope, plaintext, storageOverride = null) {
-        const cryptoApi = getCrypto();
+    async getCachedRoomAesKey(scope, storageOverride = null) {
         const roomKeyBase64 = this.getRoomKeyBase64(scope, storageOverride);
         if (!roomKeyBase64) {
+            return null;
+        }
+        // Only cache in memory for default browser storage (avoid cross-test leakage on custom mock storage)
+        if (storageOverride) {
+            return this.importAesKey(base64ToBytes(roomKeyBase64));
+        }
+        const cacheKey = `${scope}:${roomKeyBase64}`;
+        let keyPromise = memoryAesKeyCache.get(cacheKey);
+        if (!keyPromise) {
+            keyPromise = this.importAesKey(base64ToBytes(roomKeyBase64)).catch((err) => {
+                memoryAesKeyCache.delete(cacheKey);
+                throw err;
+            });
+            memoryAesKeyCache.set(cacheKey, keyPromise);
+        }
+        return keyPromise;
+    },
+
+    async encryptMessage(scope, plaintext, storageOverride = null) {
+        const cryptoApi = getCrypto();
+        const aesKey = await this.getCachedRoomAesKey(scope, storageOverride);
+        if (!aesKey) {
             throw new Error('Kunci ruang chat E2EE belum siap. Tunggu sinkronisasi perangkat selesai.');
         }
 
-        const aesKey = await this.importAesKey(base64ToBytes(roomKeyBase64));
         const iv = cryptoApi.getRandomValues(new Uint8Array(12));
         const ciphertext = await cryptoApi.subtle.encrypt(
             { name: 'AES-GCM', iv },
@@ -373,14 +394,13 @@ export const SonexE2EE = {
         };
     },
 
-    async decryptMessage(scope, ciphertextBase64, ivBase64, storageOverride = null) {
+    async decryptMessage(scope, ciphertextBase64, ivBase64, storageOverride = null, preimportedAesKey = null) {
         const cryptoApi = getCrypto();
-        const roomKeyBase64 = this.getRoomKeyBase64(scope, storageOverride);
-        if (!roomKeyBase64) {
+        const aesKey = preimportedAesKey || (await this.getCachedRoomAesKey(scope, storageOverride));
+        if (!aesKey) {
             return null;
         }
 
-        const aesKey = await this.importAesKey(base64ToBytes(roomKeyBase64));
         const plaintextBuffer = await cryptoApi.subtle.decrypt(
             { name: 'AES-GCM', iv: base64ToBytes(ivBase64) },
             aesKey,
@@ -540,6 +560,9 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
         _undoTimer: null,
         _undoTickInterval: null,
         _syncChain: Promise.resolve(),
+        _lastSyncSignature: null,
+        _decodedCache: new Map(),
+        _htmlCache: new Map(),
         _sendQueue: [],
         _drainingQueue: false,
         _nextClientMsgSeq: 1,
@@ -588,8 +611,34 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
             this.queueSync(nextState);
         },
 
+        _computeSyncSignature(state) {
+            if (!state || !state.projectId) {
+                return '';
+            }
+            const msgs = Array.isArray(state.messages) ? state.messages : [];
+            const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+            const pendingCount = Array.isArray(state.pendingDevices) ? state.pendingDevices.length : 0;
+            return [
+                state.scope || '',
+                state.projectId,
+                state.roomInitialized ? 1 : 0,
+                state.myStoredPublicKey ? state.myStoredPublicKey.length : 0,
+                state.incomingWrapIv || '',
+                state.needsWrapForFreelancer ? 1 : 0,
+                pendingCount,
+                msgs.length,
+                lastMsg ? `${lastMsg.id}:${lastMsg.iv || ''}:${lastMsg.edited_at || ''}:${lastMsg.is_deleted_for_everyone ? 1 : 0}` : '',
+            ].join('|');
+        },
+
         queueSync(nextState) {
             const snapshot = nextState ? { ...nextState, messages: Array.isArray(nextState.messages) ? [...nextState.messages] : [] } : null;
+            if (snapshot && this.e2eeReady) {
+                const sig = this._computeSyncSignature(snapshot);
+                if (sig && sig === this._lastSyncSignature) {
+                    return this._syncChain;
+                }
+            }
             this._syncChain = this._syncChain
                 .then(() => this.syncCryptoAndDecrypt(snapshot))
                 .catch((err) => {
@@ -744,21 +793,28 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                     );
                 }
 
-                // 4. Decrypt encrypted messages locally in browser memory (delta-friendly & edit-aware!)
+                // 4. Decrypt encrypted messages locally in browser memory (single AES key import + parallel WebCrypto batch!)
                 if (roomKey && Array.isArray(state.messages)) {
                     const nextMap = { ...readCachedMap(this.scope), ...this.decryptedMap };
                     const nextIvMap = { ...readCachedIvMap(this.scope), ...this.decryptedIvMap };
                     const nextSources = { ...readCachedAttachmentSources(this.scope), ...this.attachmentSources };
                     const mediaToAutoLoad = [];
+                    const toDecrypt = [];
+                    let changed = false;
 
                     for (const msg of state.messages) {
                         if (!msg || !msg.id) {
                             continue;
                         }
                         if (msg.is_deleted_for_everyone) {
+                            if (nextMap[msg.id] !== undefined || nextSources[msg.id] !== undefined) {
+                                changed = true;
+                            }
                             delete nextMap[msg.id];
                             delete nextIvMap[msg.id];
                             delete nextSources[msg.id];
+                            this._decodedCache.delete(msg.id);
+                            this._htmlCache.delete(msg.id);
                             if (this.attachmentStates[msg.id]) {
                                 const cleanedStates = { ...this.attachmentStates };
                                 delete cleanedStates[msg.id];
@@ -769,12 +825,16 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                             continue;
                         }
                         if (msg.attachment_url && msg.attachment_iv) {
-                            nextSources[msg.id] = {
-                                url: msg.attachment_url,
-                                iv: msg.attachment_iv,
-                                kind: msg.attachment_kind || 'document',
-                                size: Number(msg.attachment_size || 0),
-                            };
+                            const prevSrc = nextSources[msg.id];
+                            if (!prevSrc || prevSrc.url !== msg.attachment_url || prevSrc.iv !== msg.attachment_iv) {
+                                nextSources[msg.id] = {
+                                    url: msg.attachment_url,
+                                    iv: msg.attachment_iv,
+                                    kind: msg.attachment_kind || 'document',
+                                    size: Number(msg.attachment_size || 0),
+                                };
+                                changed = true;
+                            }
                             if (msg.attachment_kind === 'image' || msg.attachment_kind === 'video') {
                                 mediaToAutoLoad.push(msg.id);
                             }
@@ -787,31 +847,57 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
                         if (msg.sender_role === 'system_invoice') {
                             nextMap[msg.id] = '';
                             nextIvMap[msg.id] = msg.iv || '';
+                            changed = true;
                             continue;
                         }
-                        try {
-                            const text = await SonexE2EE.decryptMessage(this.scope, msg.ciphertext, msg.iv, storage);
-                            if (text !== null) {
-                                nextMap[msg.id] = text;
-                                nextIvMap[msg.id] = msg.iv;
+                        toDecrypt.push(msg);
+                    }
+
+                    if (toDecrypt.length > 0) {
+                        const aesKey = await SonexE2EE.getCachedRoomAesKey(this.scope, storage);
+                        const decryptedBatch = await Promise.all(
+                            toDecrypt.map(async (msg) => {
+                                try {
+                                    const text = await SonexE2EE.decryptMessage(
+                                        this.scope,
+                                        msg.ciphertext,
+                                        msg.iv,
+                                        storage,
+                                        aesKey
+                                    );
+                                    return { id: msg.id, iv: msg.iv, text };
+                                } catch (_) {
+                                    return { id: msg.id, iv: msg.iv, text: '[Pesan dienkripsi dengan kunci sesi berbeda]' };
+                                }
+                            })
+                        );
+
+                        for (const item of decryptedBatch) {
+                            if (item.text !== null) {
+                                nextMap[item.id] = item.text;
+                                nextIvMap[item.id] = item.iv;
+                                this._decodedCache.delete(item.id);
+                                this._htmlCache.delete(item.id);
+                                changed = true;
                             }
-                        } catch (_) {
-                            nextMap[msg.id] = '[Pesan dienkripsi dengan kunci sesi berbeda]';
-                            nextIvMap[msg.id] = msg.iv;
                         }
                     }
 
-                    this.decryptedMap = nextMap;
-                    this.decryptedIvMap = nextIvMap;
-                    this.attachmentSources = nextSources;
-                    writeCachedMap(this.scope, nextMap);
-                    writeCachedIvMap(this.scope, nextIvMap);
-                    writeCachedAttachmentSources(this.scope, nextSources);
+                    if (changed) {
+                        this.decryptedMap = nextMap;
+                        this.decryptedIvMap = nextIvMap;
+                        this.attachmentSources = nextSources;
+                        writeCachedMap(this.scope, nextMap);
+                        writeCachedIvMap(this.scope, nextIvMap);
+                        writeCachedAttachmentSources(this.scope, nextSources);
+                    }
 
                     for (const mediaId of mediaToAutoLoad) {
                         this.ensureAttachmentLoaded(mediaId);
                     }
                 }
+
+                this._lastSyncSignature = this._computeSyncSignature(state);
             } catch (err) {
                 this.e2eeError = err?.message || 'Gagal menyiapkan enkripsi End-to-End.';
             }
@@ -851,9 +937,23 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
             }
         },
 
+        _decodedMessage(msgId) {
+            const raw = this.decryptedMap[msgId];
+            if (raw === undefined) {
+                return null;
+            }
+            const cached = this._decodedCache.get(msgId);
+            if (cached && cached.raw === raw) {
+                return cached.decoded;
+            }
+            const decoded = decodeEncryptedContent(raw);
+            this._decodedCache.set(msgId, { raw, decoded });
+            return decoded;
+        },
+
         displayMessage(msgId) {
-            if (this.decryptedMap[msgId] !== undefined) {
-                const decoded = decodeEncryptedContent(this.decryptedMap[msgId]);
+            const decoded = this._decodedMessage(msgId);
+            if (decoded !== null) {
                 return decoded.caption;
             }
             return this.e2eeReady
@@ -862,10 +962,10 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
         },
 
         displaySummary(msgId) {
-            if (this.decryptedMap[msgId] === undefined) {
+            const decoded = this._decodedMessage(msgId);
+            if (decoded === null) {
                 return this.displayMessage(msgId);
             }
-            const decoded = decodeEncryptedContent(this.decryptedMap[msgId]);
             if (!decoded.attachment) {
                 return decoded.caption;
             }
@@ -876,16 +976,25 @@ export function createE2eeRoomController(initialState = null, deps = {}) {
         },
 
         hasMessageCaption(msgId) {
-            if (this.decryptedMap[msgId] === undefined) {
+            const decoded = this._decodedMessage(msgId);
+            if (decoded === null) {
                 return !this.attachmentSources[msgId];
             }
-            const decoded = decodeEncryptedContent(this.decryptedMap[msgId]);
             return decoded.caption.trim().length > 0;
         },
 
         renderMessageHtml(msgId) {
             const text = this.displayMessage(msgId);
-            return text ? renderSafeMarkdown(text) : '';
+            if (!text) {
+                return '';
+            }
+            const cached = this._htmlCache.get(msgId);
+            if (cached && cached.text === text) {
+                return cached.html;
+            }
+            const html = renderSafeMarkdown(text);
+            this._htmlCache.set(msgId, { text, html });
+            return html;
         },
 
         attachmentInfo(msgId) {
