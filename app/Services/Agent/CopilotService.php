@@ -6,9 +6,11 @@ use App\Models\CopilotConversation;
 use App\Models\CopilotMessage;
 use App\Models\Project;
 use App\Models\User;
+use App\Services\Agent\Exceptions\CopilotCancelledException;
 use App\Services\Agent\Tools\CalculateAddonPriceTool;
 use App\Services\Agent\Tools\GetProjectBaselineTool;
 use App\Services\Agent\Tools\GetWorkspaceSummaryTool;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use ZipArchive;
@@ -44,6 +46,39 @@ class CopilotService
         return $registry;
     }
 
+    public static function cancelCacheKey(int $userId, string $requestId): string
+    {
+        return "copilot:cancel:{$userId}:{$requestId}";
+    }
+
+    public static function markCancelled(int $userId, string $requestId): void
+    {
+        $cleanId = trim($requestId);
+        if ($cleanId === '') {
+            return;
+        }
+
+        Cache::put(self::cancelCacheKey($userId, $cleanId), true, now()->addMinutes(5));
+    }
+
+    public static function isCancelled(int $userId, ?string $requestId): bool
+    {
+        if (! is_string($requestId) || trim($requestId) === '') {
+            return false;
+        }
+
+        return Cache::get(self::cancelCacheKey($userId, trim($requestId))) === true;
+    }
+
+    public static function clearCancelled(int $userId, ?string $requestId): void
+    {
+        if (! is_string($requestId) || trim($requestId) === '') {
+            return;
+        }
+
+        Cache::forget(self::cancelCacheKey($userId, trim($requestId)));
+    }
+
     /**
      * Interactive multi-turn conversation between the authenticated freelancer and SONEX AI Copilot.
      * Strictly on-demand (never runs automatically on client chat messages).
@@ -58,10 +93,17 @@ class CopilotService
         ?array $attachment = null,
         ?CopilotConversation $conversation = null,
         ?callable $onStatus = null,
+        ?string $requestId = null,
     ): CopilotMessage {
         $emit = static function (string $status) use ($onStatus): void {
             if ($onStatus !== null) {
                 $onStatus($status);
+            }
+        };
+
+        $assertNotCancelled = static function () use ($user, $requestId): void {
+            if (self::isCancelled((int) $user->id, $requestId)) {
+                throw new CopilotCancelledException;
             }
         };
 
@@ -79,48 +121,25 @@ class CopilotService
             throw new InvalidArgumentException('Anda tidak berhak mengakses sesi percakapan ini.');
         }
 
+        $assertNotCancelled();
         $this->geminiClient->ensureConfigured();
 
         $shouldMask = $maskPii ?? (bool) $user->auto_mask_pii;
         $masker = new PiiMasker;
 
-        if ($conversation === null) {
-            $conversation = CopilotConversation::query()->create([
-                'user_id' => $user->id,
-                'project_id' => $project?->id,
-                'title' => CopilotConversation::deriveTitle($trimmedQuestion, $attachment['name'] ?? null),
-                'is_pinned' => false,
-                'last_message_at' => now(),
-            ]);
-        }
+        // Load recent conversation history strictly for this conversation thread (before mutating DB so cancel leaves zero stray records)
+        $history = $conversation !== null
+            ? CopilotMessage::query()
+                ->where('user_id', $user->id)
+                ->where('conversation_id', $conversation->id)
+                ->latest('id')
+                ->limit(10)
+                ->get()
+                ->reverse()
+                ->values()
+            : collect();
 
-        // Load recent conversation history strictly for this conversation thread
-        $history = CopilotMessage::query()
-            ->where('user_id', $user->id)
-            ->where('conversation_id', $conversation->id)
-            ->latest('id')
-            ->limit(10)
-            ->get()
-            ->reverse()
-            ->values();
-
-        $now = now();
-        CopilotMessage::query()->create([
-            'user_id' => $user->id,
-            'project_id' => $project?->id,
-            'conversation_id' => $conversation->id,
-            'role' => 'user',
-            'content' => $trimmedQuestion,
-            'attachment_path' => $attachment['path'] ?? null,
-            'attachment_name' => $attachment['name'] ?? null,
-            'attachment_mime' => $attachment['mime'] ?? null,
-            'attachment_kind' => $attachment['kind'] ?? null,
-            'attachment_size' => $attachment['size'] ?? null,
-            'created_at' => $now,
-        ]);
-
-        $conversation->forceFill(['last_message_at' => $now])->save();
-
+        $userSentAt = now();
         $contents = [];
 
         foreach ($history as $past) {
@@ -147,6 +166,7 @@ class CopilotService
 
         $userParts = [];
         if ($attachment !== null) {
+            $assertNotCancelled();
             $emit(match ($attachment['kind'] ?? 'document') {
                 CopilotMessage::ATTACHMENT_IMAGE => 'Menganalisis gambar lampiran…',
                 CopilotMessage::ATTACHMENT_VIDEO => 'Menganalisis video lampiran…',
@@ -197,6 +217,8 @@ class CopilotService
         $maxIterations = 4;
 
         for ($iteration = 1; $iteration <= $maxIterations; $iteration++) {
+            $assertNotCancelled();
+
             if ($iteration === 1) {
                 $emit($attachment !== null ? 'Memahami pertanyaan & lampiran…' : 'Memahami pertanyaan…');
             } else {
@@ -210,6 +232,8 @@ class CopilotService
                 generationConfig: ['temperature' => 0.35],
             );
 
+            $assertNotCancelled();
+
             $contents[] = $response['candidate_content'];
             $functionCalls = $response['function_calls'];
 
@@ -221,6 +245,8 @@ class CopilotService
             $responseParts = [];
 
             foreach ($functionCalls as $call) {
+                $assertNotCancelled();
+
                 $toolName = $call['name'];
                 $toolArgs = $call['args'];
                 $callId = $call['id'] ?? null;
@@ -259,10 +285,36 @@ class CopilotService
             ];
         }
 
+        $assertNotCancelled();
+
         $finalReply = trim($finalReply);
         if ($finalReply === '') {
             $finalReply = 'Saya sudah memeriksa data proyek Anda. Silakan beri detail lebih spesifik agar saya dapat menyusun saran atau perhitungan yang tepat.';
         }
+
+        if ($conversation === null) {
+            $conversation = CopilotConversation::query()->create([
+                'user_id' => $user->id,
+                'project_id' => $project?->id,
+                'title' => CopilotConversation::deriveTitle($trimmedQuestion, $attachment['name'] ?? null),
+                'is_pinned' => false,
+                'last_message_at' => $userSentAt,
+            ]);
+        }
+
+        CopilotMessage::query()->create([
+            'user_id' => $user->id,
+            'project_id' => $project?->id,
+            'conversation_id' => $conversation->id,
+            'role' => 'user',
+            'content' => $trimmedQuestion,
+            'attachment_path' => $attachment['path'] ?? null,
+            'attachment_name' => $attachment['name'] ?? null,
+            'attachment_mime' => $attachment['mime'] ?? null,
+            'attachment_kind' => $attachment['kind'] ?? null,
+            'attachment_size' => $attachment['size'] ?? null,
+            'created_at' => $userSentAt,
+        ]);
 
         $replyTimestamp = now();
         $assistantMessage = CopilotMessage::query()->create([
