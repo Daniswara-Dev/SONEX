@@ -141,6 +141,24 @@ export function sonexChatScroll() {
             this.hasUnseenBelow = false;
             this.scrollToBottom(true);
         },
+
+        snapToBottom() {
+            const run = () => {
+                const box = this.$refs.scrollBox;
+                if (!box) {
+                    return;
+                }
+                this.nearBottom = true;
+                this.hasUnseenBelow = false;
+                box.scrollTop = box.scrollHeight;
+                this.lastScrollHeight = box.scrollHeight;
+            };
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(run);
+            } else {
+                run();
+            }
+        },
     };
 }
 
@@ -634,8 +652,13 @@ export function sonexSolveSidebar() {
             const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
             const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
 
-            const rawX = rect ? rect.right + 6 : (event?.clientX ?? 220);
-            const rawY = rect ? rect.top : (event?.clientY ?? 200);
+            const isNarrow = viewportW < 1024;
+            const rawX = rect
+                ? (isNarrow ? rect.right - menuWidth : rect.right + 6)
+                : (event?.clientX ?? 220);
+            const rawY = rect
+                ? (isNarrow ? rect.bottom + 6 : rect.top)
+                : (event?.clientY ?? 200);
 
             this.menuConversation = {
                 id: item.id,
@@ -659,6 +682,7 @@ export function sonexSolveSidebar() {
                 title: this.menuConversation.title,
             };
             this.menuConversation = null;
+            this.mobileOpen = false;
             if (typeof this.$nextTick === 'function') {
                 this.$nextTick(() => {
                     this.$refs?.renameInput?.focus();
