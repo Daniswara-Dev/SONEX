@@ -11,6 +11,8 @@
             ->whereNull('chat_messages.hidden_for_freelancer_at')
             ->count()
         : 0;
+    $totalNotifCount = $unreadChatCount + $pendingApprovalsCount;
+    $notificationsCountUrl = $user ? route('notifications.counts') : '';
     $geminiConfigured = filled(config('sonex.gemini.api_key'));
     $isViewportChatRoute = request()->routeIs('chat.*', 'assistant.*');
     $showGlobalSolveDrawer = $user !== null && ! $isViewportChatRoute;
@@ -369,7 +371,7 @@
                                             @if ($item['badge'] <= 0) hidden @endif
                                             class="pointer-events-none absolute -top-1 -right-1 hidden min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums lg:inline-flex {{ $item['badgeBg'] }}"
                                         >
-                                            {{ $item['badge'] }}
+                                            {{ $item['badge'] > 99 ? '99+' : $item['badge'] }}
                                         </span>
                                     @endif
                                 </span>
@@ -384,7 +386,7 @@
                                                 @if ($item['badge'] <= 0) hidden @endif
                                                 class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums {{ $item['badgeBg'] }}"
                                             >
-                                                {{ $item['badge'] }}
+                                                {{ $item['badge'] > 99 ? '99+' : $item['badge'] }}
                                             </span>
                                         @endif
                                     </span>
@@ -403,7 +405,7 @@
                                         data-sidebar-badge-kind="tooltip"
                                         @if ($item['badge'] <= 0) hidden @endif
                                         class="rounded-md bg-[#FFD56C] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums"
-                                    >{{ $item['badge'] }}</span>
+                                    >{{ $item['badge'] > 99 ? '99+' : $item['badge'] }}</span>
                                 @endif
                             </span>
                         </div>
@@ -612,12 +614,19 @@
                     <button
                         type="button"
                         @click="$dispatch('sonex-mobile-menu-open')"
-                        class="neo-btn inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-white p-2 text-[#1C1B1B] lg:hidden"
+                        class="neo-btn relative inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-white p-2 text-[#1C1B1B] lg:hidden"
                         aria-label="Buka menu"
                     >
                         <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
+                        <span
+                            data-mobile-menu-badge
+                            @if ($totalNotifCount <= 0) hidden @endif
+                            class="pointer-events-none absolute -top-1.5 -right-1.5 inline-flex min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black leading-4 text-[#1C1B1B] shadow-[1.5px_1.5px_0_#1C1B1B] tabular-nums {{ $pendingApprovalsCount > 0 ? 'bg-[#FF7E67]' : 'bg-[#60B2AB]' }}"
+                        >
+                            {{ $totalNotifCount > 99 ? '99+' : $totalNotifCount }}
+                        </span>
                     </button>
                     <div>
                         <h1 class="text-base font-black tracking-tight text-[#1C1B1B] sm:text-lg">{{ $title ?? 'Dashboard' }}</h1>
@@ -640,6 +649,7 @@
                     data-active-sidebar-route="{{ $activeSidebarRoute }}"
                     data-unread-chat="{{ $unreadChatCount }}"
                     data-pending-approvals="{{ $pendingApprovalsCount }}"
+                    data-notifications-url="{{ $notificationsCountUrl }}"
                     @if ($user)
                         data-user-name="{{ $user->name }}"
                         data-user-profession="{{ $user->profession ?: 'Freelancer Digital' }}"
