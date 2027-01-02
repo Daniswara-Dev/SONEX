@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+    animateMobilePaneTransition,
     CHAT_MOTION_DURATIONS,
     computeDirectionalSlide,
     computeTabSlideDirection,
@@ -50,5 +51,8 @@ test('getChatMessageMotionConfig uses real directional x/y/scale motion for sent
     assert.ok(CHAT_MOTION_DURATIONS.stagger >= 0.04 && CHAT_MOTION_DURATIONS.stagger <= 0.08);
     assert.ok(CHAT_MOTION_DURATIONS.modal >= 0.65 && CHAT_MOTION_DURATIONS.modal <= 0.8);
     assert.ok(CHAT_MOTION_DURATIONS.roomSwitch >= 0.6 && CHAT_MOTION_DURATIONS.roomSwitch <= 0.8);
+    assert.ok(CHAT_MOTION_DURATIONS.mobilePush > 0 && CHAT_MOTION_DURATIONS.mobilePush <= 0.35);
+    assert.ok(CHAT_MOTION_DURATIONS.mobilePop > 0 && CHAT_MOTION_DURATIONS.mobilePop <= 0.3);
+    assert.equal(animateMobilePaneTransition(null, 'push'), false);
     assert.doesNotThrow(() => initChatMotion());
 });
