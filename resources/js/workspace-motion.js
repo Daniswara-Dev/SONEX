@@ -725,11 +725,15 @@ function runCleanEnter(main, { durationMs = PAGE_ENTER_MS, fromX = PAGE_ENTER_OF
         paused: true,
         onComplete: () => {
             gsap.set(main, { clearProps: 'transform,opacity,visibility,willChange' });
-            window.__sonexThreeBg?.resume?.();
+            if (!window.__sonexDashboardAnimating) {
+                window.__sonexThreeBg?.resume?.();
+            }
             transitionController.complete(runId);
         },
         onInterrupt: () => {
-            window.__sonexThreeBg?.resume?.();
+            if (!window.__sonexDashboardAnimating) {
+                window.__sonexThreeBg?.resume?.();
+            }
             transitionController.complete(runId);
         },
     });
