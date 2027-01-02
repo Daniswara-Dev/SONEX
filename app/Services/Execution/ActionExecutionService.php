@@ -261,7 +261,7 @@ class ActionExecutionService
             $locked->forceFill([
                 'status' => ActionStatus::REJECTED,
                 'rejected_at' => now(),
-                'rejection_reason' => $reason !== '' ? $reason : 'Ditolak oleh '.$user->name.'.',
+                'rejection_reason' => ($reason !== null && $reason !== '') ? $reason : 'Ditolak oleh '.$user->name.'.',
                 'execution_error' => null,
             ])->save();
 
