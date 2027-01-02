@@ -363,6 +363,28 @@ export function initAiAvatar() {
         }, 1100);
     };
 
+    let cachedCenterX = 0;
+    let cachedCenterY = 0;
+    let cachedVisible = false;
+    let lastEyeOutside = true;
+    let lastMagnetZero = true;
+
+    const refreshAvatarGeometryCache = () => {
+        const display = window.getComputedStyle(avatar).display;
+        if (display === 'none') {
+            cachedVisible = false;
+            return;
+        }
+        const rect = avatar.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) {
+            cachedVisible = false;
+            return;
+        }
+        cachedVisible = true;
+        cachedCenterX = rect.left + rect.width / 2;
+        cachedCenterY = rect.top + rect.height / 2;
+    };
+
     const getSize = () => {
         const rect = avatar.getBoundingClientRect();
         return {
@@ -394,6 +416,9 @@ export function initAiAvatar() {
         avatar.style.top = `${clamped.top}px`;
         avatar.style.right = 'auto';
         avatar.style.bottom = 'auto';
+        cachedCenterX = clamped.left + width / 2;
+        cachedCenterY = clamped.top + height / 2;
+        cachedVisible = true;
         document.documentElement.style.setProperty('--sonex-avatar-left', `${clamped.left}px`);
         document.documentElement.style.setProperty('--sonex-avatar-top', `${clamped.top}px`);
         document.documentElement.dataset.avatarHasPos = '1';
@@ -412,6 +437,9 @@ export function initAiAvatar() {
     } else {
         const rect = avatar.getBoundingClientRect();
         if (rect.width > 0 && rect.height > 0) {
+            cachedCenterX = rect.left + rect.width / 2;
+            cachedCenterY = rect.top + rect.height / 2;
+            cachedVisible = true;
             updateLabelSide(rect.left, rect.width, rect.top);
         }
     }
@@ -1872,27 +1900,51 @@ export function initAiAvatar() {
     };
 
     const onGlobalPointerMove = (event) => {
-        if (hasDragged || pointerId !== null || welcomePopActive) {
+        if (
+            hasDragged ||
+            pointerId !== null ||
+            welcomePopActive ||
+            !cachedVisible ||
+            window.__sonexIsScrolling
+        ) {
             return;
         }
-        if (window.getComputedStyle(avatar).display === 'none') {
+        const dx = event.clientX - cachedCenterX;
+        const dy = event.clientY - cachedCenterY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq >= EYE_TRACK_RADIUS * EYE_TRACK_RADIUS) {
+            if (!lastEyeOutside && eyesXTo && eyesYTo && (currentGesture === 'idle' || currentGesture === 'attention')) {
+                eyesXTo(0);
+                eyesYTo(0);
+                lastEyeOutside = true;
+            }
+            if (!lastMagnetZero && magnetX && magnetY) {
+                magnetX(0);
+                magnetY(0);
+                lastMagnetZero = true;
+            }
+            if (currentGesture === 'attention' && !attentionExitTimer) {
+                attentionExitTimer = setTimeout(() => {
+                    attentionExitTimer = null;
+                    if (currentGesture === 'attention') {
+                        currentGesture = 'idle';
+                        avatar.dataset.gesture = 'idle';
+                        scheduleNextGesture(1800, 3600);
+                    }
+                }, 420);
+            }
             return;
         }
-        const rect = avatar.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) {
-            return;
-        }
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const dx = event.clientX - centerX;
-        const dy = event.clientY - centerY;
-        const dist = Math.hypot(dx, dy);
+
+        const dist = Math.sqrt(distSq);
 
         // Wide smooth eye tracking (<= 420px), active during BOTH idle & attention!
         const eyeOffset = computeEyeTrackOffset({ dx, dy, maxRadius: EYE_TRACK_RADIUS });
         if (eyeOffset.active) {
             lastCursorTrackAt = Date.now();
             recordInteraction();
+            lastEyeOutside = false;
         }
         const canTrackEyes = currentGesture === 'idle' || currentGesture === 'attention';
         if (eyesXTo && eyesYTo && canTrackEyes) {
@@ -1905,6 +1957,7 @@ export function initAiAvatar() {
                 const strength = (1 - dist / MAGNET_RADIUS) * MAGNET_MAX_OFFSET;
                 magnetX((dx / dist) * strength);
                 magnetY((dy / dist) * strength);
+                lastMagnetZero = false;
             }
 
             if (canInterruptGesture(currentGesture, 'attention') && currentGesture !== 'attention') {
@@ -1921,9 +1974,10 @@ export function initAiAvatar() {
                 attentionExitTimer = null;
             }
         } else {
-            if (magnetX && magnetY) {
+            if (!lastMagnetZero && magnetX && magnetY) {
                 magnetX(0);
                 magnetY(0);
+                lastMagnetZero = true;
             }
             if (currentGesture === 'attention' && !attentionExitTimer) {
                 attentionExitTimer = setTimeout(() => {
@@ -1939,13 +1993,15 @@ export function initAiAvatar() {
     };
 
     const onGlobalPointerLeave = () => {
-        if (magnetX && magnetY) {
+        if (!lastMagnetZero && magnetX && magnetY) {
             magnetX(0);
             magnetY(0);
+            lastMagnetZero = true;
         }
-        if (eyesXTo && eyesYTo) {
+        if (!lastEyeOutside && eyesXTo && eyesYTo) {
             eyesXTo(0);
             eyesYTo(0);
+            lastEyeOutside = true;
         }
         if (currentGesture === 'attention') {
             currentGesture = 'idle';
@@ -1958,6 +2014,7 @@ export function initAiAvatar() {
         recordInteraction();
         const isOpen = Boolean(event?.detail?.open);
         if (isOpen) {
+            cachedVisible = false;
             cancelWelcomePopAnim();
             hideGreeting({ immediate: true });
             stopActiveGesture({ reset: true });
@@ -1965,6 +2022,7 @@ export function initAiAvatar() {
             clearBlinkTimer();
             clearEyeDartTimer();
         } else {
+            requestAnimationFrame(refreshAvatarGeometryCache);
             scheduleNaturalBlink();
             scheduleEyeDart();
             playGesture('happy');
@@ -2141,12 +2199,15 @@ export function initAiAvatar() {
 
     const onResize = () => {
         if (!avatar.style.left || !avatar.style.top) {
+            refreshAvatarGeometryCache();
             return;
         }
         const left = parseFloat(avatar.style.left);
         const top = parseFloat(avatar.style.top);
         if (Number.isFinite(left) && Number.isFinite(top)) {
             applyPosition(left, top, { persist: false });
+        } else {
+            refreshAvatarGeometryCache();
         }
     };
 
