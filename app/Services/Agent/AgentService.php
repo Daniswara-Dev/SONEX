@@ -43,7 +43,14 @@ class AgentService
         string $rawText,
         ?string $briefFilePath = null,
         ?bool $maskPii = null,
+        ?callable $onStatus = null,
     ): BriefAuditResult {
+        $emit = static function (string $status) use ($onStatus): void {
+            if ($onStatus !== null) {
+                $onStatus($status);
+            }
+        };
+
         $rawText = trim($rawText);
 
         if ($rawText === '') {
@@ -62,12 +69,19 @@ class AgentService
         $shouldMask = $maskPii ?? (bool) $user->auto_mask_pii;
         $sendText = $shouldMask ? $masker->mask($rawText) : $rawText;
 
+        if ($shouldMask) {
+            $emit($masker->tokenCount() > 0
+                ? 'Menyamarkan data sensitif (PII)…'
+                : 'Memeriksa keamanan data brief (PII)…');
+        }
+
         $trace->log('pii_masking', [
             'enabled' => $shouldMask,
             'tokens' => $masker->summary(),
         ], durationMs: 0);
 
         $startedAt = hrtime(true);
+        $emit('Mengaudit isi brief & mendeteksi Red Flags…');
 
         try {
             $payload = $this->requestAuditPayload($sendText);
@@ -81,6 +95,7 @@ class AgentService
         }
 
         $elapsed = $this->elapsedMs($startedAt);
+        $emit('Menyusun daftar scope & menghitung skor risiko…');
 
         $rawModelEmail = is_string($payload['client_email'] ?? null)
             ? trim($payload['client_email'])
