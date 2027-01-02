@@ -285,3 +285,37 @@ test('mobile openProject waits for Livewire switch before revealing chat so old 
 
     controller.destroy();
 });
+
+test('mobile inbox reports roomVisible=false until user enters chat and resets to false on back', async () => {
+    const globalTarget = {
+        ...makeGlobalTarget(390),
+        sonexAnimateMobilePane() {},
+        dispatchEvent() {},
+    };
+    const storage = makeMemoryStorage();
+    const controller = createChatSplitPaneController({ globalTarget, storage });
+
+    controller.$refs = {
+        chatGrid: { getBoundingClientRect: () => ({ width: 360 }), querySelector: () => null },
+        projectsCol: { getBoundingClientRect: () => ({ width: 360 }) },
+    };
+
+    const visibilityCalls = [];
+    controller.$wire = {
+        setRoomVisibility(visible) {
+            visibilityCalls.push(Boolean(visible));
+        },
+        async selectProject() {},
+    };
+
+    controller.init();
+    assert.deepEqual(visibilityCalls, [false]);
+
+    await controller.openProject(1, 1);
+    assert.deepEqual(visibilityCalls, [false, true]);
+
+    controller.setMobilePane('projects');
+    assert.deepEqual(visibilityCalls, [false, true, false]);
+
+    controller.destroy();
+});
