@@ -5,10 +5,6 @@ import { SplitText } from 'gsap/SplitText';
 
 gsap.registerPlugin(ScrollTrigger, Flip, SplitText);
 
-const SHADOW_REST = '4px 4px 0 #1C1B1B';
-const SHADOW_HOVER = '7px 8px 0 #1C1B1B';
-const SHADOW_PRESS = '2px 2px 0 #1C1B1B';
-
 const enteredElements = new WeakSet();
 
 let activeMatchMedia = null;
@@ -131,16 +127,17 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
 
     if (reduceMotion) {
         const onEnter = () => {
-            card.style.boxShadow = SHADOW_HOVER;
+            card.dataset.hovered = 'true';
         };
         const onLeave = () => {
-            card.style.boxShadow = SHADOW_REST;
+            delete card.dataset.hovered;
         };
         card.addEventListener('pointerenter', onEnter);
         card.addEventListener('pointerleave', onLeave);
         cleanups.push(() => {
             card.removeEventListener('pointerenter', onEnter);
             card.removeEventListener('pointerleave', onLeave);
+            delete card.dataset.hovered;
             delete card.dataset.gsapHoverBound;
         });
         return;
@@ -148,32 +145,52 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
 
     const badge = card.querySelector('[data-motion-badge]');
 
-    const xTo = gsap.quickTo(card, 'x', { duration: 0.22, ease: 'power3.out' });
-    const yTo = gsap.quickTo(card, 'y', { duration: 0.22, ease: 'power3.out' });
-    const scaleTo = gsap.quickTo(card, 'scale', { duration: 0.22, ease: 'power3.out' });
+    // Lazily create GSAP quickTo instances on first interaction to keep Dashboard mount instant
+    let xTo = null;
+    let yTo = null;
+    let scaleTo = null;
+    let badgeX = null;
+    let badgeY = null;
+    let badgeRot = null;
+    let badgeScale = null;
 
-    const badgeX = badge ? gsap.quickTo(badge, 'x', { duration: 0.24, ease: 'power2.out' }) : null;
-    const badgeY = badge ? gsap.quickTo(badge, 'y', { duration: 0.24, ease: 'power2.out' }) : null;
-    const badgeRot = badge ? gsap.quickTo(badge, 'rotation', { duration: 0.24, ease: 'power2.out' }) : null;
-    const badgeScale = badge ? gsap.quickTo(badge, 'scale', { duration: 0.22, ease: 'back.out(1.6)' }) : null;
+    const ensureQuickTo = () => {
+        if (xTo) {
+            return;
+        }
+        xTo = gsap.quickTo(card, 'x', { duration: 0.22, ease: 'power3.out' });
+        yTo = gsap.quickTo(card, 'y', { duration: 0.22, ease: 'power3.out' });
+        scaleTo = gsap.quickTo(card, 'scale', { duration: 0.22, ease: 'power3.out' });
+        if (badge) {
+            badgeX = gsap.quickTo(badge, 'x', { duration: 0.24, ease: 'power2.out' });
+            badgeY = gsap.quickTo(badge, 'y', { duration: 0.24, ease: 'power2.out' });
+            badgeRot = gsap.quickTo(badge, 'rotation', { duration: 0.24, ease: 'power2.out' });
+            badgeScale = gsap.quickTo(badge, 'scale', { duration: 0.22, ease: 'back.out(1.6)' });
+        }
+    };
 
     let isHovered = false;
     let cachedRect = null;
+    let willChangeTimer = null;
 
     const onEnter = () => {
+        // Never trigger hover lift / shadow repaints while actively scrolling through cards
+        if (window.__sonexIsScrolling) {
+            return;
+        }
+        ensureQuickTo();
         isHovered = true;
-        cachedRect = card.getBoundingClientRect();
+        if (willChangeTimer !== null) {
+            window.clearTimeout(willChangeTimer);
+            willChangeTimer = null;
+        }
+        cachedRect = badge ? card.getBoundingClientRect() : null;
         card.style.willChange = 'transform';
+        card.dataset.hovered = 'true';
 
         xTo(-3);
         yTo(-4);
         scaleTo(1.008);
-        gsap.to(card, {
-            boxShadow: SHADOW_HOVER,
-            duration: 0.2,
-            ease: 'power3.out',
-            overwrite: 'auto',
-        });
 
         if (badgeScale && badgeRot) {
             badgeScale(1.06);
@@ -182,7 +199,15 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
     };
 
     const onMove = (event) => {
-        if (!isHovered || !badgeX || !badgeY || !badgeRot || !cachedRect || cachedRect.width === 0) {
+        if (
+            !isHovered ||
+            window.__sonexIsScrolling ||
+            !badgeX ||
+            !badgeY ||
+            !badgeRot ||
+            !cachedRect ||
+            cachedRect.width === 0
+        ) {
             return;
         }
         const relX = (event.clientX - cachedRect.left) / cachedRect.width - 0.5;
@@ -195,21 +220,16 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
     const onLeave = () => {
         isHovered = false;
         cachedRect = null;
+        delete card.dataset.hovered;
+        delete card.dataset.pressed;
+
+        if (!xTo) {
+            return;
+        }
 
         xTo(0);
         yTo(0);
         scaleTo(1);
-        gsap.to(card, {
-            boxShadow: SHADOW_REST,
-            duration: 0.24,
-            ease: 'power3.out',
-            overwrite: 'auto',
-            onComplete: () => {
-                if (!isHovered) {
-                    card.style.willChange = '';
-                }
-            },
-        });
 
         if (badgeX && badgeY && badgeRot && badgeScale) {
             badgeX(0);
@@ -217,10 +237,22 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
             badgeRot(0);
             badgeScale(1);
         }
+
+        if (willChangeTimer !== null) {
+            window.clearTimeout(willChangeTimer);
+        }
+        willChangeTimer = window.setTimeout(() => {
+            willChangeTimer = null;
+            if (!isHovered) {
+                card.style.willChange = '';
+            }
+        }, 260);
     };
 
     card.addEventListener('pointerenter', onEnter);
-    card.addEventListener('pointermove', onMove, { passive: true });
+    if (badge) {
+        card.addEventListener('pointermove', onMove, { passive: true });
+    }
     card.addEventListener('pointerleave', onLeave);
 
     let onDown = null;
@@ -232,38 +264,26 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
             if (target instanceof Element && target.closest('a, button') && target.closest('a, button') !== card) {
                 return;
             }
+            ensureQuickTo();
+            card.dataset.pressed = 'true';
             xTo(1.5);
             yTo(1.5);
             scaleTo(0.992);
-            gsap.to(card, {
-                boxShadow: SHADOW_PRESS,
-                duration: 0.1,
-                ease: 'power2.out',
-                overwrite: 'auto',
-            });
         };
 
         onUp = () => {
+            delete card.dataset.pressed;
+            if (!xTo) {
+                return;
+            }
             if (isHovered) {
                 xTo(-3);
                 yTo(-4);
                 scaleTo(1.008);
-                gsap.to(card, {
-                    boxShadow: SHADOW_HOVER,
-                    duration: 0.18,
-                    ease: 'power3.out',
-                    overwrite: 'auto',
-                });
             } else {
                 xTo(0);
                 yTo(0);
                 scaleTo(1);
-                gsap.to(card, {
-                    boxShadow: SHADOW_REST,
-                    duration: 0.2,
-                    ease: 'power3.out',
-                    overwrite: 'auto',
-                });
             }
         };
 
@@ -273,8 +293,14 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
     }
 
     cleanups.push(() => {
+        if (willChangeTimer !== null) {
+            window.clearTimeout(willChangeTimer);
+            willChangeTimer = null;
+        }
         card.removeEventListener('pointerenter', onEnter);
-        card.removeEventListener('pointermove', onMove);
+        if (badge) {
+            card.removeEventListener('pointermove', onMove);
+        }
         card.removeEventListener('pointerleave', onLeave);
         if (onDown && onUp) {
             card.removeEventListener('pointerdown', onDown);
@@ -282,6 +308,8 @@ function bindCardQuickTo(card, { interactivePress = false, reduceMotion = false,
             card.removeEventListener('pointercancel', onUp);
         }
         card.style.willChange = '';
+        delete card.dataset.hovered;
+        delete card.dataset.pressed;
         delete card.dataset.gsapHoverBound;
     });
 }
@@ -292,9 +320,21 @@ function bindRowQuickTo(row, { reduceMotion = false, cleanups }) {
     }
     row.dataset.gsapRowBound = '1';
 
-    const xTo = gsap.quickTo(row, 'x', { duration: 0.18, ease: 'power3.out' });
-    const onEnter = () => xTo(4);
-    const onLeave = () => xTo(0);
+    let xTo = null;
+    const onEnter = () => {
+        if (window.__sonexIsScrolling) {
+            return;
+        }
+        if (!xTo) {
+            xTo = gsap.quickTo(row, 'x', { duration: 0.18, ease: 'power3.out' });
+        }
+        xTo(4);
+    };
+    const onLeave = () => {
+        if (xTo) {
+            xTo(0);
+        }
+    };
 
     row.addEventListener('pointerenter', onEnter);
     row.addEventListener('pointerleave', onLeave);
@@ -772,6 +812,10 @@ function bindProjectFilterMotion(root, { reduceMotion, cleanups }) {
 }
 
 function cleanupDashboardMotion() {
+    if (typeof window !== 'undefined') {
+        window.__sonexDashboardAnimating = false;
+    }
+
     if (refreshTimer && typeof window !== 'undefined') {
         window.clearTimeout(refreshTimer);
         refreshTimer = null;
@@ -890,10 +934,27 @@ export function initDashboardMotion() {
             delete document.documentElement.dataset.workspaceRefresh;
 
             // 1. Unified, fluid opening timeline (starts immediately on SPA enter to eliminate 1-frame dead gap)
+            if (typeof window !== 'undefined') {
+                window.__sonexDashboardAnimating = true;
+                if (isWorkspaceTransition) {
+                    // Keep WebGL paused until Dashboard's entrance wave settles so GPU stays 100% dedicated to 60fps cards
+                    window.__sonexThreeBg?.pauseFor?.(680);
+                }
+            }
+
+            const settleDashboardMotion = () => {
+                if (typeof window !== 'undefined') {
+                    window.__sonexDashboardAnimating = false;
+                    window.__sonexThreeBg?.resume?.();
+                }
+            };
+
             const tl = gsap.timeline({
                 paused: true,
                 delay: 0,
-                defaults: { duration: 0.48, ease: 'power3.out' },
+                defaults: { duration: 0.44, ease: 'power3.out', force3D: true },
+                onComplete: settleDashboardMotion,
+                onInterrupt: settleDashboardMotion,
             });
 
             tl.addLabel('intro', 0);
@@ -1100,6 +1161,7 @@ export function initDashboardMotion() {
                     window.cancelAnimationFrame(startRafId);
                     startRafId = null;
                 }
+                settleDashboardMotion();
                 tl.kill();
                 headingSplit?.revert();
                 cleanups.forEach((fn) => fn());
