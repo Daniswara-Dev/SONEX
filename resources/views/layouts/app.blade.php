@@ -547,7 +547,7 @@
                                 </div>
 
                                 <div data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
-                                    <div class="flex items-center justify-between gap-2 pl-2">
+                                    <div class="flex items-center justify-between gap-2 py-1 pr-1 pl-2">
                                         <div class="min-w-0">
                                             <p data-sidebar-user-name class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
                                             <p data-sidebar-user-profession class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
