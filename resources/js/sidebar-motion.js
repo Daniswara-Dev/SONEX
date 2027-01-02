@@ -669,6 +669,61 @@ function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
     });
 }
 
+export function formatNotificationBadgeCount(count) {
+    const safe = Number.isFinite(Number(count)) && Number(count) > 0 ? Math.floor(Number(count)) : 0;
+    if (safe <= 0) {
+        return '0';
+    }
+    return safe > 99 ? '99+' : String(safe);
+}
+
+export function applyNotificationBadgeCounts(counts = {}, rootDoc = typeof document !== 'undefined' ? document : null) {
+    if (!rootDoc) {
+        return;
+    }
+
+    const payload = Array.isArray(counts) ? (counts[0] || {}) : (counts || {});
+    const rawUnread = payload.unreadChat ?? payload.unread_chat;
+    const rawPending = payload.pendingApprovals ?? payload.pending_approvals;
+
+    const main = rootDoc.querySelector?.('[data-sonex-main]') || null;
+    const unreadChat = rawUnread !== undefined
+        ? Math.max(0, Math.floor(Number(rawUnread) || 0))
+        : Math.max(0, Math.floor(Number(main?.dataset?.unreadChat || 0)));
+    const pendingApprovals = rawPending !== undefined
+        ? Math.max(0, Math.floor(Number(rawPending) || 0))
+        : Math.max(0, Math.floor(Number(main?.dataset?.pendingApprovals || 0)));
+
+    if (main?.dataset) {
+        main.dataset.unreadChat = String(unreadChat);
+        main.dataset.pendingApprovals = String(pendingApprovals);
+    }
+
+    const badgeCounts = {
+        'chat.index': unreadChat,
+        'approvals.index': pendingApprovals,
+    };
+
+    Object.entries(badgeCounts).forEach(([routeKey, count]) => {
+        const text = formatNotificationBadgeCount(count);
+        rootDoc.querySelectorAll?.(`[data-sidebar-badge-for="${routeKey}"]`)?.forEach((badgeEl) => {
+            badgeEl.textContent = text;
+            badgeEl.hidden = count <= 0;
+        });
+    });
+
+    const total = unreadChat + pendingApprovals;
+    const totalText = formatNotificationBadgeCount(total);
+    rootDoc.querySelectorAll?.('[data-mobile-menu-badge]')?.forEach((badgeEl) => {
+        badgeEl.textContent = totalText;
+        badgeEl.hidden = total <= 0;
+        if (badgeEl.classList) {
+            badgeEl.classList.toggle('bg-[#FF7E67]', pendingApprovals > 0);
+            badgeEl.classList.toggle('bg-[#60B2AB]', pendingApprovals === 0);
+        }
+    });
+}
+
 function syncPersistedSidebarFromMain(aside) {
     if (!aside || typeof document === 'undefined') {
         return;
@@ -689,18 +744,14 @@ function syncPersistedSidebarFromMain(aside) {
         }
     });
 
-    // 2. Sync live unread chat & pending HITL approval badge counts
-    const badgeCounts = {
-        'chat.index': Number(main.dataset.unreadChat || 0),
-        'approvals.index': Number(main.dataset.pendingApprovals || 0),
-    };
-    Object.entries(badgeCounts).forEach(([routeKey, count]) => {
-        const safeCount = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
-        aside.querySelectorAll(`[data-sidebar-badge-for="${routeKey}"]`).forEach((badgeEl) => {
-            badgeEl.textContent = String(safeCount);
-            badgeEl.hidden = safeCount <= 0;
-        });
-    });
+    // 2. Sync live unread chat, pending HITL approval, and mobile hamburger badge counts
+    applyNotificationBadgeCounts(
+        {
+            unreadChat: Number(main.dataset.unreadChat || 0),
+            pendingApprovals: Number(main.dataset.pendingApprovals || 0),
+        },
+        document,
+    );
 
     // 3. Sync user profile name / profession / initials (e.g. after editing on Pricing & Privasi)
     if (main.dataset.userName) {
@@ -1274,6 +1325,72 @@ export function initSolveDrawerMotion() {
     );
 }
 
+let notificationSyncInitialized = false;
+let notificationPollInFlight = false;
+
+function fetchLiveNotificationCounts() {
+    if (typeof document === 'undefined' || typeof fetch !== 'function') {
+        return;
+    }
+    if (document.hidden || notificationPollInFlight) {
+        return;
+    }
+
+    const url = document.querySelector('[data-sonex-main]')?.dataset?.notificationsUrl || '';
+    if (!url) {
+        return;
+    }
+
+    notificationPollInFlight = true;
+    fetch(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+    })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+            if (data && typeof data === 'object') {
+                applyNotificationBadgeCounts(data, document);
+            }
+        })
+        .catch(() => {})
+        .finally(() => {
+            notificationPollInFlight = false;
+        });
+}
+
+function initLiveNotificationBadgeSync() {
+    if (notificationSyncInitialized || typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    notificationSyncInitialized = true;
+
+    window.addEventListener('sonex-notification-counts', (event) => {
+        applyNotificationBadgeCounts(event?.detail, document);
+    });
+
+    window.addEventListener('approval-completed', () => {
+        fetchLiveNotificationCounts();
+    });
+
+    window.addEventListener('sonex:refresh-badges', () => {
+        fetchLiveNotificationCounts();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            fetchLiveNotificationCounts();
+        }
+    });
+
+    window.setInterval(() => {
+        fetchLiveNotificationCounts();
+    }, 8000);
+}
+
 if (typeof document !== 'undefined') {
     let solveDrawerNavTimer = null;
 
@@ -1297,9 +1414,11 @@ if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initSidebarMotion, { once: true });
         document.addEventListener('DOMContentLoaded', initSolveDrawerMotion, { once: true });
+        document.addEventListener('DOMContentLoaded', initLiveNotificationBadgeSync, { once: true });
     } else {
         initSidebarMotion();
         initSolveDrawerMotion();
+        initLiveNotificationBadgeSync();
     }
 
     // If user clicks Tanya Solve before the 220ms post-navigation defer completes, initialize eagerly!
