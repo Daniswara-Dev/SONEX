@@ -177,7 +177,13 @@ function applyDecorationPositionsImmediately(page) {
     });
 }
 
-let currentPage = authPage?.dataset.authPage === 'register' ? 'register' : 'login';
+const VALID_AUTH_PAGES = new Set(['login', 'register', 'forgot', 'reset']);
+
+function resolveAuthPage(raw) {
+    return VALID_AUTH_PAGES.has(raw) ? raw : 'login';
+}
+
+let currentPage = resolveAuthPage(authPage?.dataset.authPage);
 let isSwitching = false;
 
 if (window.history && typeof window.history.replaceState === 'function') {
@@ -211,7 +217,7 @@ async function fetchAuthView(url) {
     return {
         nodes: [...nextContent.childNodes].map((node) => document.importNode(node, true)),
         title: doc.title,
-        page: nextPageEl.dataset.authPage === 'register' ? 'register' : 'login',
+        page: resolveAuthPage(nextPageEl.dataset.authPage),
         csrfToken: nextCsrf,
     };
 }
@@ -222,7 +228,15 @@ async function switchAuthPage(targetUrl, targetPage, { pushHistory = true } = {}
         return;
     }
 
-    if (isSwitching || targetPage === currentPage) {
+    const normalizedTargetPage = resolveAuthPage(targetPage);
+    let samePath = false;
+    try {
+        samePath = new URL(targetUrl, window.location.origin).pathname === window.location.pathname;
+    } catch {
+        samePath = false;
+    }
+
+    if (isSwitching || (normalizedTargetPage === currentPage && samePath)) {
         return;
     }
 
