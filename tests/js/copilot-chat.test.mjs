@@ -218,6 +218,75 @@ test('sonexSolveSidebar collapses, expands on search/section, and submits rename
     assert.equal(sidebar.renameModal, null);
 });
 
+test('sonexCopilotChat stopGeneration cancels in-flight prompt, restores draft, and posts cancel request', async () => {
+    const originalFetch = globalThis.fetch;
+    const cancelRequests = [];
+    let resolveSend;
+    let capturedRequestId = null;
+
+    globalThis.fetch = async (url, options) => {
+        cancelRequests.push({ url, method: options.method, body: JSON.parse(options.body) });
+        return { ok: true, async json() { return { cancelled: true }; } };
+    };
+
+    try {
+        const chat = sonexCopilotChat({ cancelUrl: '/assistant/cancel' });
+        let inputFocused = false;
+        chat.$refs = {
+            copilotInput: {
+                style: {},
+                scrollHeight: 64,
+                focus() {
+                    inputFocused = true;
+                },
+            },
+        };
+        chat.$nextTick = (cb) => cb();
+        chat.$watch = () => {};
+        chat.$wire = {
+            prompt: '',
+            errorMessage: null,
+            send: (_text, _token, reqId) => {
+                capturedRequestId = reqId;
+                return new Promise((resolve) => {
+                    resolveSend = resolve;
+                });
+            },
+        };
+
+        chat.init();
+        chat.draft = 'Salah ketik prompt yg panjang';
+
+        const pending = chat.submitPrompt();
+        assert.equal(chat.sending, true);
+        assert.equal(chat.draft, '');
+        assert.ok(capturedRequestId);
+
+        // User clicks Stop -> immediately unlocks UI, restores draft, notifies server
+        chat.stopGeneration();
+
+        assert.equal(chat.sending, false);
+        assert.equal(chat.pendingPrompt, null);
+        assert.equal(chat.draft, 'Salah ketik prompt yg panjang');
+        assert.equal(inputFocused, true);
+        assert.match(chat.clientNotice, /dihentikan/i);
+        assert.equal(cancelRequests.length, 1);
+        assert.equal(cancelRequests[0].url, '/assistant/cancel');
+        assert.equal(cancelRequests[0].body.request_id, capturedRequestId);
+
+        // User starts editing restored draft before old server promise settles -> late resolution must NOT overwrite draft
+        chat.draft = 'Prompt yang sudah diperbaiki';
+        resolveSend();
+        await pending;
+
+        assert.equal(chat.draft, 'Prompt yang sudah diperbaiki');
+        assert.equal(chat.sending, false);
+        chat.destroy();
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
 test('resolveMessageEnterClass maps incoming, outgoing, and system message directions cleanly', () => {
     assert.equal(resolveMessageEnterClass('left'), 'sonex-chat-msg-enter-left');
     assert.equal(resolveMessageEnterClass('right'), 'sonex-chat-msg-enter-right');
