@@ -15,7 +15,29 @@ export const MAX_RIGHT_RATIO = 0.46;
 export const HANDLE_WIDTH_PX = 16;
 export const PROJECTS_GAP_PX = 16;
 export const KEYBOARD_STEP_PX = 24;
+export const VIEWPORT_LG_PX = 1024;
+export const VIEWPORT_XL_PX = 1280;
 export const STORAGE_KEY = 'sonex_chat_right_width_ratio_v2';
+
+export function resolveChatViewportMode(viewportWidth, containerWidth = 0) {
+    if (typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) && viewportWidth > 0) {
+        if (viewportWidth >= VIEWPORT_XL_PX) {
+            return 'desktop';
+        }
+        if (viewportWidth >= VIEWPORT_LG_PX) {
+            return 'tablet';
+        }
+        return 'mobile';
+    }
+
+    if (containerWidth >= 900) {
+        return 'desktop';
+    }
+    if (containerWidth >= 680) {
+        return 'tablet';
+    }
+    return 'mobile';
+}
 
 export function computeChatRightBounds(containerWidth, projectsWidth = 0, options = {}) {
     const handleWidth = options.handleWidth ?? HANDLE_WIDTH_PX;
@@ -57,10 +79,18 @@ export function createChatSplitPaneController(options = {}) {
     const storage = options.storage !== undefined
         ? options.storage
         : (typeof window !== 'undefined' ? window.localStorage : null);
+    const initialMobilePane = ['projects', 'chat', 'panel'].includes(options.initialMobilePane)
+        ? options.initialMobilePane
+        : 'projects';
 
     return {
         rightPanelOpen: true,
+        tabletDrawerOpen: false,
+        mobilePane: initialMobilePane,
+        loadingProjectId: null,
+        viewportMode: resolveChatViewportMode(globalTarget?.innerWidth, 0),
         isResizing: false,
+        preferredRatio: DEFAULT_RIGHT_RATIO,
         rightRatio: DEFAULT_RIGHT_RATIO,
         rightWidthPx: null,
         activePointerId: null,
@@ -68,12 +98,13 @@ export function createChatSplitPaneController(options = {}) {
         startRightPx: 0,
         _resizeObserver: null,
         _onWindowResize: null,
+        _syncRaf: 0,
         _boundMove: null,
         _boundUp: null,
         _boundCancel: null,
 
         get gridStyle() {
-            if (!this.rightPanelOpen) {
+            if (!this.rightPanelOpen || this.viewportMode !== 'desktop') {
                 return '';
             }
 
@@ -84,6 +115,26 @@ export function createChatSplitPaneController(options = {}) {
             return `--sonex-chat-right-width: ${(this.rightRatio * 100).toFixed(2)}%;`;
         },
 
+        get showSolveTrigger() {
+            if (this.viewportMode === 'desktop') {
+                return !this.rightPanelOpen;
+            }
+            if (this.viewportMode === 'tablet') {
+                return !this.tabletDrawerOpen;
+            }
+            return true;
+        },
+
+        get isRightPanelActive() {
+            if (this.viewportMode === 'desktop') {
+                return this.rightPanelOpen;
+            }
+            if (this.viewportMode === 'tablet') {
+                return this.tabletDrawerOpen;
+            }
+            return this.mobilePane === 'panel';
+        },
+
         get ariaValueNow() {
             return Math.round(this.rightRatio * 100);
         },
@@ -92,28 +143,33 @@ export function createChatSplitPaneController(options = {}) {
             this.loadSavedRatio();
             this.syncLayout();
 
-            const grid = this._grid();
-            if (!grid) return;
+            const scheduleSync = () => {
+                if (this._syncRaf) {
+                    return;
+                }
+                const raf = globalTarget?.requestAnimationFrame
+                    ?? (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb) => cb());
+                this._syncRaf = raf(() => {
+                    this._syncRaf = 0;
+                    this.syncLayout();
+                });
+            };
 
-            if (typeof ResizeObserver === 'function') {
+            const grid = this._grid();
+            if (grid && typeof ResizeObserver === 'function') {
                 this._resizeObserver = new ResizeObserver((entries) => {
                     const next = entries?.[0]?.contentRect?.width ?? 0;
                     if (Math.abs(next - (this._observedWidth ?? -1)) < 0.5) {
                         return;
                     }
                     this._observedWidth = next;
-
-                    if (this._syncRaf) {
-                        return;
-                    }
-                    this._syncRaf = (globalTarget?.requestAnimationFrame ?? requestAnimationFrame)(() => {
-                        this._syncRaf = 0;
-                        this.syncLayout();
-                    });
+                    scheduleSync();
                 });
                 this._resizeObserver.observe(grid);
-            } else if (globalTarget?.addEventListener) {
-                this._onWindowResize = () => this.syncLayout();
+            }
+
+            if (globalTarget?.addEventListener) {
+                this._onWindowResize = () => scheduleSync();
                 globalTarget.addEventListener('resize', this._onWindowResize, { passive: true });
             }
         },
@@ -160,6 +216,7 @@ export function createChatSplitPaneController(options = {}) {
                 const raw = storage.getItem(STORAGE_KEY);
                 const parsed = raw !== null ? Number(raw) : NaN;
                 if (Number.isFinite(parsed) && parsed >= 0.2 && parsed <= 0.5) {
+                    this.preferredRatio = parsed;
                     this.rightRatio = parsed;
                 }
             } catch {
@@ -171,33 +228,144 @@ export function createChatSplitPaneController(options = {}) {
             if (!storage) return;
 
             try {
-                storage.setItem(STORAGE_KEY, this.rightRatio.toFixed(4));
+                storage.setItem(STORAGE_KEY, this.preferredRatio.toFixed(4));
             } catch {
                 // Ignore restricted storage access.
             }
         },
 
         _isDesktopXl(containerWidth) {
-            if (typeof globalTarget?.innerWidth === 'number') {
-                return globalTarget.innerWidth >= 1280;
-            }
-
-            return containerWidth >= 900;
+            return resolveChatViewportMode(globalTarget?.innerWidth, containerWidth) === 'desktop';
         },
 
         syncLayout() {
             const { containerWidth, projectsWidth } = this._measureWidths();
-            if (containerWidth <= 0 || !this._isDesktopXl(containerWidth)) {
+            const nextMode = resolveChatViewportMode(globalTarget?.innerWidth, containerWidth);
+            this.viewportMode = nextMode;
+
+            if (nextMode !== 'desktop') {
+                if (this.isResizing) {
+                    this.isResizing = false;
+                    this._detachGlobalPointerListeners();
+                }
+                if (nextMode === 'mobile') {
+                    this.tabletDrawerOpen = false;
+                }
                 this.rightWidthPx = null;
                 return;
             }
 
-            const clamped = clampChatRightWidth(this.rightRatio * containerWidth, containerWidth, projectsWidth);
+            this.tabletDrawerOpen = false;
+            if (containerWidth <= 0) {
+                this.rightWidthPx = null;
+                return;
+            }
+
+            const clamped = clampChatRightWidth(this.preferredRatio * containerWidth, containerWidth, projectsWidth);
             this.rightWidthPx = clamped.widthPx;
             this.rightRatio = clamped.ratio;
         },
 
+        _animatePane(pane, direction = 'push') {
+            if (this.viewportMode !== 'mobile') {
+                return;
+            }
+            const run = () => {
+                const grid = this._grid();
+                if (!grid) {
+                    return;
+                }
+                const selector = pane === 'projects'
+                    ? '.sonex-chat-projects'
+                    : (pane === 'panel' ? '.sonex-chat-right-panel' : '.sonex-chat-main');
+                const target = grid.querySelector?.(selector);
+                if (target && typeof globalTarget?.sonexAnimateMobilePane === 'function') {
+                    globalTarget.sonexAnimateMobilePane(target, direction);
+                }
+                if (pane === 'chat' && typeof globalTarget?.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                    globalTarget.dispatchEvent(new CustomEvent('sonex-chat-scroll-bottom'));
+                }
+            };
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(run);
+            } else {
+                run();
+            }
+        },
+
+        setMobilePane(pane, direction = null) {
+            if (!['projects', 'chat', 'panel'].includes(pane)) {
+                return;
+            }
+            const prev = this.mobilePane;
+            if (prev === pane) {
+                return;
+            }
+            const order = { projects: 0, chat: 1, panel: 2 };
+            const resolvedDir = direction || (order[pane] < order[prev] ? 'pop' : 'push');
+            this.mobilePane = pane;
+            this._animatePane(pane, resolvedDir);
+        },
+
+        selectMobileProject() {
+            if (this.viewportMode === 'mobile') {
+                this.setMobilePane('chat', 'push');
+            }
+        },
+
+        async openProject(projectId, currentActiveId = null) {
+            const targetId = Number(projectId);
+            const activeId = currentActiveId !== null ? Number(currentActiveId) : null;
+            const isSame = activeId !== null && targetId === activeId;
+
+            if (this.viewportMode !== 'mobile') {
+                if (!isSame && this.$wire && typeof this.$wire.selectProject === 'function') {
+                    await this.$wire.selectProject(targetId);
+                }
+                return;
+            }
+
+            // Mobile WhatsApp flow:
+            // - If already loaded in DOM, push straight into chat with clean slide + bottom scroll.
+            // - If switching to another project, wait for Livewire morph BEFORE revealing chat
+            //   so the old project never flashes ghosted on screen!
+            if (isSame) {
+                this.setMobilePane('chat', 'push');
+                return;
+            }
+
+            if (this.loadingProjectId !== null) {
+                return;
+            }
+
+            this.loadingProjectId = targetId;
+            try {
+                if (this.$wire && typeof this.$wire.selectProject === 'function') {
+                    await this.$wire.selectProject(targetId);
+                }
+                this.setMobilePane('chat', 'push');
+            } finally {
+                this.loadingProjectId = null;
+            }
+        },
+
+        onFillChatDraft() {
+            if (this.viewportMode === 'mobile') {
+                this.setMobilePane('chat', 'pop');
+            } else if (this.viewportMode === 'tablet') {
+                this.tabletDrawerOpen = false;
+            }
+        },
+
         openRightPanel() {
+            if (this.viewportMode === 'mobile') {
+                this.setMobilePane('panel', 'push');
+                return;
+            }
+            if (this.viewportMode === 'tablet') {
+                this.tabletDrawerOpen = true;
+                return;
+            }
             this.rightPanelOpen = true;
             this.syncLayout();
         },
@@ -205,6 +373,14 @@ export function createChatSplitPaneController(options = {}) {
         closeRightPanel() {
             this.isResizing = false;
             this._detachGlobalPointerListeners();
+            if (this.viewportMode === 'mobile') {
+                this.setMobilePane('chat', 'pop');
+                return;
+            }
+            if (this.viewportMode === 'tablet') {
+                this.tabletDrawerOpen = false;
+                return;
+            }
             this.rightPanelOpen = false;
         },
 
@@ -273,6 +449,7 @@ export function createChatSplitPaneController(options = {}) {
 
             this.rightWidthPx = clamped.widthPx;
             this.rightRatio = clamped.ratio;
+            this.preferredRatio = clamped.ratio;
         },
 
         onPointerUp(event) {
@@ -316,10 +493,12 @@ export function createChatSplitPaneController(options = {}) {
             const clamped = clampChatRightWidth(nextPx, containerWidth, projectsWidth);
             this.rightWidthPx = clamped.widthPx;
             this.rightRatio = clamped.ratio;
+            this.preferredRatio = clamped.ratio;
             this.saveRatio();
         },
 
         resetWidth() {
+            this.preferredRatio = DEFAULT_RIGHT_RATIO;
             this.rightRatio = DEFAULT_RIGHT_RATIO;
             this.syncLayout();
             this.saveRatio();
@@ -328,7 +507,7 @@ export function createChatSplitPaneController(options = {}) {
 }
 
 if (typeof window !== 'undefined') {
-    window.sonexChatSplitPane = function sonexChatSplitPane() {
-        return createChatSplitPaneController();
+    window.sonexChatSplitPane = function sonexChatSplitPane(options = {}) {
+        return createChatSplitPaneController(options);
     };
 }
