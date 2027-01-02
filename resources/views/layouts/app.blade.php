@@ -47,6 +47,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Dashboard' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <script>
         (function () {
             var d = document.documentElement;
@@ -200,7 +203,7 @@
 
     <div class="relative z-10 min-h-full overflow-x-clip lg:flex">
         {{-- Floating Icon Rail Sidebar (@persist agar animasi pill hitam 1 kurva utuh tanpa terpotong DOM swap) --}}
-        <div class="lg:shrink-0 lg:p-3.5 lg:pr-0">
+        <div data-sonex-sidebar-wrap class="lg:shrink-0 lg:p-3.5 lg:pr-0">
             @persist('sonex-sidebar')
                 <div
                     data-sidebar-persist-root
@@ -220,12 +223,12 @@
                     x-on:livewire:navigated.window="mobileMenuOpen = false; userPopoverOpen = false;"
                     x-on:keydown.escape.window="mobileMenuOpen = false; userPopoverOpen = false;"
                 >
-                {{-- Mobile Sidebar Overlay --}}
+                {{-- Mobile Sidebar Overlay (solid tint without GPU backdrop-blur over 3D WebGL) --}}
                 <div
                     x-show="mobileMenuOpen"
                     x-transition.opacity
                     @click="mobileMenuOpen = false"
-                    class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
+                    class="fixed inset-0 z-40 bg-[#1C1B1B]/55 lg:hidden"
                     style="display: none;"
                 ></div>
 
@@ -237,18 +240,15 @@
                 class="neo-rail fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] flex-col transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] lg:sticky lg:top-3.5 lg:z-30 lg:h-[calc(100dvh-1.75rem)] lg:w-[70px] lg:rounded-3xl lg:transition-none"
             >
                 {{-- Brand Logo Header (Fixed left 44px icon slot -> logo badge tidak pernah geser) --}}
-                <div data-sidebar-header class="flex h-16 shrink-0 items-center justify-between border-b-2 border-[#1C1B1B]/10 px-[11px]">
+                <div data-sidebar-header class="flex h-16 shrink-0 items-center justify-between border-b-2 border-[#1C1B1B]/10 px-[11px] lg:h-[64px] xl:h-[66px]">
                     <a
                         href="{{ route('dashboard') }}"
                         aria-label="SONEX Dashboard"
                         class="group flex min-w-0 flex-1 items-center rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1C1B1B]"
                     >
                         <span class="flex h-11 w-11 shrink-0 items-center justify-center">
-                            <span class="neo-brand-badge flex h-9 w-9 items-center justify-center rounded-xl">
-                                <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
-                                </svg>
+                            <span class="neo-brand-badge flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl">
+                                <x-brand-logo class="h-full w-full" />
                             </span>
                         </span>
                         <div data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
@@ -332,13 +332,13 @@
 
                     <p
                         data-sidebar-section
-                        class="overflow-hidden whitespace-nowrap px-2.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
+                        class="shrink-0 overflow-hidden whitespace-nowrap px-2.5 text-[10px] leading-4 font-extrabold tracking-wider text-[#77716C] uppercase"
                     >
                         Workspace
                     </p>
 
                     @foreach ($navItems as $item)
-                        <div data-sidebar-nav-wrapper class="relative z-10 w-full">
+                        <div data-sidebar-nav-wrapper class="relative z-10 w-full shrink-0">
                             <a
                                 href="{{ route($item['route']) }}"
                                 data-sidebar-nav-item
@@ -412,16 +412,16 @@
                     @endforeach
 
                     {{-- Divider tipis antara Workspace & Pengaturan --}}
-                    <div data-sidebar-divider class="my-1.5 w-full border-t-2 border-dashed border-[#1C1B1B]/12"></div>
+                    <div data-sidebar-divider class="my-1.5 w-full shrink-0 border-t-2 border-dashed border-[#1C1B1B]/12"></div>
 
                     <p
                         data-sidebar-section
-                        class="overflow-hidden whitespace-nowrap px-2.5 text-[10px] font-extrabold tracking-wider text-[#77716C] uppercase"
+                        class="shrink-0 overflow-hidden whitespace-nowrap px-2.5 text-[10px] leading-4 font-extrabold tracking-wider text-[#77716C] uppercase"
                     >
                         Pengaturan
                     </p>
 
-                    <div data-sidebar-nav-wrapper class="relative z-10 w-full">
+                    <div data-sidebar-nav-wrapper class="relative z-10 w-full shrink-0">
                         <a
                             href="{{ route('settings.rate-card') }}"
                             data-sidebar-nav-item
@@ -459,7 +459,7 @@
                     </div>
 
                     {{-- Spacer + Tombol Expand / Collapse Desktop (Fixed 40px icon slot -> chevron berputar mulus di tempat) --}}
-                    <div data-sidebar-toggle-wrap class="mt-auto hidden w-full pt-2 lg:block">
+                    <div data-sidebar-toggle-wrap class="mt-auto hidden w-full shrink-0 pt-2 lg:block">
                         <div data-sidebar-nav-wrapper class="relative w-full">
                             <button
                                 type="button"
@@ -501,7 +501,7 @@
                 {{-- Footer Rail: Status Solve AI + Avatar Profil (Fixed 44px left anchor -> tanpa loncatan tinggi/lebar) --}}
                 <div data-sidebar-footer class="shrink-0 space-y-2.5 border-t-2 border-[#1C1B1B]/10 px-[11px] pt-3 pb-3.5">
                     {{-- Status Solve AI --}}
-                    <div data-sidebar-nav-wrapper class="relative w-full">
+                    <div data-sidebar-nav-wrapper data-sidebar-status-wrap class="relative w-full">
                         <div
                             data-sidebar-nav-item
                             data-sidebar-status-pill
@@ -608,8 +608,8 @@
         </div>
 
         {{-- Main Content Area --}}
-        <div class="flex min-w-0 flex-1 flex-col">
-            <header data-sonex-header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4]/92 px-4 backdrop-blur-md sm:px-6 lg:top-3.5 lg:mx-8 lg:mt-3.5 lg:h-[66px] lg:rounded-3xl lg:border-2 lg:border-[#1C1B1B] lg:bg-white lg:px-6 lg:shadow-[2px_3px_0_#1C1B1B] lg:backdrop-blur-none">
+        <div class="flex min-w-0 flex-1 flex-col {{ $isViewportChatRoute ? 'h-dvh overflow-hidden' : '' }}">
+            <header data-sonex-header class="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4 sm:px-6 lg:top-3.5 lg:mx-6 lg:mt-3.5 lg:h-[64px] lg:rounded-3xl lg:border-2 lg:border-[#1C1B1B] lg:bg-white lg:px-6 lg:shadow-[2px_3px_0_#1C1B1B] xl:mx-8 xl:h-[66px]">
                 <div class="flex items-center gap-3">
                     <button
                         type="button"
@@ -643,9 +643,10 @@
                 </div>
             </header>
 
-            <div class="relative flex flex-1 flex-col">
+            <div class="relative flex min-h-0 flex-1 flex-col">
                 <main
                     data-sonex-main
+                    @if ($isViewportChatRoute) data-viewport-chat="1" @endif
                     data-active-sidebar-route="{{ $activeSidebarRoute }}"
                     data-unread-chat="{{ $unreadChatCount }}"
                     data-pending-approvals="{{ $pendingApprovalsCount }}"
@@ -655,7 +656,7 @@
                         data-user-profession="{{ $user->profession ?: 'Freelancer Digital' }}"
                         data-user-initials="{{ $userInitials }}"
                     @endif
-                    class="{{ $isViewportChatRoute ? 'flex-1 p-0 sm:px-6 sm:py-4 lg:px-8 lg:py-4' : 'flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pt-5' }}"
+                    class="{{ $isViewportChatRoute ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0 sm:px-5 sm:pt-3 sm:pb-3.5 lg:px-6 lg:pt-3.5 lg:pb-3.5 xl:px-8 xl:pt-4 xl:pb-3.5' : 'flex-1 px-4 py-6 sm:px-6 lg:px-6 lg:pt-5 xl:px-8' }}"
                 >
                     {{ $slot }}
                 </main>
@@ -708,10 +709,8 @@
                 >
                     <div data-solve-header class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
                         <div class="flex min-w-0 items-center gap-2.5">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                                </svg>
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#1C1B1B] bg-[#60B2AB]">
+                                <x-solve-logo class="h-full w-full" />
                             </span>
                             <div class="min-w-0">
                                 <div class="flex items-center gap-1.5">
