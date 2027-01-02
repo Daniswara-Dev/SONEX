@@ -20,19 +20,46 @@
 <div
     x-data="{
         _prevOverflow: '',
+        _pdfTimer: null,
+        showPdfPreview: false,
+        pdfLoaded: false,
+        rejectFormOpen: false,
         init() {
             this._prevOverflow = document.documentElement.style.overflow || '';
             document.documentElement.style.overflow = 'hidden';
+            // Defer heavy PDF iframe mount on desktop so modal opens immediately at 60fps;
+            // on narrow/mobile screens (< 1024px) keep PDF on-demand to prevent lag & blank iframe bugs.
+            if (window.innerWidth >= 1024) {
+                this._pdfTimer = window.setTimeout(() => {
+                    this.showPdfPreview = true;
+                }, 260);
+            }
         },
         destroy() {
+            if (this._pdfTimer !== null) {
+                window.clearTimeout(this._pdfTimer);
+                this._pdfTimer = null;
+            }
             document.documentElement.style.overflow = this._prevOverflow;
+        },
+        enablePdfPreview() {
+            this.pdfLoaded = false;
+            this.showPdfPreview = true;
+        },
+        openRejectForm() {
+            this.rejectFormOpen = true;
+            this.$nextTick(() => {
+                const box = document.getElementById('sonex-reject-confirm-box');
+                box?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                document.getElementById('rejection-reason')?.focus();
+            });
         }
     }"
     x-on:keydown.escape.window="$wire.close()"
 >
     <template x-teleport="body">
         <div
-            class="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden p-3 sm:p-5"
+            class="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden p-2 sm:p-4 lg:p-5"
             role="dialog"
             aria-modal="true"
             aria-label="Review aksi agen"
@@ -41,32 +68,32 @@
                 type="button"
                 wire:click="close"
                 data-sonex-modal-backdrop
-                class="fixed inset-0 cursor-default bg-[#1C1B1B]/55 backdrop-blur-xs"
+                class="fixed inset-0 cursor-default bg-[#1C1B1B]/60"
                 aria-label="Tutup modal"
             ></button>
 
-            <div class="relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-7xl flex-col overflow-hidden sm:max-h-[calc(100dvh-2.5rem)]">
-                <div data-sonex-modal-card class="flex max-h-full min-h-0 flex-col overflow-hidden rounded-3xl border-[3px] border-[#1C1B1B] bg-white shadow-[8px_8px_0_#1C1B1B]">
-                    {{-- Modal Header (pinned so close button stays accessible at every viewport & zoom) --}}
-                    <div class="flex shrink-0 flex-col gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black text-[#FFD56C] uppercase">
+            <div class="relative z-10 flex max-h-[calc(100dvh-1rem)] w-full max-w-7xl flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)] lg:max-h-[calc(100dvh-2.5rem)]">
+                <div data-sonex-modal-card class="flex max-h-full min-h-0 flex-col overflow-hidden rounded-2xl border-[3px] border-[#1C1B1B] bg-white shadow-[5px_5px_0_#1C1B1B] sm:rounded-3xl sm:shadow-[8px_8px_0_#1C1B1B]">
+                    {{-- Modal Header (pinned with close button always top-right at every viewport & zoom) --}}
+                    <div class="flex shrink-0 items-start justify-between gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-3.5 py-3 sm:items-center sm:px-5 sm:py-4">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#1C1B1B] px-2 py-0.5 text-[10px] font-black text-[#FFD56C] uppercase sm:px-2.5">
                                     HITL Review
                                 </span>
-                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2.5 py-0.5 text-[10px] font-black {{ $statusNeoBadge }}">
+                                <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] px-2 py-0.5 text-[10px] font-black sm:px-2.5 {{ $statusNeoBadge }}">
                                     {{ $status->label() }}
                                 </span>
-                                <span class="text-xs font-bold text-[#4D4844]">{{ $action->created_at->format('d M Y H:i') }}</span>
+                                <span class="text-[11px] font-bold text-[#4D4844] sm:text-xs">{{ $action->created_at->format('d M Y H:i') }}</span>
                             </div>
-                            <h2 class="mt-2 truncate text-lg font-black tracking-tight text-[#1C1B1B] sm:text-xl">
+                            <h2 class="mt-1.5 truncate text-base font-black tracking-tight text-[#1C1B1B] sm:mt-2 sm:text-xl">
                                 {{ $action->project->title }}
                             </h2>
-                            <p class="mt-0.5 text-xs font-medium text-[#4D4844]">
+                            <p class="mt-0.5 break-words text-[11px] font-medium text-[#4D4844] sm:text-xs">
                                 Klien: <span class="font-extrabold text-[#1C1B1B]">{{ $action->project->client_name }}</span>
-                                · {{ $action->project->client_email }}
+                                <span class="break-all">· {{ $action->project->client_email }}</span>
                                 @if ($action->invoice_number)
-                                    · <span class="font-mono text-[11px] font-bold text-[#1C1B1B]">{{ $action->invoice_number }}</span>
+                                    · <span class="font-mono text-[10px] font-bold text-[#1C1B1B] sm:text-[11px]">{{ $action->invoice_number }}</span>
                                 @endif
                             </p>
                         </div>
@@ -74,10 +101,10 @@
                         <button
                             type="button"
                             wire:click="close"
-                            class="neo-btn inline-flex h-10 w-10 shrink-0 items-center justify-center self-start rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFE8E3]"
+                            class="neo-btn inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFE8E3] sm:h-10 sm:w-10"
                             aria-label="Tutup"
                         >
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <svg class="h-4.5 w-4.5 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
@@ -121,7 +148,7 @@
 
             <div class="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)]">
                 {{-- Left: Context + Email Editor --}}
-                <div class="min-w-0 space-y-6 border-b-2 border-[#1C1B1B]/12 px-5 py-5 lg:border-r-2 lg:border-b-0">
+                <div class="min-w-0 space-y-5 border-b-2 border-[#1C1B1B]/12 px-3.5 py-4 sm:space-y-6 sm:px-5 sm:py-5 lg:border-r-2 lg:border-b-0">
                     {{-- Side-by-side comparison --}}
                     <section>
                         <div class="flex items-center justify-between gap-2">
@@ -366,40 +393,6 @@
                                     Mengubah nominal akan memperbarui preview PDF. Total ini juga yang masuk ke nilai proyek setelah approve.
                                 </p>
                             </div>
-
-                            @if ($showRejectForm)
-                                <div class="rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] p-4">
-                                    <label for="rejection-reason" class="block text-xs font-black text-[#1C1B1B]">Alasan Penolakan (opsional)</label>
-                                    <textarea
-                                        id="rejection-reason"
-                                        wire:model="rejectionReason"
-                                        rows="2"
-                                        maxlength="500"
-                                        placeholder="Contoh: nominal terlalu rendah, negosiasi ulang secara manual."
-                                        class="neo-input-sm mt-1.5 block w-full rounded-xl px-3 py-2 text-xs font-medium"
-                                    ></textarea>
-                                    @error('rejectionReason') <p class="mt-1 text-xs font-bold text-[#C93A2B]">{{ $message }}</p> @enderror
-                                    <div class="mt-2.5 flex items-center gap-2">
-                                        <button
-                                            type="button"
-                                            wire:click="reject"
-                                            wire:confirm="Tolak aksi ini? Tidak ada invoice atau email yang akan dikirim."
-                                            wire:loading.attr="disabled"
-                                            wire:target="reject"
-                                            class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#FF7E67] px-3.5 py-2 text-xs font-black text-[#1C1B1B] disabled:opacity-60"
-                                        >
-                                            Konfirmasi Tolak
-                                        </button>
-                                        <button
-                                            type="button"
-                                            wire:click="toggleRejectForm"
-                                            class="neo-btn rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1C1B1B]"
-                                        >
-                                            Batal
-                                        </button>
-                                    </div>
-                                </div>
-                            @endif
                         </section>
                     @else
                         {{-- Read-only email snapshot --}}
@@ -416,10 +409,10 @@
                 </div>
 
                 {{-- Right: PDF Preview + Summary + Actions --}}
-                <div class="min-w-0 space-y-5 bg-[#FFFBF4] px-5 py-5">
-                    <section class="neo-card overflow-hidden rounded-3xl">
-                        <div class="flex items-center justify-between gap-3 border-b-2 border-[#1C1B1B] bg-white px-4 py-3">
-                            <div>
+                <div class="min-w-0 space-y-4 bg-[#FFFBF4] px-3.5 py-4 sm:space-y-5 sm:px-5 sm:py-5">
+                    <section class="neo-card overflow-hidden rounded-2xl sm:rounded-3xl">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-white px-3.5 py-3 sm:px-4">
+                            <div class="min-w-0">
                                 <h3 class="text-sm font-black text-[#1C1B1B]">Live Preview Invoice</h3>
                                 <p class="mt-0.5 text-[11px] font-medium text-[#77716C]">PDF dirender dari data yang sedang Anda edit.</p>
                             </div>
@@ -428,23 +421,77 @@
                                     href="{{ $previewUrl }}"
                                     target="_blank"
                                     rel="noopener"
-                                    class="neo-btn inline-flex items-center gap-1 rounded-xl bg-[#FFF5D6] px-2.5 py-1.5 text-[11px] font-black text-[#1C1B1B]"
+                                    class="neo-btn inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#FFF5D6] px-2.5 py-1.5 text-[11px] font-black text-[#1C1B1B]"
                                 >
-                                    Buka PDF
+                                    Buka PDF ↗
                                 </a>
                             @endif
                         </div>
 
-                        <div class="bg-[#EFEAE0] p-2.5">
+                        <div class="bg-[#EFEAE0] p-2 sm:p-2.5">
                             @if ($hasValidPreviewFee)
-                                <iframe
-                                    key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
-                                    src="{{ $previewUrl }}"
-                                    class="h-[540px] w-full rounded-xl border-2 border-[#1C1B1B] bg-white"
-                                    title="Preview PDF Invoice"
-                                ></iframe>
+                                {{-- Deferred / On-Demand PDF Preview: prevents UI freeze on open & iframe glitches on small screens --}}
+                                <div
+                                    x-show="!showPdfPreview"
+                                    class="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#1C1B1B]/40 bg-[#FFFBF4] px-4 py-8 text-center lg:h-[380px] xl:h-[460px]"
+                                >
+                                    <span class="hidden items-center gap-2 lg:inline-flex" aria-hidden="true">
+                                        <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                                        <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                                        <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                                    </span>
+                                    <p class="mt-2 hidden text-xs font-bold text-[#4D4844] lg:block">Menyiapkan pratinjau PDF invoice…</p>
+
+                                    <div class="space-y-2.5 lg:hidden">
+                                        <p class="text-xs font-black text-[#1C1B1B]">Pratinjau PDF siap dilihat</p>
+                                        <p class="mx-auto max-w-xs text-[11px] font-medium leading-relaxed text-[#77716C]">
+                                            Pada layar kecil, membuka PDF di tab baru jauh lebih ringan dan lancar.
+                                        </p>
+                                        <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                            <a
+                                                href="{{ $previewUrl }}"
+                                                target="_blank"
+                                                rel="noopener"
+                                                class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#FFD56C] px-3 py-1.5 text-xs font-black text-[#1C1B1B]"
+                                            >
+                                                Buka PDF ↗
+                                            </a>
+                                            <button
+                                                type="button"
+                                                @click="enablePdfPreview()"
+                                                class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1C1B1B]"
+                                            >
+                                                Muat di Sini
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div x-show="showPdfPreview" style="display: none;" class="relative">
+                                    <div
+                                        x-show="!pdfLoaded"
+                                        class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 rounded-xl bg-[#FFFBF4]/90"
+                                    >
+                                        <span class="inline-flex items-center gap-2" aria-hidden="true">
+                                            <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                                            <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                                            <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                                        </span>
+                                        <span class="text-xs font-bold text-[#4D4844]">Merender PDF invoice…</span>
+                                    </div>
+                                    <template x-if="showPdfPreview">
+                                        <iframe
+                                            key="invoice-preview-{{ $previewVersion }}-{{ (int) $finalAddonFee }}"
+                                            src="{{ $previewUrl }}"
+                                            loading="lazy"
+                                            @load="pdfLoaded = true"
+                                            class="h-[340px] w-full rounded-xl border-2 border-[#1C1B1B] bg-white sm:h-[400px] xl:h-[460px]"
+                                            title="Preview PDF Invoice"
+                                        ></iframe>
+                                    </template>
+                                </div>
                             @else
-                                <div class="flex h-[540px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#1C1B1B] bg-[#FFF5D6] p-6 text-center">
+                                <div class="flex h-[260px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#1C1B1B] bg-[#FFF5D6] p-6 text-center sm:h-[340px] xl:h-[460px]">
                                     <p class="text-sm font-black text-[#1C1B1B]">Pratinjau Invoice Menunggu Nominal Valid</p>
                                     <p class="mt-1.5 max-w-xs text-xs font-medium leading-relaxed text-[#4D4844]">
                                         Masukkan nominal fixed-price add-on lebih dari Rp0 pada kolom biaya untuk melihat pratinjau PDF dan mengaktifkan persetujuan.
@@ -530,15 +577,70 @@
                                 </button>
                             @endif
 
-                            @if (! $showRejectForm)
-                                <button
-                                    type="button"
-                                    wire:click="toggleRejectForm"
-                                    class="neo-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-extrabold text-[#C93A2B] hover:bg-[#FFE8E3]"
-                                >
-                                    Tolak Aksi
-                                </button>
-                            @endif
+                            <button
+                                type="button"
+                                x-show="!rejectFormOpen"
+                                @click="openRejectForm()"
+                                wire:loading.attr="disabled"
+                                wire:target="approve,retry,reject"
+                                class="neo-btn inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-extrabold text-[#C93A2B] hover:bg-[#FFE8E3] disabled:opacity-60"
+                            >
+                                Tolak Aksi
+                            </button>
+
+                            <div
+                                id="sonex-reject-confirm-box"
+                                x-show="rejectFormOpen"
+                                style="display: none;"
+                                class="rounded-2xl border-2 border-[#1C1B1B] bg-[#FFE8E3] p-3.5 shadow-[3px_3px_0_#1C1B1B]"
+                            >
+                                <p class="text-xs font-black text-[#1C1B1B]">Konfirmasi Penolakan Aksi</p>
+                                <p class="mt-0.5 text-[11px] font-medium leading-relaxed text-[#4D4844]">
+                                    Tidak ada invoice PDF atau email yang akan dikirim ke klien.
+                                </p>
+                                <label for="rejection-reason" class="mt-2.5 block text-[11px] font-extrabold text-[#1C1B1B]">
+                                    Alasan penolakan (opsional)
+                                </label>
+                                <textarea
+                                    id="rejection-reason"
+                                    wire:model="rejectionReason"
+                                    rows="2"
+                                    maxlength="500"
+                                    placeholder="Contoh: nominal terlalu rendah, negosiasi ulang manual."
+                                    class="neo-input-sm mt-1 block w-full rounded-xl bg-white px-3 py-2 text-xs font-medium"
+                                ></textarea>
+                                @error('rejectionReason')
+                                    <p class="mt-1 text-xs font-bold text-[#C93A2B]">{{ $message }}</p>
+                                @enderror
+                                <div class="mt-3 flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        wire:click="reject"
+                                        wire:loading.attr="disabled"
+                                        wire:target="reject,approve,retry"
+                                        class="neo-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C93A2B] px-3.5 py-2 text-xs font-black text-white hover:bg-[#A92D20] disabled:opacity-60"
+                                    >
+                                        <span wire:loading.remove wire:target="reject">Ya, Tolak Aksi</span>
+                                        <span wire:loading.inline-flex wire:target="reject" class="hidden items-center gap-1.5">
+                                            <span class="inline-flex items-center gap-1" aria-hidden="true">
+                                                <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-white"></span>
+                                                <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-white"></span>
+                                                <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-white"></span>
+                                            </span>
+                                            <span>Menolak…</span>
+                                        </span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        @click="rejectFormOpen = false"
+                                        wire:loading.attr="disabled"
+                                        wire:target="reject"
+                                        class="neo-btn rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6] disabled:opacity-60"
+                                    >
+                                        Batal
+                                    </button>
+                                </div>
+                            </div>
                         @elseif ($status === \App\Enums\ActionStatus::EXECUTED)
                             <a
                                 href="{{ route('approvals.download-pdf', $action) }}"
