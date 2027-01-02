@@ -100,6 +100,7 @@ export function createChatSplitPaneController(options = {}) {
         _onWindowResize: null,
         _onVisibilityChange: null,
         _lastReportedRoomVisible: null,
+        _visibilityTimer: null,
         _syncRaf: 0,
         _boundMove: null,
         _boundUp: null,
@@ -199,6 +200,10 @@ export function createChatSplitPaneController(options = {}) {
                 globalTarget.removeEventListener('resize', this._onWindowResize);
                 this._onWindowResize = null;
             }
+            if (this._visibilityTimer !== null && typeof clearTimeout === 'function') {
+                clearTimeout(this._visibilityTimer);
+                this._visibilityTimer = null;
+            }
             if (this._onVisibilityChange && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
                 document.removeEventListener('visibilitychange', this._onVisibilityChange);
                 this._onVisibilityChange = null;
@@ -218,10 +223,34 @@ export function createChatSplitPaneController(options = {}) {
             if (!force && this._lastReportedRoomVisible === nextVisible) {
                 return;
             }
+            const isFirstBootReport = this._lastReportedRoomVisible === null;
             this._lastReportedRoomVisible = nextVisible;
-            if (this.$wire && typeof this.$wire.setRoomVisibility === 'function') {
-                this.$wire.setRoomVisibility(nextVisible);
+            if (!this.$wire || typeof this.$wire.setRoomVisibility !== 'function') {
+                return;
             }
+
+            if (this._visibilityTimer !== null && typeof clearTimeout === 'function') {
+                clearTimeout(this._visibilityTimer);
+                this._visibilityTimer = null;
+            }
+
+            // Defer desktop initial room-visibility Livewire round-trip until SPA entrance slide finishes
+            if (
+                isFirstBootReport &&
+                nextVisible &&
+                globalTarget?.__sonexTransitionController?.isTransitioning?.() &&
+                typeof setTimeout === 'function'
+            ) {
+                this._visibilityTimer = setTimeout(() => {
+                    this._visibilityTimer = null;
+                    if (this._lastReportedRoomVisible === true && this.$wire?.setRoomVisibility) {
+                        this.$wire.setRoomVisibility(true);
+                    }
+                }, 420);
+                return;
+            }
+
+            this.$wire.setRoomVisibility(nextVisible);
         },
 
         _grid() {
