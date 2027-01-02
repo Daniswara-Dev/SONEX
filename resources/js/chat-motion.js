@@ -10,6 +10,9 @@ export const CHAT_MOTION_DURATIONS = {
     drawer: 0.72,
     dropdown: 0.5,
     roomSwitch: 0.68,
+    roomEnter: 0.3,
+    mobilePush: 0.26,
+    mobilePop: 0.22,
     tabSwitch: 0.62,
     message: 0.5,
     stagger: 0.055,
@@ -249,6 +252,35 @@ function findProjectIndexFromButton(button) {
     return buttons.indexOf(button);
 }
 
+export function animateMobilePaneTransition(el, direction = 'push') {
+    if (!el || prefersReducedMotion()) {
+        return false;
+    }
+
+    const isPop = direction === 'pop';
+    const fromX = isPop ? -18 : 24;
+    const duration = isPop ? CHAT_MOTION_DURATIONS.mobilePop : CHAT_MOTION_DURATIONS.mobilePush;
+
+    gsap.killTweensOf(el);
+    gsap.fromTo(
+        el,
+        {
+            autoAlpha: 0,
+            x: fromX,
+        },
+        {
+            autoAlpha: 1,
+            x: 0,
+            duration,
+            ease: CHAT_EASE_SMOOTH,
+            overwrite: 'auto',
+            clearProps: 'transform,opacity,visibility',
+        },
+    );
+
+    return true;
+}
+
 function animateNewRoom(roomEl) {
     if (!roomEl || prefersReducedMotion()) {
         return;
@@ -259,6 +291,14 @@ function animateNewRoom(roomEl) {
     }
 
     lastRoomId = roomId;
+
+    // On mobile inbox view, the newly mounted room may still be hidden via max-lg:hidden
+    // until Alpine flips mobilePane to 'chat' (which runs animateMobilePaneTransition).
+    // Skipping here prevents double-animation and invisible offscreen tweens.
+    if (roomEl.offsetParent === null) {
+        return;
+    }
+
     activeRoomTl?.kill();
 
     const tl = gsap.timeline({
@@ -270,41 +310,23 @@ function animateNewRoom(roomEl) {
     });
     activeRoomTl = tl;
 
+    const dirSign = Math.sign(lastRoomSlide.enterX) || 1;
+
     tl.fromTo(
         roomEl,
         {
             autoAlpha: 0,
-            x: lastRoomSlide.enterX,
+            x: dirSign * 20,
         },
         {
             autoAlpha: 1,
             x: 0,
-            duration: CHAT_MOTION_DURATIONS.roomSwitch,
-            ease: 'power3.inOut',
+            duration: CHAT_MOTION_DURATIONS.roomEnter,
+            ease: CHAT_EASE_SMOOTH,
             clearProps: 'transform,opacity,visibility',
         },
         0,
     );
-
-    const headerItems = Array.from(roomEl.querySelectorAll('[data-chat-header-item]')).slice(0, 8);
-    if (headerItems.length > 0) {
-        tl.fromTo(
-            headerItems,
-            {
-                autoAlpha: 0,
-                x: Math.sign(lastRoomSlide.enterX) * 10,
-            },
-            {
-                autoAlpha: 1,
-                x: 0,
-                duration: 0.42,
-                stagger: 0.045,
-                ease: CHAT_EASE_SMOOTH,
-                clearProps: 'transform,opacity,visibility',
-            },
-            0.1,
-        );
-    }
 }
 
 function animateNewTabPanel(panelEl) {
@@ -413,7 +435,8 @@ export function initChatMotion() {
     chatCtx = gsap.context(() => {}, scope);
 
     // Click interceptor (non-blocking!) to animate outgoing room exit BEFORE Livewire swaps DOM
-    const onScopeClick = (event) => {        if (prefersReducedMotion()) {
+    const onScopeClick = (event) => {
+        if (prefersReducedMotion()) {
             return;
         }
         const projectBtn = event.target?.closest?.('.sonex-chat-list-item');
@@ -422,17 +445,29 @@ export function initChatMotion() {
             const activeRoom = scope.querySelector('[data-chat-room-id]');
             const clickedRoomId = projectBtn.dataset.chatProjectId || '';
 
-            if (activeRoom && clickedRoomId && activeRoom.dataset.chatRoomId !== clickedRoomId) {
-                lastRoomSlide = computeDirectionalSlide(lastRoomIndex, nextIdx, 36);
+            // Only fade outgoing room when it is actually visible on screen (desktop/tablet).
+            // Never fade a hidden mobile room while on the Inbox screen (prevents ghost flash!).
+            if (
+                activeRoom &&
+                activeRoom.offsetParent !== null &&
+                clickedRoomId &&
+                activeRoom.dataset.chatRoomId !== clickedRoomId
+            ) {
+                lastRoomSlide = computeDirectionalSlide(lastRoomIndex, nextIdx, 24);
                 lastRoomIndex = nextIdx >= 0 ? nextIdx : lastRoomIndex;
                 activeRoomTl?.kill();
                 gsap.to(activeRoom, {
-                    opacity: 0.25,
-                    x: lastRoomSlide.exitX,
-                    duration: 0.22,
+                    opacity: 0.55,
+                    duration: 0.16,
                     ease: CHAT_EASE_EXIT,
                     overwrite: 'auto',
                 });
+                // Safety fallback: restore opacity if Livewire request cancels/fails
+                setTimeout(() => {
+                    if (activeRoom.isConnected && activeRoom.dataset.chatRoomId !== clickedRoomId) {
+                        gsap.set(activeRoom, { clearProps: 'opacity,transform' });
+                    }
+                }, 1200);
             }
             return;
         }
@@ -542,6 +577,10 @@ export function initChatMotion() {
             subtree: true,
         });
     }
+
+    window.sonexAnimateMobilePane = (el, direction = 'push') => {
+        return animateMobilePaneTransition(el, direction);
+    };
 
     window.sonexStaggerChatContainer = (name, { fromX = -6, fromY = 8, delay = 0.02, stagger: st = 0.03 } = {}) => {
         if (prefersReducedMotion()) {
