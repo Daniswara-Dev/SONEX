@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EmailTone;
+use App\Mail\PasswordResetMail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Mail;
 
 #[Fillable([
     'name',
@@ -80,5 +82,21 @@ class User extends Authenticatable
         $minimum = $this->pricingProfile()->minimumAddonFee;
 
         return 'Rp'.number_format($minimum, 0, ',', '.');
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $resetUrl = route('password.reset', [
+            'token' => $token,
+            'email' => $this->getEmailForPasswordReset(),
+        ]);
+
+        $expires = (int) config('auth.passwords.'.config('auth.defaults.passwords', 'users').'.expire', 60);
+
+        Mail::to($this->email)->send(new PasswordResetMail(
+            userName: $this->name,
+            resetUrl: $resetUrl,
+            expiresInMinutes: $expires,
+        ));
     }
 }
