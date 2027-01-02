@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatAttachmentController;
 use App\Http\Controllers\CopilotAttachmentController;
+use App\Http\Controllers\CopilotCancelController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\NotificationBadgeController;
 use App\Http\Controllers\PasswordResetController;
@@ -80,6 +81,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/assistant/attachments', [CopilotAttachmentController::class, 'upload'])
         ->middleware('throttle:60,1')
         ->name('assistant.attachments.upload');
+    Route::post('/assistant/cancel', CopilotCancelController::class)
+        ->middleware('throttle:60,1')
+        ->name('assistant.cancel');
     Route::get('/assistant/messages/{message}/attachment', [CopilotAttachmentController::class, 'download'])
         ->name('assistant.attachments.download');
 });
