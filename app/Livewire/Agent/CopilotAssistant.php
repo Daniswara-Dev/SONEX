@@ -361,7 +361,7 @@ class CopilotAssistant extends Component
 
         $projects = $this->embedded
             ? collect()
-            : $user->projects()->orderBy('title')->get(['id', 'title', 'client_name']);
+            : $user->projects()->orderBy('title')->get(['id', 'title', 'client_name', 'status']);
 
         return view('livewire.agent.copilot-assistant', [
             'activeProject' => $activeProject,
