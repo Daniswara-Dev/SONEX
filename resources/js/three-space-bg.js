@@ -14,7 +14,7 @@ export const THREE_BG_CONFIG = {
     },
     cameraFov: 44,
     cameraZ: 27,
-    maxPixelRatio: 1.75,
+    maxPixelRatio: 1.25,
     desktopAsteroidCount: 68,
     mobileAsteroidCount: 32,
     desktopBeltCount: 96,
@@ -1448,16 +1448,28 @@ function createMeteorsAndAsteroids(asteroidCount, scaleMul) {
     }
     group.add(instancedAsteroids);
 
+    let asteroidAcc = 0;
+    let cachedAspect = -1;
+    const cachedMeteorFrustums = meteors.map(() => ({ halfW: 20, halfH: 12 }));
+
     return {
         group,
         update(dt, elapsed, camera) {
+            const aspectChanged = Math.abs(camera.aspect - cachedAspect) > 0.001;
+            if (aspectChanged) {
+                cachedAspect = camera.aspect;
+            }
+
             for (let i = 0; i < meteors.length; i++) {
                 const m = meteors[i];
-                const { halfW, halfH } = computeVisibleFrustumAtZ(m.spec.zStart, {
-                    cameraZ: camera.position.z,
-                    fovDeg: camera.fov,
-                    aspect: camera.aspect,
-                });
+                if (aspectChanged) {
+                    cachedMeteorFrustums[i] = computeVisibleFrustumAtZ(m.spec.zStart, {
+                        cameraZ: camera.position.z,
+                        fovDeg: camera.fov,
+                        aspect: camera.aspect,
+                    });
+                }
+                const { halfW, halfH } = cachedMeteorFrustums[i];
                 const marginX = 9;
                 const marginY = 6;
                 const startX = -m.spec.dirX * (halfW + marginX);
@@ -1477,6 +1489,13 @@ function createMeteorsAndAsteroids(asteroidCount, scaleMul) {
                 m.rock.rotation.y += dt * 3.1;
             }
 
+            // Throttle 68 instanced asteroid matrix uploads to ~30Hz (indistinguishable for slow drift, halves CPU+GPU bus load)
+            asteroidAcc += dt;
+            if (elapsed > 0 && asteroidAcc < 0.033) {
+                return;
+            }
+            asteroidAcc = 0;
+
             for (let i = 0; i < astData.length; i++) {
                 const a = astData[i];
                 dummy.position.set(
@@ -1494,102 +1513,68 @@ function createMeteorsAndAsteroids(asteroidCount, scaleMul) {
     };
 }
 
+function createNebulaCloudTexture(colorAHex, colorBHex, seed) {
+    return makeCanvasTexture(256, 256, (ctx, w, h) => {
+        const rand = seededRandom(Math.round(seed * 10000));
+        const colA = new THREE.Color(colorAHex);
+        const colB = new THREE.Color(colorBHex);
+        const rgba = (col, alpha) =>
+            `rgba(${Math.round(col.r * 255)}, ${Math.round(col.g * 255)}, ${Math.round(col.b * 255)}, ${alpha})`;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Pre-bake layered soft nebula puffs ONCE on CPU instead of running 8-octave FBM noise per pixel at 60fps
+        for (let i = 0; i < 14; i++) {
+            const cx = w * (0.24 + rand() * 0.52);
+            const cy = h * (0.24 + rand() * 0.52);
+            const radius = w * (0.16 + rand() * 0.24);
+            const pick = i % 2 === 0 ? colA : colB;
+            const grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
+            grad.addColorStop(0, rgba(pick, 0.34));
+            grad.addColorStop(0.5, rgba(pick, 0.14));
+            grad.addColorStop(1, rgba(pick, 0));
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    });
+}
+
 function createNebulaClouds() {
     const group = new THREE.Group();
     group.name = 'nebula-clouds';
 
-    const vertexShader = /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-    `;
-
-    const fragmentShader = /* glsl */ `
-        uniform float uTime;
-        uniform vec3 uColorA;
-        uniform vec3 uColorB;
-        uniform float uOpacity;
-        uniform float uSeed;
-        varying vec2 vUv;
-
-        float hash(vec2 p) {
-            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
-
-        float noise(vec2 p) {
-            vec2 i = floor(p);
-            vec2 f = fract(p);
-            vec2 u = f * f * (3.0 - 2.0 * f);
-            return mix(
-                mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-                u.y
-            );
-        }
-
-        float fbm(vec2 p) {
-            float v = 0.0;
-            float a = 0.5;
-            for (int i = 0; i < 4; i++) {
-                v += a * noise(p);
-                p = p * 2.04 + vec2(1.7, 9.2);
-                a *= 0.5;
-            }
-            return v;
-        }
-
-        void main() {
-            vec2 centered = vUv - 0.5;
-            float radialMask = smoothstep(0.5, 0.08, length(centered));
-            vec2 flow = vUv * 2.6 + vec2(uTime * 0.028 + uSeed, -uTime * 0.018 + uSeed * 0.5);
-            float n = fbm(flow);
-            float n2 = fbm(flow * 1.45 - vec2(uTime * 0.02));
-            float cloud = smoothstep(0.32, 0.82, n * 0.65 + n2 * 0.35);
-
-            vec3 color = mix(uColorA, uColorB, clamp(n2 * 1.25, 0.0, 1.0));
-            float alpha = radialMask * cloud * uOpacity;
-            if (alpha < 0.004) discard;
-            gl_FragColor = vec4(color, alpha);
-        }
-    `;
-
     const specs = [
-        { pos: [16, 7.5, -34], size: [34, 26], a: THREE_BG_CONFIG.palette.yellow, b: THREE_BG_CONFIG.palette.coral, opacity: 0.2, seed: 1.3 },
-        { pos: [-17, -3.5, -38], size: [36, 28], a: THREE_BG_CONFIG.palette.teal, b: THREE_BG_CONFIG.palette.mint, opacity: 0.21, seed: 4.9 },
-        { pos: [4, -12, -42], size: [38, 24], a: THREE_BG_CONFIG.palette.coral, b: THREE_BG_CONFIG.palette.yellow, opacity: 0.14, seed: 8.6 },
+        { pos: [16, 7.5, -34], size: [34, 26], a: THREE_BG_CONFIG.palette.yellow, b: THREE_BG_CONFIG.palette.coral, opacity: 0.24, seed: 1.3 },
+        { pos: [-17, -3.5, -38], size: [36, 28], a: THREE_BG_CONFIG.palette.teal, b: THREE_BG_CONFIG.palette.mint, opacity: 0.25, seed: 4.9 },
+        { pos: [4, -12, -42], size: [38, 24], a: THREE_BG_CONFIG.palette.coral, b: THREE_BG_CONFIG.palette.yellow, opacity: 0.18, seed: 8.6 },
     ];
 
-    const materials = [];
+    const clouds = [];
     specs.forEach((s) => {
         const geo = new THREE.PlaneGeometry(s.size[0], s.size[1], 1, 1);
-        const mat = new THREE.ShaderMaterial({
+        const mat = new THREE.MeshBasicMaterial({
+            map: createNebulaCloudTexture(s.a, s.b, s.seed),
             transparent: true,
+            opacity: s.opacity,
             depthWrite: false,
-            uniforms: {
-                uTime: { value: 0 },
-                uColorA: { value: new THREE.Color(s.a) },
-                uColorB: { value: new THREE.Color(s.b) },
-                uOpacity: { value: s.opacity },
-                uSeed: { value: s.seed },
-            },
-            vertexShader,
-            fragmentShader,
         });
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(s.pos[0], s.pos[1], s.pos[2]);
         mesh.frustumCulled = false;
         group.add(mesh);
-        materials.push(mat);
+        clouds.push({ mesh, baseX: s.pos[0], baseY: s.pos[1], seed: s.seed });
     });
 
     return {
         group,
         update(elapsed, scrollProgress) {
             group.position.y = scrollProgress * 0.75;
-            for (let i = 0; i < materials.length; i++) {
-                materials[i].uniforms.uTime.value = elapsed;
+            for (let i = 0; i < clouds.length; i++) {
+                const c = clouds[i];
+                c.mesh.position.x = c.baseX + Math.sin(elapsed * 0.08 + c.seed) * 0.85;
+                c.mesh.position.y = c.baseY + Math.cos(elapsed * 0.06 + c.seed) * 0.55;
             }
         },
     };
@@ -1653,10 +1638,12 @@ export function mountThreeSpaceBackground(container) {
     );
     camera.position.set(0, 0, THREE_BG_CONFIG.cameraZ);
 
+    const rawDpr = window.devicePixelRatio || 1;
     let renderer;
     try {
         renderer = new THREE.WebGLRenderer({
-            antialias: !isCompact,
+            // Skip heavy 4x MSAA on HiDPI/scaled laptop displays & compact screens to prevent iGPU frame drops
+            antialias: !isCompact && rawDpr < 1.2,
             alpha: true,
             powerPreference: 'high-performance',
             stencil: false,
@@ -1665,7 +1652,7 @@ export function mountThreeSpaceBackground(container) {
         return null;
     }
 
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, THREE_BG_CONFIG.maxPixelRatio);
+    const pixelRatio = Math.min(rawDpr, THREE_BG_CONFIG.maxPixelRatio);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(initialWidth, initialHeight, false);
     renderer.setClearColor(0x000000, 0);
@@ -1820,13 +1807,15 @@ export function mountThreeSpaceBackground(container) {
     let destroyed = false;
     let elapsed = 0;
     let pausedUntil = 0;
+    let lowPowerMode = Boolean(document.querySelector('[data-sonex-main][data-viewport-chat="1"]'));
+    let lowPowerFrameAcc = 0;
     let activeContainer = container;
     let lastWidth = initialWidth;
     let lastHeight = initialHeight;
     let lastPixelRatio = pixelRatio;
 
     const onPointerMove = (event) => {
-        if (reducedMotion || isTabHidden) {
+        if (reducedMotion || isTabHidden || lowPowerMode) {
             return;
         }
         const vw = window.innerWidth || 1;
@@ -1903,7 +1892,33 @@ export function mountThreeSpaceBackground(container) {
             pausedUntil = 0;
         }
 
-        const dt = Math.min(0.05, Math.max(0.001, (deltaTime || 16.67) / 1000));
+        const rawDt = Math.min(0.05, Math.max(0.001, (deltaTime || 16.67) / 1000));
+        if (lowPowerMode) {
+            // On full-viewport chat pages (/chat, /assistant), cap background WebGL to ~15fps to keep GPU 100% free for chat scroll
+            lowPowerFrameAcc += rawDt;
+            if (lowPowerFrameAcc < 0.066) {
+                return;
+            }
+            const dt = Math.min(0.08, lowPowerFrameAcc);
+            lowPowerFrameAcc = 0;
+            elapsed += dt;
+            cosmicDust.update(elapsed, 0, 0);
+            nebulaClouds.update(elapsed, 0);
+            asteroidBelt.update(dt);
+            saturn.update(dt);
+            earth.update(dt);
+            otherPlanets.update(dt);
+            miniSolarSystem.update(dt);
+            voyager.update(dt, elapsed, camera);
+            artificialSatellite.update(elapsed);
+            rocket.update(dt, elapsed, camera);
+            spaceStation.update(elapsed);
+            meteorsAndAsteroids.update(dt, elapsed, camera);
+            renderer.render(scene, camera);
+            return;
+        }
+
+        const dt = rawDt;
         elapsed += dt;
 
         if (!hasExternalScrollFeed) {
@@ -2000,6 +2015,14 @@ export function mountThreeSpaceBackground(container) {
         },
         resume() {
             pausedUntil = 0;
+        },
+        setLowPowerMode(enabled) {
+            lowPowerMode = Boolean(enabled);
+            lowPowerFrameAcc = 0;
+            if (lowPowerMode) {
+                pointerNx = 0;
+                pointerNy = 0;
+            }
         },
         reattach(nextContainer) {
             if (destroyed || !nextContainer || canvas.parentNode === nextContainer) {
