@@ -746,7 +746,9 @@ function runCleanEnter(main, { durationMs = PAGE_ENTER_MS, fromX = PAGE_ENTER_OF
 
     transitionController.setTimeline(tl);
 
-    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    // During SPA navigation, `onSwap` already committed the initial cloaked state before paint ->
+    // play immediately to avoid a 1-frame dead gap; reserve rAF deferral only for vertical welcome reveals.
+    if (fromY !== 0 && typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
         window.requestAnimationFrame(() => {
             if (transitionController.getRunId() === runId) {
                 tl.play(0);
@@ -984,17 +986,19 @@ function bindSidebarPageTransitions() {
                 typeof window.matchMedia === 'function' &&
                 window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-            let hasFreshPillMove = false;
+            let freshPillMove = null;
             try {
                 const rawPill = getSessionStorage()?.getItem('sonex_sidebar_pill_move');
                 if (rawPill) {
                     const parsed = JSON.parse(rawPill);
-                    hasFreshPillMove =
-                        typeof parsed?.startedAt === 'number' && Date.now() - parsed.startedAt < 1600;
+                    if (typeof parsed?.startedAt === 'number' && Date.now() - parsed.startedAt < 1600) {
+                        freshPillMove = parsed;
+                    }
                 }
             } catch {
-                hasFreshPillMove = false;
+                freshPillMove = null;
             }
+            const hasFreshPillMove = Boolean(freshPillMove);
 
             if (reducedMotion) {
                 transitionController.reset();
@@ -1020,8 +1024,8 @@ function bindSidebarPageTransitions() {
             const pending = transitionController.getPendingMeta();
             const enterX = pending?.enterX ?? PAGE_ENTER_OFFSET_PX;
 
-            // Pause WebGL only across the brief DOM swap window (~180ms) so space background keeps flowing naturally
-            window.__sonexThreeBg?.pauseFor?.(180);
+            // Pause WebGL across the swap + entrance glide (~380ms) so GPU stays 100% dedicated to 60fps DOM slide
+            window.__sonexThreeBg?.pauseFor?.(380);
 
             // Livewire 4 `replaceHtmlAttributes(newHtml)` strips runtime attributes/classes from <html> during swap.
             // Re-apply them synchronously inside `onSwap` (AFTER replaceHtmlAttributes & body.replaceWith, BEFORE paint)
@@ -1033,6 +1037,44 @@ function bindSidebarPageTransitions() {
                     applyEnterCloak: true,
                 });
 
+                // Pre-position the new sidebar's sliding active pill synchronously BEFORE first paint
+                // Read storage inside onSwap (after all livewire:navigating listeners incl. captureBeforeSwap have run)
+                // so the black pill NEVER vanishes for 1 frame and destination text stays dark until pill arrives.
+                let latestPillMove = freshPillMove;
+                try {
+                    const latestRaw = getSessionStorage()?.getItem('sonex_sidebar_pill_move');
+                    if (latestRaw) {
+                        const parsedLatest = JSON.parse(latestRaw);
+                        if (typeof parsedLatest?.startedAt === 'number' && Date.now() - parsedLatest.startedAt < 1600) {
+                            latestPillMove = parsedLatest;
+                        }
+                    }
+                } catch {
+                    // Fallback to snapshot captured earlier
+                }
+
+                if (latestPillMove) {
+                    const nextNav = document.querySelector('[data-sidebar-nav]');
+                    const nextPill = nextNav?.querySelector('[data-sidebar-active-pill]');
+                    // Only pre-position when sidebar was NOT preserved via @persist (e.g. fresh nav without pillReady)
+                    if (nextNav && nextPill && nextNav.dataset.pillReady !== 'true') {
+                        const resumeY =
+                            typeof latestPillMove.currentY === 'number' && Number.isFinite(latestPillMove.currentY)
+                                ? latestPillMove.currentY
+                                : typeof latestPillMove.fromY === 'number' && Number.isFinite(latestPillMove.fromY)
+                                  ? latestPillMove.fromY
+                                  : null;
+                        if (resumeY !== null) {
+                            const measuredHeight =
+                                nextNav.querySelector('a[data-sidebar-nav-item]')?.offsetHeight || 44;
+                            nextPill.style.opacity = '1';
+                            nextPill.style.visibility = 'visible';
+                            nextPill.style.height = `${measuredHeight}px`;
+                            nextPill.style.transform = `translate3d(0px, ${resumeY}px, 0px)`;
+                        }
+                    }
+                }
+
                 const nextMain = document.querySelector('[data-sonex-main]');
                 if (nextMain) {
                     const hasOwnChoreography = Boolean(
@@ -1041,11 +1083,6 @@ function bindSidebarPageTransitions() {
                     const shiftX = hasOwnChoreography ? Math.sign(enterX || 1) * 20 : enterX;
                     nextMain.style.opacity = '0';
                     nextMain.style.transform = `translate3d(${shiftX}px, 0, 0)`;
-                }
-
-                const nextHeaderTitle = document.querySelector('[data-sonex-header] h1');
-                if (nextHeaderTitle) {
-                    nextHeaderTitle.style.opacity = '0';
                 }
             };
 
@@ -1138,10 +1175,10 @@ function bindSidebarPageTransitions() {
         });
         markSidebarTransition(getSessionStorage(), startedAt, move.direction);
 
-        // Smooth, complete Exit fade-out BEFORE Alpine.navigate swaps <body> (zero mid-flight hard cut)
+        // Fast, crisp Exit fade-out BEFORE Alpine.navigate swaps <body> (zero mid-flight hard cut, low latency)
         gsap.killTweensOf(main);
         gsap.set(main, { willChange: 'transform, opacity', force3D: true });
-        const exitShiftX = Math.sign(move.exitX || -1) * 28;
+        const exitShiftX = Math.sign(move.exitX || -1) * 24;
         const headerTitle = document.querySelector('[data-sonex-header] h1');
         const exitTl = gsap.timeline();
         exitTl.to(
@@ -1150,7 +1187,7 @@ function bindSidebarPageTransitions() {
                 x: exitShiftX,
                 opacity: 0,
                 force3D: true,
-                duration: 0.14,
+                duration: 0.09,
                 ease: 'power2.out',
                 overwrite: 'auto',
             },
@@ -1160,9 +1197,9 @@ function bindSidebarPageTransitions() {
             exitTl.to(
                 headerTitle,
                 {
-                    x: Math.sign(move.exitX || -1) * 10,
+                    x: Math.sign(move.exitX || -1) * 8,
                     opacity: 0,
-                    duration: 0.11,
+                    duration: 0.08,
                     ease: 'power2.out',
                     overwrite: 'auto',
                 },
@@ -1171,16 +1208,14 @@ function bindSidebarPageTransitions() {
         }
         transitionController.setTimeline(exitTl);
 
-        // Schedule smart delayed skeleton overlay (only renders if target route takes >220ms)
-        scheduleRouteSkeleton(targetUrl, runId);
-
-        // Trigger SPA swap at ~120ms when exit is >95% faded so local responses land cleanly at opacity: 0
+        // Trigger SPA swap at ~70ms when exit is >85% faded, and measure the 220ms slow-network skeleton threshold from fetch start
         const handoffId = window.setTimeout(() => {
             if (transitionController.getRunId() !== runId) {
                 return;
             }
+            scheduleRouteSkeleton(targetUrl, runId);
             performSpaOrFullNavigate(targetUrl);
-        }, 120);
+        }, 70);
         transitionController.setHandoffTimer(handoffId);
 
         // Failsafe recovery if navigation is aborted or network fails
@@ -1234,13 +1269,13 @@ function animateHeaderTitle({ header, direction = 1 }) {
     if (headerTitle) {
         gsap.fromTo(
             headerTitle,
-            { autoAlpha: 0, x: direction === -1 ? -10 : 10 },
+            { opacity: 0.72, x: direction === -1 ? -6 : 6 },
             {
-                autoAlpha: 1,
+                opacity: 1,
                 x: 0,
-                duration: 0.28,
-                ease: 'power3.out',
-                clearProps: 'transform,opacity,visibility',
+                duration: 0.22,
+                ease: 'power2.out',
+                clearProps: 'transform,opacity',
             },
         );
     }
