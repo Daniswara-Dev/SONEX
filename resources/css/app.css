@@ -47,12 +47,50 @@
     }
 }
 
-/* Chat E2EE desktop grid with anti-squish resizable & smoothly collapsible right panel */
+/* Chat E2EE responsive layout:
+ * - < 1024px (mobile): 1 active viewport-locked pane switched via top tabs (zero vertical stacking)
+ * - 1024px–1279px (tablet/narrow laptop): 2-column (Projects + Chat) + smooth right slide-over drawer
+ * - >= 1280px (desktop): 3-column anti-squish resizable & smoothly collapsible CSS Grid
+ */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+    .sonex-chat-grid {
+        grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    .sonex-chat-right-slot {
+        position: fixed;
+        top: 0.875rem;
+        right: 0.875rem;
+        bottom: 0.875rem;
+        z-index: 50;
+        width: min(420px, calc(100vw - 1.75rem));
+        transform: translate3d(calc(100% + 1.5rem), 0, 0);
+        opacity: 0;
+        pointer-events: none;
+        transition:
+            transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sonex-chat-grid[data-tablet-drawer='open'] .sonex-chat-right-slot {
+        transform: translate3d(0, 0, 0);
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .sonex-chat-right-slot .sonex-chat-right-panel {
+        height: 100%;
+        min-height: 0;
+        max-height: none;
+    }
+}
+
 @media (min-width: 1280px) {
     .sonex-chat-grid {
         grid-template-columns:
-            minmax(230px, 23%)
-            minmax(340px, 1fr)
+            minmax(210px, 22%)
+            minmax(320px, 1fr)
             var(--sonex-chat-divider-width, 16px)
             var(--sonex-chat-right-track, var(--sonex-chat-right-width, 33%));
         gap: 0;
@@ -103,7 +141,7 @@
 
     .sonex-chat-right-panel {
         width: 100%;
-        min-width: 300px;
+        min-width: 280px;
         transform: translate3d(0, 0, 0) scale(1);
         opacity: 1;
         transition:
@@ -412,6 +450,12 @@
     box-shadow: 3px 3px 0 var(--sonex-ink);
 }
 
+.neo-hero-panel {
+    border: 2px solid var(--sonex-ink);
+    background-color: rgba(255, 251, 244, 0.96);
+    box-shadow: 4px 4px 0 var(--sonex-ink);
+}
+
 .neo-card-interactive {
     border: 2px solid var(--sonex-ink);
     background-color: var(--sonex-white);
@@ -522,6 +566,12 @@
         transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+/* Keep persisted sidebar wrapper transparent to flex/sticky layout so lg:sticky stays pinned cleanly */
+[x-persist='sonex-sidebar'],
+[data-sidebar-persist-root] {
+    display: contents;
+}
+
 /* Sliding GSAP active indicator pill behind left sidebar links (eliminates abrupt black snap during navigation) */
 .sonex-sidebar-active-pill {
     will-change: transform, height;
@@ -531,11 +581,16 @@
     transition: color 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Pre-paint guard: avoid 1-frame static black flash on destination link while sliding pill resumes */
+/* Pre-paint guard: avoid 1-frame static black flash OR white-on-white text flash on destination link while sliding pill resumes */
 html[data-sidebar-pill-pending='1'] [data-sidebar-nav]:not([data-pill-ready='true']) .sonex-sidebar-nav-link[aria-current='page'] {
     background-color: transparent;
     border-color: transparent;
     box-shadow: none;
+    color: #4D4844;
+}
+
+html[data-sidebar-pill-pending='1'] [data-sidebar-nav]:not([data-pill-ready='true']) .sonex-sidebar-nav-link[aria-current='page'] [data-sidebar-icon] {
+    color: currentColor;
 }
 
 [data-sidebar-nav][data-pill-ready='true'] .sonex-sidebar-nav-link {
@@ -866,6 +921,10 @@ html[data-three-bg='active'] .sonex-space-bg {
     line-height: 1;
     -webkit-text-stroke: 1.5px var(--sonex-ink);
     filter: drop-shadow(2px 2px 0 var(--sonex-ink));
+}
+
+[data-sonex-dashboard] .sonex-space-star {
+    filter: none;
 }
 
 .sonex-space-planet {
@@ -1815,12 +1874,16 @@ html.sonex-js[data-welcome-screen='active'] .sonex-welcome-overlay {
 .sonex-chat-t-drawer-enter {
     transition:
         opacity 280ms var(--sonex-chat-ease),
-        transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+        transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+        translate 340ms cubic-bezier(0.22, 1, 0.36, 1),
+        scale 340ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-drawer-leave {
     transition:
         opacity 220ms var(--sonex-chat-ease-exit),
-        transform 260ms cubic-bezier(0.4, 0, 0.6, 1);
+        transform 260ms cubic-bezier(0.4, 0, 0.6, 1),
+        translate 260ms cubic-bezier(0.4, 0, 0.6, 1),
+        scale 260ms cubic-bezier(0.4, 0, 0.6, 1);
 }
 .sonex-chat-t-drawer-enter-start {
     opacity: 0;
@@ -1854,12 +1917,16 @@ html.sonex-js[data-welcome-screen='active'] .sonex-welcome-overlay {
 .sonex-chat-t-modal-enter {
     transition:
         opacity 180ms var(--sonex-chat-ease),
-        transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        translate 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        scale 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-modal-leave {
     transition:
         opacity 130ms var(--sonex-chat-ease-exit),
-        transform 140ms var(--sonex-chat-ease-exit);
+        transform 140ms var(--sonex-chat-ease-exit),
+        translate 140ms var(--sonex-chat-ease-exit),
+        scale 140ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-menu-backdrop-enter {
@@ -1872,34 +1939,46 @@ html.sonex-js[data-welcome-screen='active'] .sonex-welcome-overlay {
 .sonex-chat-t-menu-enter {
     transition:
         opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
-        transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+        transform 190ms cubic-bezier(0.22, 1, 0.36, 1),
+        translate 190ms cubic-bezier(0.22, 1, 0.36, 1),
+        scale 190ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-menu-leave {
     transition:
         opacity 110ms var(--sonex-chat-ease-exit),
-        transform 120ms var(--sonex-chat-ease-exit);
+        transform 120ms var(--sonex-chat-ease-exit),
+        translate 120ms var(--sonex-chat-ease-exit),
+        scale 120ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-toast-enter {
     transition:
         opacity 200ms var(--sonex-chat-ease),
-        transform 240ms var(--sonex-chat-spring);
+        transform 240ms var(--sonex-chat-spring),
+        translate 240ms var(--sonex-chat-spring),
+        scale 240ms var(--sonex-chat-spring);
 }
 .sonex-chat-t-toast-leave {
     transition:
         opacity 150ms var(--sonex-chat-ease-exit),
-        transform 160ms var(--sonex-chat-ease-exit);
+        transform 160ms var(--sonex-chat-ease-exit),
+        translate 160ms var(--sonex-chat-ease-exit),
+        scale 160ms var(--sonex-chat-ease-exit);
 }
 
 .sonex-chat-t-btn-enter {
     transition:
         opacity 200ms var(--sonex-chat-ease),
-        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        translate 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        scale 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sonex-chat-t-btn-leave {
     transition:
         opacity 130ms var(--sonex-chat-ease-exit),
-        transform 150ms var(--sonex-chat-ease-exit);
+        transform 150ms var(--sonex-chat-ease-exit),
+        translate 150ms var(--sonex-chat-ease-exit),
+        scale 150ms var(--sonex-chat-ease-exit);
 }
 
 /* Smooth button & control micro-interactions scoped strictly to Chat Client */
