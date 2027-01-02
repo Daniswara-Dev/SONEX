@@ -605,14 +605,36 @@
                 @forelse ($messages as $msg)
                     <div wire:key="copilot-msg-{{ $msg->id }}" class="flex {{ $msg->role === 'user' ? 'justify-end' : 'justify-start' }}">
                         <div class="{{ $msg->role === 'user' ? 'min-w-0 max-w-[88%] break-words rounded-2xl rounded-tr-sm border-2 border-[#1C1B1B] bg-[#1C1B1B] px-3 py-2 text-xs leading-relaxed text-[#FFFBF4] shadow-[2px_2px_0_#FFD56C] sm:max-w-[85%] sm:px-3.5 sm:py-2.5' : 'min-w-0 max-w-[95%] break-words rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFFBF4] px-3 py-2.5 text-xs text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B] sm:max-w-[92%] sm:px-4 sm:py-3' }}">
-                            @if ($msg->role === 'assistant' && ! empty($msg->tool_calls))
-                                <div class="mb-2 flex flex-wrap items-center gap-1.5 border-b-2 border-dashed border-[#1C1B1B]/12 pb-2">
-                                    @foreach ($msg->tool_calls as $toolName)
-                                        <span class="inline-flex items-center rounded-md border border-[#1C1B1B] bg-[#E5F4F2] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1C1B1B]">
-                                            ✓ {{ $toolName }}()
-                                        </span>
-                                    @endforeach
-                                </div>
+                            @if ($msg->role === 'assistant')
+                                @php
+                                    $activitySummary = $msg->activitySummary();
+                                    $activitySteps = $activitySummary !== null ? $msg->activitySteps() : [];
+                                @endphp
+                                @if ($activitySummary !== null)
+                                    <details class="sonex-activity-details mb-2.5 border-b-2 border-dashed border-[#1C1B1B]/12 pb-2">
+                                        <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-0.5 text-[11px] font-bold text-[#5C564F] transition hover:bg-[#1C1B1B]/5 hover:text-[#1C1B1B]">
+                                            <svg class="h-3.5 w-3.5 shrink-0 text-[#256D67]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                            </svg>
+                                            <span>{{ $activitySummary }}</span>
+                                            <svg class="sonex-activity-chevron h-3 w-3 shrink-0 transition-transform duration-150" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                                            </svg>
+                                        </summary>
+                                        <ul class="mt-2 space-y-1.5 rounded-xl border border-[#1C1B1B]/12 bg-white/80 px-2.5 py-2 text-[11px] text-[#4D4844]">
+                                            @foreach ($activitySteps as $step)
+                                                <li class="flex items-start gap-2">
+                                                    <span class="mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-[#E5F4F2] text-[#256D67]">
+                                                        <svg class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                                        </svg>
+                                                    </span>
+                                                    <span class="min-w-0 flex-1 font-semibold leading-snug text-[#1C1B1B]">{{ $step['label'] }}</span>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </details>
+                                @endif
                             @endif
 
                             @if ($msg->role === 'assistant')
@@ -803,7 +825,7 @@
                     </div>
                 </div>
 
-                {{-- Animasi Thinking / Loading AI saat Solve memproses --}}
+                {{-- Animasi Thinking / Loading AI (ApplePulseDots + Live Activity Stream) saat Solve memproses --}}
                 <div
                     x-show="sending"
                     style="display: none;"
@@ -811,13 +833,23 @@
                     role="status"
                     aria-live="polite"
                 >
-                    <div class="inline-flex max-w-[92%] items-center gap-2.5 rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3 text-xs text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
-                        <span class="inline-flex items-center gap-1" aria-hidden="true">
-                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.3s"></span>
-                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.15s"></span>
-                            <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]"></span>
+                    <div class="inline-flex max-w-[92%] items-center gap-3 rounded-2xl rounded-tl-sm border-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3 text-xs text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
+                        <span class="inline-flex shrink-0 items-center gap-2" aria-hidden="true">
+                            <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                            <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                            <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
                         </span>
-                        <span class="font-bold text-[#1C1B1B]" x-text="uploadStage || 'Solve sedang menyiapkan jawaban…'"></span>
+                        <span
+                            x-show="uploadStage !== ''"
+                            x-text="uploadStage"
+                            class="sonex-thinking-shimmer font-bold"
+                        ></span>
+                        <span
+                            x-show="uploadStage === ''"
+                            x-ref="aiStatusEl"
+                            wire:stream.replace="aiStatus"
+                            class="sonex-thinking-shimmer font-bold"
+                        >Memahami pertanyaan…</span>
                     </div>
                 </div>
             </div>
