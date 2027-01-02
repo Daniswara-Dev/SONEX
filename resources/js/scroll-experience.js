@@ -12,6 +12,7 @@ export const LENIS_CONFIG = {
     duration: 1.1,
     easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
     syncTouch: false,
+    allowNestedScroll: true,
 };
 
 export const AOS_CONFIG = {
@@ -125,50 +126,9 @@ export function shouldPreventLenisScroll(node) {
         return true;
     }
 
-    if (typeof window === 'undefined' || typeof window.getComputedStyle !== 'function') {
-        return false;
-    }
-
-    // Short-TTL WeakMap cache avoids walking 10+ DOM ancestors with getComputedStyle() on every wheel tick
-    const now = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
-    const cached = preventCache.get(node);
-    if (cached && now - cached.at < 250) {
-        return cached.result;
-    }
-
-    let result = false;
-    let current = node;
-    while (current && current !== document.body && current !== document.documentElement) {
-        if (current.nodeType === 1) {
-            // Fast-path: skip expensive getComputedStyle on elements without scrollable overflow hints
-            const cls = typeof current.className === 'string' ? current.className : '';
-            const inlineOverflow = current.style?.overflowY || current.style?.overflow || '';
-            const mayScroll =
-                inlineOverflow === 'auto' ||
-                inlineOverflow === 'scroll' ||
-                inlineOverflow === 'overlay' ||
-                cls.includes('overflow-y-auto') ||
-                cls.includes('overflow-auto') ||
-                cls.includes('overflow-y-scroll') ||
-                cls.includes('overflow-scroll');
-
-            if (mayScroll) {
-                const style = window.getComputedStyle(current);
-                const overflowY = style?.overflowY || '';
-                if (
-                    (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') &&
-                    current.scrollHeight > current.clientHeight + 2
-                ) {
-                    result = true;
-                    break;
-                }
-            }
-        }
-        current = current.parentElement;
-    }
-
-    preventCache.set(node, { at: now, result });
-    return result;
+    // Inline overflow-y-auto panes (e.g. Chat Klien, Ruang Chat Proyek, Tanya Solve) are handled by
+    // Lenis's direction-aware allowNestedScroll so scrolling chains smoothly to the outer page at top/bottom.
+    return false;
 }
 
 function isWorkspaceShellPresent() {
@@ -186,13 +146,23 @@ export function hasVisibleDialog(root = typeof document !== 'undefined' ? docume
 
     const dialogs = root.querySelectorAll('[role="dialog"]');
     for (const dialog of dialogs) {
-        if (!dialog || dialog.hasAttribute?.('hidden') || dialog.getAttribute?.('aria-hidden') === 'true') {
+        if (
+            !dialog ||
+            dialog.hasAttribute?.('hidden') ||
+            dialog.getAttribute?.('aria-hidden') === 'true' ||
+            dialog.style?.display === 'none' ||
+            dialog.style?.visibility === 'hidden'
+        ) {
             continue;
         }
         if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
             let current = dialog;
             let isHidden = false;
             while (current && current !== document.body && current !== document.documentElement) {
+                if (current.style?.display === 'none' || current.style?.visibility === 'hidden') {
+                    isHidden = true;
+                    break;
+                }
                 const style = window.getComputedStyle(current);
                 if (style.display === 'none' || style.visibility === 'hidden') {
                     isHidden = true;
@@ -203,8 +173,6 @@ export function hasVisibleDialog(root = typeof document !== 'undefined' ? docume
             if (isHidden) {
                 continue;
             }
-        } else if (dialog.style?.display === 'none' || dialog.style?.visibility === 'hidden') {
-            continue;
         }
         return true;
     }
@@ -547,21 +515,27 @@ export function scheduleDynamicScrollRefresh(delayMs = 160) {
 
         const main = document.querySelector('[data-sonex-main]');
         if (main && !prefersReducedMotion()) {
-            // Bind any newly rendered card groups from Livewire updates without touching already-animated cards
+            // Never snap dynamically swapped Livewire tab/filter cards back to opacity: 0 after 160ms;
+            // mark newly inserted in-viewport cards settled so toggling tabs never flickers or stays invisible.
             const newGroups = Array.from(main.querySelectorAll('[data-gsap-card-group]')).filter(
                 (group) => collectGroupCards(group).length > 0,
             );
             if (newGroups.length > 0) {
+                const foldY = (window.innerHeight || 900) * 0.92;
                 newGroups.forEach((group) => {
                     const cards = collectGroupCards(group);
                     if (cards.length === 0) {
                         return;
                     }
+                    const rect = group.getBoundingClientRect();
                     cards.forEach((card) => {
                         animatedCards.add(card);
                         card.dataset.gsapCardDone = '1';
                         card.dataset.motionRevealHandled = '1';
                     });
+                    if (rect.top <= foldY) {
+                        return;
+                    }
                     gsap.fromTo(
                         cards,
                         {

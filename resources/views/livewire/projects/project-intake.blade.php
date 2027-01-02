@@ -1,11 +1,11 @@
 <div data-sonex-projects="intake" class="mx-auto max-w-5xl space-y-6">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="neo-hero-panel flex flex-col gap-3.5 rounded-3xl p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
         <div class="min-w-0">
             <span data-projects-hero-pill data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                 Modul 1 · Smart Brief Audit
             </span>
-            <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
-            <p data-gsap-hero-item data-projects-reveal class="mt-1 text-sm font-medium text-[#77716C]">
+            <h2 data-gsap-heading data-projects-reveal class="mt-2.5 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
+            <p data-gsap-hero-item data-projects-reveal class="mt-1.5 text-sm font-medium leading-relaxed text-[#5C5550]">
                 Paste chat kesepakatan atau unggah PDF brief. AI SONEX akan mengekstrak struktur proyek, mendeteksi red flags,
                 dan menghitung skor risiko. Kamu tetap bisa mengedit semua hasil sebelum menyimpan baseline.
             </p>
@@ -120,9 +120,9 @@
                         saat hasil audit ditampilkan. Teks asli tetap tersimpan utuh di database proyek.
                     </p>
                 </div>
-                <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">
+                <label class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
                     <input type="checkbox" wire:model="maskPii" class="peer sr-only">
-                    <div class="h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition peer-checked:bg-[#60B2AB] after:absolute after:top-1 after:left-1 after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-all peer-checked:after:translate-x-5"></div>
+                    <div class="relative h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition-colors peer-checked:bg-[#60B2AB] after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-transform peer-checked:after:translate-x-5"></div>
                 </label>
             </div>
 
@@ -133,6 +133,7 @@
                 <button
                     type="button"
                     wire:click="auditWithAi"
+                    x-on:click="const el = $el.closest('section')?.querySelector('[data-intake-ai-status]'); if (el) { el.textContent = $wire.mode === 'pdf' ? 'Mengekstrak teks dari file PDF brief…' : 'Menyiapkan audit brief…'; }"
                     wire:loading.attr="disabled"
                     wire:target="auditWithAi,briefPdf"
                     class="neo-btn inline-flex items-center gap-2 rounded-2xl bg-[#FF7E67] px-5 py-2.5 text-sm font-black text-[#1C1B1B] disabled:cursor-not-allowed disabled:opacity-60"
@@ -141,17 +142,17 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
                     </svg>
-                    <span wire:loading.inline-flex wire:target="auditWithAi" class="hidden items-center gap-1" aria-hidden="true">
-                        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.3s"></span>
-                        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.15s"></span>
-                        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]"></span>
+                    <span wire:loading.inline-flex wire:target="auditWithAi" class="hidden items-center gap-1.5" aria-hidden="true">
+                        <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                        <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                        <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
                     </span>
                     <span wire:loading.remove wire:target="auditWithAi">Audit dengan AI</span>
                     <span wire:loading wire:target="auditWithAi">Menganalisis brief…</span>
                 </button>
             </div>
 
-            {{-- Indikator Thinking titik 3 saat AI sedang mengaudit brief --}}
+            {{-- Indikator Thinking ApplePulseDots + Live Activity Stream saat AI sedang mengaudit brief --}}
             <div
                 wire:loading.flex
                 wire:target="auditWithAi"
@@ -159,12 +160,16 @@
                 aria-live="polite"
                 class="hidden items-center gap-3 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3 text-xs text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]"
             >
-                <span class="inline-flex shrink-0 items-center gap-1" aria-hidden="true">
-                    <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.3s"></span>
-                    <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]" style="animation-delay: -0.15s"></span>
-                    <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-[#1C1B1B]"></span>
+                <span class="inline-flex shrink-0 items-center gap-2" aria-hidden="true">
+                    <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                    <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
+                    <span class="sonex-apple-pulse-dot h-2.5 w-2.5 rounded-full bg-[#1C1B1B]"></span>
                 </span>
-                <span class="font-bold text-[#1C1B1B]">AI SONEX sedang membaca brief, mengekstrak deliverable, dan mendeteksi red flags…</span>
+                <span
+                    data-intake-ai-status
+                    wire:stream.replace="aiStatus"
+                    class="sonex-thinking-shimmer font-bold"
+                >Menyiapkan audit brief…</span>
             </div>
         </div>
     </section>

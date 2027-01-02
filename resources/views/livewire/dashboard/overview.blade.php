@@ -48,7 +48,7 @@
 
     <div class="relative z-10 space-y-6">
     {{-- Opening Hero Bar (Selaras Gaya Login + Layout Referensi) --}}
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="neo-hero-panel flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div class="min-w-0">
             <div class="flex items-center gap-2">
                 <h2 data-gsap-heading data-motion-reveal class="text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
@@ -56,7 +56,7 @@
                 </h2>
                 <span data-gsap-hero-item data-motion-reveal class="sonex-space-star inline-block text-xl" aria-hidden="true">✦</span>
             </div>
-            <p data-gsap-hero-item data-motion-reveal class="mt-1.5 text-sm font-medium text-[#77716C]">
+            <p data-gsap-hero-item data-motion-reveal class="mt-1.5 text-sm font-medium text-[#5C5550]">
                 <span class="font-extrabold text-[#1C1B1B] tabular-nums">{{ $activeProjectsCount }} proyek aktif</span>@if ($overdueProjectsCount > 0)<span class="font-extrabold text-[#C93A2B] tabular-nums"> ({{ $overdueProjectsCount }} melewati tenggat)</span>@endif
                 ·
                 @if ($pendingApprovalsCount > 0)
@@ -199,10 +199,10 @@
 
     {{-- Bagian Daftar Proyek — Visual Card Grid dengan Progress Ring (Mengikuti Referensi Video) --}}
     <section data-motion-project-section class="space-y-4">
-        <div data-motion-section-header data-motion-reveal class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div data-motion-section-header data-motion-reveal class="neo-hero-panel flex flex-col gap-3 rounded-3xl px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div>
                 <h3 class="text-lg font-black tracking-tight text-[#1C1B1B]">Daftar Proyek</h3>
-                <p class="text-xs font-medium text-[#77716C]">Diurutkan dari proyek aktif dengan tenggat terdekat.</p>
+                <p class="text-xs font-medium text-[#5C5550]">Diurutkan dari proyek aktif dengan tenggat terdekat.</p>
             </div>
 
             @php

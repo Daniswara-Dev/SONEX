@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Chat;
 
+use App\Enums\ActionStatus;
 use App\Enums\EmailTone;
 use App\Enums\ScopeItemStatus;
 use App\Http\Controllers\ChatAttachmentController;
@@ -52,6 +53,8 @@ class ProjectChatWorkspace extends Component
 
     public ?string $lastSyncedEditedAt = null;
 
+    public bool $roomVisible = false;
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -74,20 +77,39 @@ class ProjectChatWorkspace extends Component
         }
 
         if ($project !== null) {
-            $this->initializeActiveProjectState($project);
+            $this->initializeActiveProjectState($project, markAsRead: false);
         }
     }
 
-    public function selectProject(int $projectId): void
+    public function selectProject(int $projectId, bool $markAsRead = true): void
     {
         $project = Auth::user()->projects()->whereKey($projectId)->firstOrFail();
 
         $this->selectedProjectId = $project->id;
+        $this->roomVisible = $markAsRead;
         $this->reviewingActionId = null;
         $this->errorMessage = null;
         $this->statusBanner = null;
 
-        $this->initializeActiveProjectState($project);
+        $this->initializeActiveProjectState($project, markAsRead: $markAsRead);
+        $this->dispatchNotificationCounts();
+    }
+
+    public function setRoomVisibility(bool $visible): void
+    {
+        $this->roomVisible = $visible;
+
+        if (! $visible) {
+            return;
+        }
+
+        $project = $this->resolveAuthorizedProject();
+        if ($project === null) {
+            return;
+        }
+
+        $this->markClientMessagesAsRead($project);
+        $this->dispatchNotificationCounts();
     }
 
     public function setRightTab(string $tab): void
@@ -102,11 +124,17 @@ class ProjectChatWorkspace extends Component
         $project = $this->resolveAuthorizedProject();
 
         if ($project === null) {
+            $this->dispatchNotificationCounts();
+
             return;
         }
 
-        $this->markClientMessagesAsRead($project);
+        if ($this->roomVisible) {
+            $this->markClientMessagesAsRead($project);
+        }
+
         $this->syncE2eeState($project, deltaOnly: true);
+        $this->dispatchNotificationCounts();
     }
 
     public function publishPublicKey(string $publicKeyJson): void
@@ -548,6 +576,7 @@ class ProjectChatWorkspace extends Component
             $this->syncE2eeState($project->fresh());
             $this->dispatch('agent-trace-updated', runId: $result->runId);
             $this->dispatch('sonex-open-right-panel');
+            $this->dispatchNotificationCounts();
         } catch (GeminiApiException $exception) {
             $this->errorMessage = $exception->getMessage();
             $this->rightTab = 'radar';
@@ -589,6 +618,7 @@ class ProjectChatWorkspace extends Component
 
         $this->statusBanner = session('status') ?? 'Aksi persetujuan berhasil diproses.';
         $this->syncE2eeState($project->fresh());
+        $this->dispatchNotificationCounts();
     }
 
     #[On('approval-modal-closed')]
@@ -750,12 +780,15 @@ class ProjectChatWorkspace extends Component
             ->first();
     }
 
-    private function initializeActiveProjectState(Project $project): void
+    private function initializeActiveProjectState(Project $project, bool $markAsRead = false): void
     {
         $this->lastSeenMessageId = 0;
         $this->lastSyncedEditedAt = null;
         $project->ensureChatRoomToken();
-        $this->markClientMessagesAsRead($project);
+
+        if ($markAsRead) {
+            $this->markClientMessagesAsRead($project);
+        }
 
         $latestAction = $project->agentActions()->first();
         if ($latestAction !== null) {
@@ -769,6 +802,31 @@ class ProjectChatWorkspace extends Component
         }
 
         $this->syncE2eeState($project->fresh());
+    }
+
+    private function dispatchNotificationCounts(): void
+    {
+        $user = Auth::user();
+        if ($user === null) {
+            return;
+        }
+
+        $unreadChat = $user->chatMessages()
+            ->where('chat_messages.sender_role', ChatMessage::SENDER_CLIENT)
+            ->whereNull('chat_messages.read_by_freelancer_at')
+            ->whereNull('chat_messages.deleted_for_everyone_at')
+            ->whereNull('chat_messages.hidden_for_freelancer_at')
+            ->count();
+
+        $pendingApprovals = $user->agentActions()
+            ->where('agent_actions.status', ActionStatus::PENDING_APPROVAL->value)
+            ->count();
+
+        $this->dispatch(
+            'sonex-notification-counts',
+            unreadChat: $unreadChat,
+            pendingApprovals: $pendingApprovals,
+        );
     }
 
     private function markClientMessagesAsRead(Project $project): void

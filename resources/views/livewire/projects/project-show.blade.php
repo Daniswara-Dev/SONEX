@@ -13,7 +13,7 @@
 @endphp
 
 <div data-sonex-projects="show" class="mx-auto max-w-7xl space-y-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="neo-hero-panel flex flex-col gap-4 rounded-3xl p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
         <div class="min-w-0">
             <a data-gsap-hero-item data-projects-reveal href="{{ route('projects.index') }}" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#4D4844] transition-colors hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] underline-offset-4">
                 ← Kembali ke daftar proyek
@@ -27,7 +27,7 @@
                     {{ $project->status->label() }}
                 </span>
             </div>
-            <p data-gsap-hero-item data-projects-reveal class="mt-1.5 text-sm font-medium text-[#77716C]">
+            <p data-gsap-hero-item data-projects-reveal class="mt-1.5 text-sm font-medium text-[#5C5550]">
                 Klien: <span class="font-extrabold text-[#1C1B1B]">{{ $project->client_name }}</span>
                 · {{ $project->client_email }}
                 @if ($project->deadline)

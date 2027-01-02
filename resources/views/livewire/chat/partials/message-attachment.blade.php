@@ -22,7 +22,7 @@
                             </button>
                         </template>
                         <template x-if="!attachmentInfo(msgId).url">
-                            <div class="flex h-36 w-[240px] flex-col items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[11px] {{ $inverted ? 'bg-white/10 text-zinc-200' : 'border border-zinc-200 bg-zinc-100/80 text-zinc-600' }}">
+                            <div class="flex h-36 w-[min(240px,100%)] min-w-[160px] flex-col items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[11px] {{ $inverted ? 'bg-white/10 text-zinc-200' : 'border border-zinc-200 bg-zinc-100/80 text-zinc-600' }}">
                                 <template x-if="attachmentInfo(msgId).error">
                                     <span class="text-center text-rose-400" x-text="attachmentInfo(msgId).error"></span>
                                 </template>
@@ -52,7 +52,7 @@
                             ></video>
                         </template>
                         <template x-if="!attachmentInfo(msgId).url">
-                            <div class="flex h-36 w-[260px] flex-col items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[11px] {{ $inverted ? 'bg-white/10 text-zinc-200' : 'border border-zinc-200 bg-zinc-100/80 text-zinc-600' }}">
+                            <div class="flex h-36 w-[min(260px,100%)] min-w-[160px] flex-col items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[11px] {{ $inverted ? 'bg-white/10 text-zinc-200' : 'border border-zinc-200 bg-zinc-100/80 text-zinc-600' }}">
                                 <template x-if="attachmentInfo(msgId).error">
                                     <span class="text-center text-rose-400" x-text="attachmentInfo(msgId).error"></span>
                                 </template>

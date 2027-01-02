@@ -4,6 +4,12 @@
         Kelola kontrak proyek, pantau scope creep, dan setujui invoice add-on.
     </p>
 
+    @if (session('status'))
+        <div class="auth-alert is-success" role="status">
+            {{ session('status') }}
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('login.store') }}">
         @csrf
 
@@ -63,6 +69,9 @@
                 <input type="checkbox" name="remember" @checked(old('remember'))>
                 <span>Ingat saya</span>
             </label>
+            <a href="{{ route('password.request') }}" class="forgot-link" data-auth-switch="forgot">
+                Lupa kata sandi?
+            </a>
         </div>
 
         <button class="primary-button" type="submit">Masuk</button>

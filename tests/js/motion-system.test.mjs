@@ -11,9 +11,11 @@ import {
     MOTION_SPRING_CARD,
     MOTION_SPRING_SMOOTH,
     computeCountUpValue,
+    cleanupMotionSystem,
     formatStatCounterValue,
     initMotionSystem,
     parseStatCounterText,
+    runStatCountUps,
 } from '../../resources/js/motion-system.js';
 
 test('motion-system exports canonical GSAP easings, presets, and durations', () => {
@@ -56,6 +58,28 @@ test('parseStatCounterText and formatStatCounterValue preserve real Rupiah and i
     assert.equal(parseStatCounterText('45%'), null);
     assert.equal(parseStatCounterText('12/20'), null);
     assert.equal(parseStatCounterText('14:30'), null);
+    assert.equal(parseStatCounterText('1 risiko tinggi · 3 perangkat klien'), null);
+    assert.equal(parseStatCounterText('Awal Rp6.000.000 · Add-on 0%'), null);
+});
+
+test('runStatCountUps restores exact original financial value if cleanup interrupts animation mid-flight', () => {
+    const kpiEl = {
+        textContent: 'Rp6.000.000',
+        children: [],
+        closest: () => null,
+        hasAttribute: () => false,
+        getAttribute: () => null,
+    };
+    const scope = {
+        querySelectorAll: () => [kpiEl],
+    };
+
+    runStatCountUps(scope);
+    assert.equal(kpiEl.textContent, 'Rp0');
+
+    // Simulating cleanup (e.g. rapid navigation or re-init) mid-animation must never freeze partial value
+    cleanupMotionSystem();
+    assert.equal(kpiEl.textContent, 'Rp6.000.000');
 });
 
 test('initMotionSystem is safe to import and invoke in non-DOM environments', () => {

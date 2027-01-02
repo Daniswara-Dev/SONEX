@@ -270,16 +270,40 @@
                                     <button
                                         type="button"
                                         wire:click="regenerate"
+                                        x-on:click="const el = $el.closest('section')?.querySelector('[data-regen-ai-status]'); if (el) { el.textContent = 'Menyiapkan konteks negosiasi & nada email…'; }"
                                         wire:loading.attr="disabled"
                                         wire:target="regenerate"
                                         class="neo-btn inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-black text-[#1C1B1B] hover:bg-[#FFF5D6] disabled:opacity-60"
                                     >
-                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                        <svg wire:loading.remove wire:target="regenerate" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                         </svg>
+                                        <span wire:loading.inline-flex wire:target="regenerate" class="hidden items-center gap-1" aria-hidden="true">
+                                            <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1C1B1B]"></span>
+                                            <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1C1B1B]"></span>
+                                            <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1C1B1B]"></span>
+                                        </span>
                                         <span wire:loading.remove wire:target="regenerate">Regenerate</span>
-                                        <span wire:loading wire:target="regenerate">Memproses…</span>
+                                        <span wire:loading wire:target="regenerate">Menulis…</span>
                                     </button>
+                                </div>
+                                <div
+                                    wire:loading.flex
+                                    wire:target="regenerate"
+                                    role="status"
+                                    aria-live="polite"
+                                    class="mt-2.5 hidden items-center gap-2.5 rounded-xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-[11px] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]"
+                                >
+                                    <span class="inline-flex shrink-0 items-center gap-1.5" aria-hidden="true">
+                                        <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                                        <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                                        <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                                    </span>
+                                    <span
+                                        data-regen-ai-status
+                                        wire:stream.replace="aiStatus"
+                                        class="sonex-thinking-shimmer font-bold"
+                                    >Menyiapkan konteks negosiasi &amp; nada email…</span>
                                 </div>
                                 @error('regeneration')
                                     <p class="mt-1.5 text-[11px] font-bold text-[#C93A2B]">{{ $message }}</p>

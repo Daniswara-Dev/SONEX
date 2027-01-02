@@ -681,4 +681,101 @@ class E2eeChatAndClientPortalTest extends TestCase
         $this->assertNull($savedMsg->fresh()->attachment_path);
         $this->assertFalse(\Illuminate\Support\Facades\Storage::disk('local')->exists($storedPath));
     }
+
+    public function test_mobile_inbox_preserves_unread_count_until_room_opens_and_notifications_endpoint_is_user_scoped(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $project = $owner->projects()->create([
+            'title' => 'Website Company Profile',
+            'client_name' => 'Panggih',
+            'client_email' => 'panggih@example.com',
+            'raw_brief' => 'Brief pembuatan website company profile.',
+            'base_budget' => 3000000,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+            'risk_score' => 10,
+            'risk_level' => \App\Enums\RiskLevel::SAFE,
+            'status' => \App\Enums\ProjectStatus::ACTIVE,
+        ]);
+
+        $otherProject = $otherUser->projects()->create([
+            'title' => 'Proyek Orang Lain',
+            'client_name' => 'Siti',
+            'client_email' => 'siti@example.com',
+            'raw_brief' => 'Brief proyek lain.',
+            'base_budget' => 1500000,
+            'max_revisions' => 2,
+            'used_revisions' => 0,
+            'risk_score' => 0,
+            'risk_level' => \App\Enums\RiskLevel::SAFE,
+            'status' => \App\Enums\ProjectStatus::ACTIVE,
+        ]);
+
+        $msg1 = ChatMessage::query()->create([
+            'project_id' => $project->id,
+            'sender_role' => ChatMessage::SENDER_CLIENT,
+            'sender_name' => 'Panggih',
+            'ciphertext' => base64_encode('pesan-klien-1'),
+            'iv' => base64_encode('iv1234567890'),
+            'created_at' => now(),
+        ]);
+
+        $msg2 = ChatMessage::query()->create([
+            'project_id' => $project->id,
+            'sender_role' => ChatMessage::SENDER_CLIENT,
+            'sender_name' => 'Panggih',
+            'ciphertext' => base64_encode('pesan-klien-2'),
+            'iv' => base64_encode('iv1234567891'),
+            'created_at' => now(),
+        ]);
+
+        ChatMessage::query()->create([
+            'project_id' => $otherProject->id,
+            'sender_role' => ChatMessage::SENDER_CLIENT,
+            'sender_name' => 'Siti',
+            'ciphertext' => base64_encode('pesan-asing'),
+            'iv' => base64_encode('iv9999999990'),
+            'created_at' => now(),
+        ]);
+
+        // Guest tidak boleh mengakses endpoint counts
+        $this->get(route('notifications.counts'))->assertRedirect(route('login'));
+
+        // Owner melihat tepat 2 pesan unread miliknya (tidak bocor dari user lain)
+        $this->actingAs($owner)
+            ->getJson(route('notifications.counts'))
+            ->assertOk()
+            ->assertJson([
+                'unread_chat' => 2,
+                'pending_approvals' => 0,
+                'total' => 2,
+            ]);
+
+        // Mount /chat & poll saat roomVisible masih false (layar inbox HP): pesan TIDAK boleh otomatis terbaca
+        $component = Livewire::actingAs($owner)->test(ProjectChatWorkspace::class);
+        $this->assertNull($msg1->fresh()->read_by_freelancer_at);
+        $this->assertNull($msg2->fresh()->read_by_freelancer_at);
+
+        $component->call('pollRoom')
+            ->assertDispatched('sonex-notification-counts', unreadChat: 2, pendingApprovals: 0);
+        $this->assertNull($msg1->fresh()->read_by_freelancer_at);
+        $this->assertNull($msg2->fresh()->read_by_freelancer_at);
+
+        // Setelah user benar-benar membuka ruang chat (setRoomVisibility(true)) -> pesan ditandai terbaca & badge turun ke 0
+        $component->call('setRoomVisibility', true)
+            ->assertDispatched('sonex-notification-counts', unreadChat: 0, pendingApprovals: 0);
+        $this->assertNotNull($msg1->fresh()->read_by_freelancer_at);
+        $this->assertNotNull($msg2->fresh()->read_by_freelancer_at);
+
+        $this->actingAs($owner)
+            ->getJson(route('notifications.counts'))
+            ->assertOk()
+            ->assertJson([
+                'unread_chat' => 0,
+                'pending_approvals' => 0,
+                'total' => 0,
+            ]);
+    }
 }

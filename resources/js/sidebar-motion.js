@@ -11,7 +11,7 @@ const WIDTH_COLLAPSED = 70;
 const WIDTH_EXPANDED = 240;
 export const SIDEBAR_STORAGE_KEY = 'sonex_sidebar_expanded';
 export const SIDEBAR_PILL_STORAGE_KEY = 'sonex_sidebar_pill_move';
-export const SIDEBAR_PILL_DURATION_MS = 400;
+export const SIDEBAR_PILL_DURATION_MS = 340;
 const SIDEBAR_PILL_MAX_AGE_MS = 1600;
 
 // Always include complementary viewport queries so gsap.matchMedia() ALWAYS executes
@@ -68,10 +68,10 @@ export function computePillContinuity({
     const safeDuration = Math.max(durationMs, 120);
     const linear = Math.min(1, Math.max(0, elapsed / safeDuration));
     const eased = 1 - (1 - linear) ** 3;
-    // Cap initial progress so the landing glide always finishes visibly & smoothly on the new page
-    const progress = Math.min(0.72, eased * 0.85);
+    // Use exact easing position (capped so landing glide always finishes cleanly without ever jumping backwards)
+    const progress = Math.min(0.85, eased);
     const startY = fromY + delta * progress;
-    const remainingSec = Math.min(0.38, Math.max(0.22, (safeDuration - elapsed * 0.65) / 1000));
+    const remainingSec = Math.min(0.36, Math.max(0.22, (safeDuration - elapsed * 0.5) / 1000));
 
     return {
         startY,
@@ -155,6 +155,7 @@ function isSidebarExpanded(aside) {
 }
 
 let activeIndicatorTl = null;
+let activeIndicatorTarget = null;
 
 /**
  * Drives the physical sliding black active pill behind sidebar nav items.
@@ -220,7 +221,10 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
         nav.dataset.pillReady = 'true';
     };
 
-    const glidePillTo = (targetLink, { fromYOverride = null, durationSec = SIDEBAR_PILL_DURATION_MS / 1000 } = {}) => {
+    const glidePillTo = (
+        targetLink,
+        { fromYOverride = null, durationSec = SIDEBAR_PILL_DURATION_MS / 1000, isResume = false } = {},
+    ) => {
         if (!targetLink) {
             return;
         }
@@ -245,98 +249,78 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
         delete document.documentElement.dataset.sidebarPillPending;
 
         const delta = target.y - fromY;
-        if (reduceMotion || Math.abs(delta) < 2) {
+        if (reduceMotion || Math.abs(delta) < 1.5) {
             gsap.set(pill, {
                 x: 0,
                 y: target.y,
                 height: target.height,
                 scaleY: 1,
                 autoAlpha: 1,
+                force3D: true,
             });
             return;
         }
 
         activeIndicatorTl?.kill();
-
-        const movingDown = delta > 0;
-        const stretchScale = gsap.utils.clamp(1.04, 1.12, 1 + Math.abs(delta) / 1800);
+        activeIndicatorTarget = targetLink;
 
         gsap.set(pill, {
             x: 0,
             y: fromY,
             height: target.height,
+            scaleY: 1,
             autoAlpha: 1,
-            transformOrigin: movingDown ? 'top center' : 'bottom center',
+            force3D: true,
+            willChange: 'transform',
         });
 
         const tl = gsap.timeline({
             onComplete: () => {
                 if (activeIndicatorTl === tl) {
                     activeIndicatorTl = null;
+                    activeIndicatorTarget = null;
                 }
                 const settled = measureLink(targetLink) || target;
-                gsap.set(pill, { x: 0, y: settled.y, height: settled.height, scaleY: 1 });
+                gsap.set(pill, {
+                    x: 0,
+                    y: settled.y,
+                    height: settled.height,
+                    scaleY: 1,
+                    willChange: 'auto',
+                });
             },
         });
         activeIndicatorTl = tl;
 
+        // Single pure GPU translate3d glide (no double-stretch or double-bounce hitch across SPA swaps)
         tl.to(
             pill,
             {
                 y: target.y,
                 height: target.height,
                 duration: durationSec,
-                ease: 'power3.out',
+                ease: isResume ? 'power2.out' : 'power3.out',
+                force3D: true,
             },
             0,
-        )
-            .to(
-                pill,
-                {
-                    scaleY: stretchScale,
-                    duration: durationSec * 0.3,
-                    ease: 'power2.out',
-                },
-                0,
-            )
-            .to(
-                pill,
-                {
-                    scaleY: 1,
-                    duration: durationSec * 0.7,
-                    ease: 'back.out(1.6)',
-                },
-                durationSec * 0.28,
-            );
+        );
 
-        const targetIcon = targetLink.querySelector('[data-sidebar-icon]');
-        if (targetIcon) {
-            tl.fromTo(
-                targetIcon,
-                { scale: 0.86 },
-                {
-                    scale: 1,
-                    duration: 0.32,
-                    ease: 'back.out(2.1)',
-                    clearProps: 'transform',
-                },
-                0.05,
-            );
-        }
-
-        const targetLabel = targetLink.querySelector('[data-sidebar-label]');
-        if (targetLabel && isSidebarExpanded(aside)) {
-            tl.fromTo(
-                targetLabel,
-                { x: -4 },
-                {
-                    x: 0,
-                    duration: 0.28,
-                    ease: 'power3.out',
-                    clearProps: 'transform',
-                },
-                0.04,
-            );
+        // Subtle icon pop ONLY on initial click (never replayed mid-flight when resuming across SPA swap)
+        if (!isResume) {
+            const targetIcon = targetLink.querySelector('[data-sidebar-icon]');
+            if (targetIcon) {
+                tl.fromTo(
+                    targetIcon,
+                    { scale: 0.9 },
+                    {
+                        scale: 1,
+                        duration: 0.24,
+                        ease: 'back.out(1.7)',
+                        clearProps: 'transform',
+                    },
+                    0.02,
+                );
+            }
         }
     };
 
@@ -367,12 +351,23 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
 
     const alignToCurrentRoute = ({ allowGlide = true } = {}) => {
         const routeLink = getCurrentRouteLink();
-        const pendingMove = consumePillMove();
 
         if (!routeLink) {
+            consumePillMove();
             snapPillTo(null);
             return;
         }
+
+        // Persisted sidebar fast-path: if the single click-initiated glide is ALREADY smoothly in flight
+        // toward this exact destination link, let it complete uninterrupted (zero hitch, zero snap!).
+        if (activeIndicatorTl && activeIndicatorTarget === routeLink) {
+            consumePillMove();
+            setVisualActive(routeLink);
+            delete document.documentElement.dataset.sidebarPillPending;
+            return;
+        }
+
+        const pendingMove = consumePillMove();
 
         const targetRect = measureLink(routeLink);
         if (!targetRect) {
@@ -380,7 +375,28 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
             return;
         }
 
+        // If the persisted pill already smoothly landed on targetRect before livewire:navigated arrived, keep it settled cleanly
+        const pillOpacity = Number(gsap.getProperty(pill, 'opacity')) || 0;
+        const currentPillY = Number(gsap.getProperty(pill, 'y'));
+        if (pillOpacity > 0.9 && Number.isFinite(currentPillY) && Math.abs(targetRect.y - currentPillY) < 1.5) {
+            setVisualActive(routeLink);
+            delete document.documentElement.dataset.sidebarPillPending;
+            nav.dataset.pillReady = 'true';
+            gsap.set(pill, { x: 0, y: targetRect.y, height: targetRect.height, scaleY: 1, autoAlpha: 1 });
+            return;
+        }
+
         if (allowGlide && !reduceMotion) {
+            // Persisted sidebar glide for in-page links (Audit Brief Baru, Chat E2EE, Scope Radar, Back/Forward, Logo)
+            if (pillOpacity > 0.05 && Number.isFinite(currentPillY) && Math.abs(targetRect.y - currentPillY) >= 1.5) {
+                glidePillTo(routeLink, {
+                    fromYOverride: currentPillY,
+                    durationSec: SIDEBAR_PILL_DURATION_MS / 1000,
+                    isResume: false,
+                });
+                return;
+            }
+
             if (pendingMove) {
                 const continuity = computePillContinuity({
                     fromY: pendingMove.fromY,
@@ -388,22 +404,28 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
                     startedAt: pendingMove.startedAt,
                 });
                 if (continuity) {
+                    const minY = Math.min(pendingMove.fromY, targetRect.y);
+                    const maxY = Math.max(pendingMove.fromY, targetRect.y);
+                    const hasLiveY =
+                        typeof pendingMove.currentY === 'number' &&
+                        Number.isFinite(pendingMove.currentY) &&
+                        pendingMove.currentY >= minY - 2 &&
+                        pendingMove.currentY <= maxY + 2;
+                    const resumeY = hasLiveY ? pendingMove.currentY : continuity.startY;
+                    const remainingDist = Math.abs(targetRect.y - resumeY);
+
+                    if (remainingDist < 2) {
+                        snapPillTo(routeLink);
+                        return;
+                    }
+
                     glidePillTo(routeLink, {
-                        fromYOverride: continuity.startY,
-                        durationSec: continuity.remainingSec,
+                        fromYOverride: resumeY,
+                        durationSec: Math.min(0.24, Math.max(0.12, continuity.remainingSec)),
+                        isResume: true,
                     });
                     return;
                 }
-            }
-
-            const pillOpacity = Number(gsap.getProperty(pill, 'opacity')) || 0;
-            const currentPillY = Number(gsap.getProperty(pill, 'y'));
-            if (pillOpacity > 0.05 && Number.isFinite(currentPillY) && Math.abs(targetRect.y - currentPillY) >= 2) {
-                glidePillTo(routeLink, {
-                    fromYOverride: currentPillY,
-                    durationSec: 0.34,
-                });
-                return;
             }
         }
 
@@ -468,9 +490,22 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
         });
     };
 
+    const captureBeforeSwap = () => {
+        if (!lastPillMove) {
+            return;
+        }
+        const liveY = Number(gsap.getProperty(pill, 'y'));
+        if (Number.isFinite(liveY)) {
+            lastPillMove = { ...lastPillMove, currentY: liveY };
+            savePillMove(lastPillMove);
+        }
+    };
+
     nav.addEventListener('click', onNavClick, true);
+    document.addEventListener('livewire:navigating', captureBeforeSwap);
     cleanups.push(() => {
         nav.removeEventListener('click', onNavClick, true);
+        document.removeEventListener('livewire:navigating', captureBeforeSwap);
         activeIndicatorTl?.kill();
     });
 
@@ -634,6 +669,116 @@ function bindNavItemMotion(wrapper, aside, { reduceMotion, cleanups }) {
     });
 }
 
+export function formatNotificationBadgeCount(count) {
+    const safe = Number.isFinite(Number(count)) && Number(count) > 0 ? Math.floor(Number(count)) : 0;
+    if (safe <= 0) {
+        return '0';
+    }
+    return safe > 99 ? '99+' : String(safe);
+}
+
+export function applyNotificationBadgeCounts(counts = {}, rootDoc = typeof document !== 'undefined' ? document : null) {
+    if (!rootDoc) {
+        return;
+    }
+
+    const payload = Array.isArray(counts) ? (counts[0] || {}) : (counts || {});
+    const rawUnread = payload.unreadChat ?? payload.unread_chat;
+    const rawPending = payload.pendingApprovals ?? payload.pending_approvals;
+
+    const main = rootDoc.querySelector?.('[data-sonex-main]') || null;
+    const unreadChat = rawUnread !== undefined
+        ? Math.max(0, Math.floor(Number(rawUnread) || 0))
+        : Math.max(0, Math.floor(Number(main?.dataset?.unreadChat || 0)));
+    const pendingApprovals = rawPending !== undefined
+        ? Math.max(0, Math.floor(Number(rawPending) || 0))
+        : Math.max(0, Math.floor(Number(main?.dataset?.pendingApprovals || 0)));
+
+    if (main?.dataset) {
+        main.dataset.unreadChat = String(unreadChat);
+        main.dataset.pendingApprovals = String(pendingApprovals);
+    }
+
+    const badgeCounts = {
+        'chat.index': unreadChat,
+        'approvals.index': pendingApprovals,
+    };
+
+    Object.entries(badgeCounts).forEach(([routeKey, count]) => {
+        const text = formatNotificationBadgeCount(count);
+        rootDoc.querySelectorAll?.(`[data-sidebar-badge-for="${routeKey}"]`)?.forEach((badgeEl) => {
+            badgeEl.textContent = text;
+            badgeEl.hidden = count <= 0;
+        });
+    });
+
+    const total = unreadChat + pendingApprovals;
+    const totalText = formatNotificationBadgeCount(total);
+    rootDoc.querySelectorAll?.('[data-mobile-menu-badge]')?.forEach((badgeEl) => {
+        badgeEl.textContent = totalText;
+        badgeEl.hidden = total <= 0;
+        if (badgeEl.classList) {
+            badgeEl.classList.toggle('bg-[#FF7E67]', pendingApprovals > 0);
+            badgeEl.classList.toggle('bg-[#60B2AB]', pendingApprovals === 0);
+        }
+    });
+}
+
+function syncPersistedSidebarFromMain(aside) {
+    if (!aside || typeof document === 'undefined') {
+        return;
+    }
+
+    const main = document.querySelector('[data-sonex-main]');
+    if (!main) {
+        return;
+    }
+
+    // 1. Sync active route attribute (`aria-current="page"`) on persisted nav links
+    const activeRoute = main.dataset.activeSidebarRoute || '';
+    aside.querySelectorAll('a[data-sidebar-nav-item][data-sidebar-route]').forEach((link) => {
+        if (activeRoute && link.dataset.sidebarRoute === activeRoute) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+
+    // 2. Sync live unread chat, pending HITL approval, and mobile hamburger badge counts
+    applyNotificationBadgeCounts(
+        {
+            unreadChat: Number(main.dataset.unreadChat || 0),
+            pendingApprovals: Number(main.dataset.pendingApprovals || 0),
+        },
+        document,
+    );
+
+    // 3. Sync user profile name / profession / initials (e.g. after editing on Pricing & Privasi)
+    if (main.dataset.userName) {
+        aside.querySelectorAll('[data-sidebar-user-name]').forEach((el) => {
+            el.textContent = main.dataset.userName;
+        });
+    }
+    if (main.dataset.userProfession) {
+        aside.querySelectorAll('[data-sidebar-user-profession]').forEach((el) => {
+            el.textContent = main.dataset.userProfession;
+        });
+    }
+    if (main.dataset.userInitials) {
+        aside.querySelectorAll('[data-sidebar-user-initials]').forEach((el) => {
+            el.textContent = main.dataset.userInitials;
+        });
+    }
+
+    // 4. Keep logout CSRF token synchronized with current page <meta name="csrf-token">
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    if (csrfToken) {
+        aside.querySelectorAll('input[name="_token"]').forEach((input) => {
+            input.value = csrfToken;
+        });
+    }
+}
+
 function cleanupSidebarMotion() {
     if (activeSidebarMm) {
         activeSidebarMm.revert();
@@ -641,6 +786,7 @@ function cleanupSidebarMotion() {
     }
     activeAside = null;
     activePillController = null;
+    activeIndicatorTarget = null;
 }
 
 export function initSidebarMotion() {
@@ -655,7 +801,8 @@ export function initSidebarMotion() {
     }
 
     if (aside === activeAside) {
-        // Livewire SPA navigation can preserve the same <aside> element while updating aria-current="page"
+        // @persist('sonex-sidebar') preserved the exact <aside> DOM node -> sync route/badges & keep pill glide uninterrupted!
+        syncPersistedSidebarFromMain(aside);
         activePillController?.onNavigated?.();
         return;
     }
@@ -845,14 +992,13 @@ export function initSidebarMotion() {
                         tl.to(
                             sections,
                             {
+                                height: 0,
+                                marginBottom: 0,
                                 autoAlpha: 0,
-                                duration: 0.1,
-                                ease: 'power2.in',
-                                onComplete: () => {
-                                    if (!isSidebarExpanded(aside)) {
-                                        gsap.set(sections, { height: 0, marginBottom: 0 });
-                                        pillController.syncPosition({ animate: true, duration: 0.22 });
-                                    }
+                                duration: 0.22,
+                                ease: 'power3.out',
+                                onUpdate: () => {
+                                    pillController.syncPosition({ animate: false });
                                 },
                             },
                             0,
@@ -1179,15 +1325,121 @@ export function initSolveDrawerMotion() {
     );
 }
 
+let notificationSyncInitialized = false;
+let notificationPollInFlight = false;
+
+function fetchLiveNotificationCounts() {
+    if (typeof document === 'undefined' || typeof fetch !== 'function') {
+        return;
+    }
+    if (document.hidden || notificationPollInFlight) {
+        return;
+    }
+
+    const url = document.querySelector('[data-sonex-main]')?.dataset?.notificationsUrl || '';
+    if (!url) {
+        return;
+    }
+
+    notificationPollInFlight = true;
+    fetch(url, {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+    })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+            if (data && typeof data === 'object') {
+                applyNotificationBadgeCounts(data, document);
+            }
+        })
+        .catch(() => {})
+        .finally(() => {
+            notificationPollInFlight = false;
+        });
+}
+
+function initLiveNotificationBadgeSync() {
+    if (notificationSyncInitialized || typeof window === 'undefined' || typeof document === 'undefined') {
+        return;
+    }
+    notificationSyncInitialized = true;
+
+    window.addEventListener('sonex-notification-counts', (event) => {
+        applyNotificationBadgeCounts(event?.detail, document);
+    });
+
+    window.addEventListener('approval-completed', () => {
+        fetchLiveNotificationCounts();
+    });
+
+    window.addEventListener('sonex:refresh-badges', () => {
+        fetchLiveNotificationCounts();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            fetchLiveNotificationCounts();
+        }
+    });
+
+    window.setInterval(() => {
+        fetchLiveNotificationCounts();
+    }, 8000);
+}
+
 if (typeof document !== 'undefined') {
+    let solveDrawerNavTimer = null;
+
+    const scheduleSolveDrawerInit = () => {
+        if (solveDrawerNavTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(solveDrawerNavTimer);
+            solveDrawerNavTimer = null;
+        }
+        // Pre-paint CSS already keeps Solve drawer hidden until [data-gsap-ready='1'];
+        // deferring gsap.matchMedia teardown/setup off frame 0 keeps SPA transitions locked at 60fps.
+        if (typeof window !== 'undefined') {
+            solveDrawerNavTimer = window.setTimeout(() => {
+                solveDrawerNavTimer = null;
+                initSolveDrawerMotion();
+            }, 220);
+        } else {
+            initSolveDrawerMotion();
+        }
+    };
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initSidebarMotion, { once: true });
         document.addEventListener('DOMContentLoaded', initSolveDrawerMotion, { once: true });
+        document.addEventListener('DOMContentLoaded', initLiveNotificationBadgeSync, { once: true });
     } else {
         initSidebarMotion();
         initSolveDrawerMotion();
+        initLiveNotificationBadgeSync();
     }
 
+    // If user clicks Tanya Solve before the 220ms post-navigation defer completes, initialize eagerly!
+    window.addEventListener(
+        'sonex:solve-drawer-before-toggle',
+        () => {
+            if (solveDrawerNavTimer !== null) {
+                window.clearTimeout(solveDrawerNavTimer);
+                solveDrawerNavTimer = null;
+                initSolveDrawerMotion();
+            }
+        },
+        true,
+    );
+
+    document.addEventListener('livewire:navigating', () => {
+        if (solveDrawerNavTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(solveDrawerNavTimer);
+            solveDrawerNavTimer = null;
+        }
+    });
     document.addEventListener('livewire:navigated', initSidebarMotion);
-    document.addEventListener('livewire:navigated', initSolveDrawerMotion);
+    document.addEventListener('livewire:navigated', scheduleSolveDrawerInit);
 }

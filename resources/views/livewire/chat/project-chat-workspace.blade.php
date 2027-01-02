@@ -1,20 +1,21 @@
-<div class="sonex-chat-scope mx-auto max-w-[1600px] space-y-4">
+<div class="sonex-chat-scope mx-auto flex h-[calc(100dvh-4rem)] max-w-[1600px] flex-col sm:block sm:h-auto sm:space-y-4">
     @if ($statusBanner)
-        <div class="sonex-chat-banner-in neo-card-sm flex items-center justify-between rounded-2xl bg-[#E5F4F2] px-4 py-2.5 text-xs font-bold text-[#1C1B1B]">
+        <div class="sonex-chat-banner-in neo-card-sm mx-3 mt-2 flex shrink-0 items-center justify-between rounded-2xl bg-[#E5F4F2] px-4 py-2.5 text-xs font-bold text-[#1C1B1B] sm:mx-0 sm:mt-0">
             <span>{{ $statusBanner }}</span>
             <button type="button" wire:click="$set('statusBanner', null)" class="font-black text-[#1C1B1B] transition hover:opacity-70">✕</button>
         </div>
     @endif
 
     @if ($errorMessage)
-        <div class="sonex-chat-banner-in neo-card-sm flex items-center justify-between rounded-2xl bg-[#FFE8E3] px-4 py-2.5 text-xs font-bold text-[#C93A2B]">
+        <div class="sonex-chat-banner-in neo-card-sm mx-3 mt-2 flex shrink-0 items-center justify-between rounded-2xl bg-[#FFE8E3] px-4 py-2.5 text-xs font-bold text-[#C93A2B] sm:mx-0 sm:mt-0">
             <span>{{ $errorMessage }}</span>
             <button type="button" wire:click="$set('errorMessage', null)" class="font-black text-[#C93A2B] transition hover:opacity-70">✕</button>
         </div>
     @endif
 
     @if ($projects->isEmpty() && trim($projectSearch) === '')
-        <div class="neo-card rounded-3xl p-10 text-center">
+        <div class="p-4 sm:p-0">
+        <div class="neo-card rounded-3xl p-8 text-center sm:p-10">
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]">
                 <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8m-8 4h5m-9 6l3.5-2H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2v2z" />
@@ -31,18 +32,44 @@
                 <span>+ Audit Brief Baru</span>
             </a>
         </div>
+        </div>
     @else
         <div
-            x-data="sonexChatSplitPane()"
-            x-ref="chatGrid"
+            x-data="sonexChatSplitPane({ initialMobilePane: @js(request()->filled('project') && $activeProject ? 'chat' : 'projects') })"
             x-on:sonex-open-right-panel.window="openRightPanel()"
+            x-on:sonex-fill-chat-draft.window="onFillChatDraft()"
+            x-on:keydown.escape.window="if (viewportMode === 'tablet' && tabletDrawerOpen) closeRightPanel()"
+            class="flex min-h-0 flex-1 flex-col sm:block"
+        >
+            {{-- TABLET / LAPTOP SEMPIT BACKDROP DRAWER (1024px–1279px) --}}
+            <div
+                x-show="viewportMode === 'tablet' && tabletDrawerOpen"
+                x-transition:enter="sonex-chat-t-backdrop-enter"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="sonex-chat-t-backdrop-leave"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                @click="closeRightPanel()"
+                style="display: none;"
+                aria-hidden="true"
+                class="fixed inset-0 z-40 hidden bg-[#1C1B1B]/45 backdrop-blur-xs lg:block xl:hidden"
+            ></div>
+
+        <div
+            x-ref="chatGrid"
             :style="gridStyle"
             :data-right-panel="rightPanelOpen ? 'open' : 'closed'"
+            :data-tablet-drawer="tabletDrawerOpen ? 'open' : 'closed'"
             :data-resizing="isResizing ? 'true' : 'false'"
-            class="sonex-chat-grid grid grid-cols-1 gap-4"
+            class="sonex-chat-grid grid min-h-0 flex-1 grid-cols-1 gap-4 sm:flex-none"
         >
-            {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK --}}
-            <section x-ref="projectsCol" class="sonex-chat-projects neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]">
+            {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK (Layar awal HP ala WhatsApp Inbox) --}}
+            <section
+                x-ref="projectsCol"
+                :class="mobilePane !== 'projects' ? 'max-lg:hidden' : ''"
+                class="sonex-chat-projects flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:h-[calc(100dvh-7.25rem)] lg:min-h-[500px] lg:max-h-[780px]"
+            >
                 <div class="border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-3.5">
                     <div class="flex items-center justify-between gap-2">
                         <h2 class="text-xs font-black tracking-wider text-[#1C1B1B] uppercase">Ruang Chat Proyek</h2>
@@ -60,7 +87,7 @@
                     </div>
                 </div>
 
-                <div data-lenis-prevent class="flex-1 divide-y-2 divide-[#1C1B1B]/10 overflow-y-auto">
+                <div class="flex-1 divide-y-2 divide-[#1C1B1B]/10 overflow-y-auto">
                     @forelse ($projects as $item)
                         @php
                             $isSelected = $activeProject && $activeProject->id === $item->id;
@@ -68,21 +95,22 @@
                         <button
                             type="button"
                             wire:key="chat-project-{{ $item->id }}"
-                            wire:click="selectProject({{ $item->id }})"
+                            @click="openProject({{ $item->id }}, {{ $activeProject?->id ?? 'null' }})"
+                            :disabled="loadingProjectId !== null"
                             data-chat-project-id="freelancer-{{ $item->id }}"
-                            class="sonex-chat-list-item flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left {{ $isSelected ? 'bg-[#1C1B1B] text-[#FFFBF4]' : 'hover:bg-[#FFF5D6]/60 text-[#1C1B1B]' }}"
+                            class="sonex-chat-list-item flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left transition-opacity disabled:opacity-75 {{ $isSelected ? 'bg-white text-[#1C1B1B] hover:bg-[#FFF5D6]/60 lg:bg-[#1C1B1B] lg:text-[#FFFBF4] lg:hover:bg-[#1C1B1B]' : 'bg-white text-[#1C1B1B] hover:bg-[#FFF5D6]/60' }}"
                         >
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5">
-                                    <p class="truncate text-xs font-extrabold {{ $isSelected ? 'text-[#FFFBF4]' : 'text-[#1C1B1B]' }}">
+                                    <p class="truncate text-xs font-extrabold {{ $isSelected ? 'text-[#1C1B1B] lg:text-[#FFFBF4]' : 'text-[#1C1B1B]' }}">
                                         {{ $item->title }}
                                     </p>
                                 </div>
-                                <p class="mt-0.5 truncate text-[11px] font-medium {{ $isSelected ? 'text-[#FFD56C]' : 'text-[#77716C]' }}">
+                                <p class="mt-0.5 truncate text-[11px] font-medium {{ $isSelected ? 'text-[#77716C] lg:text-[#FFD56C]' : 'text-[#77716C]' }}">
                                     {{ $item->client_name }}
                                 </p>
                                 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    <span class="inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold {{ $isSelected ? 'border-white/25 bg-white/12 text-[#FFFBF4]' : 'border-[#1C1B1B]/20 bg-[#FFFBF4] text-[#4D4844]' }}">
+                                    <span class="inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold {{ $isSelected ? 'border-[#1C1B1B]/20 bg-[#FFFBF4] text-[#4D4844] lg:border-white/25 lg:bg-white/12 lg:text-[#FFFBF4]' : 'border-[#1C1B1B]/20 bg-[#FFFBF4] text-[#4D4844]' }}">
                                         {{ $item->status->label() }}
                                     </span>
                                     @if ($item->pending_actions_count > 0)
@@ -93,11 +121,39 @@
                                 </div>
                             </div>
 
-                            @if ($item->unread_client_messages_count > 0)
-                                <span class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#60B2AB] px-1.5 py-0.5 text-[10px] font-black text-[#1C1B1B] tabular-nums">
-                                    {{ $item->unread_client_messages_count }}
-                                </span>
-                            @endif
+                            <div class="flex shrink-0 items-center gap-1.5 self-center">
+                                @if ($item->unread_client_messages_count > 0)
+                                    <span
+                                        data-project-unread-badge="{{ $item->id }}"
+                                        class="inline-flex min-w-5 items-center justify-center rounded-full border-2 px-1.5 py-0.5 text-[10px] font-black leading-4 tabular-nums {{ $isSelected ? 'border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[1.5px_1.5px_0_#1C1B1B] lg:border-[#FFFBF4] lg:bg-[#FFD56C] lg:shadow-none' : 'border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[1.5px_1.5px_0_#1C1B1B]' }}"
+                                    >
+                                        {{ $item->unread_client_messages_count > 99 ? '99+' : $item->unread_client_messages_count }}
+                                    </span>
+                                @endif
+                                <svg
+                                    x-show="loadingProjectId === {{ $item->id }}"
+                                    style="display: none;"
+                                    class="h-4 w-4 animate-spin text-[#1C1B1B] lg:hidden"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2.4"
+                                    aria-hidden="true"
+                                >
+                                    <path stroke-linecap="round" d="M21 12a9 9 0 11-6.219-8.56" />
+                                </svg>
+                                <svg
+                                    x-show="loadingProjectId !== {{ $item->id }}"
+                                    class="h-4 w-4 text-[#77716C] lg:hidden"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2.4"
+                                    aria-hidden="true"
+                                >
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                                </svg>
+                            </div>
                         </button>
                     @empty
                         <p class="sonex-chat-banner-in px-4 py-8 text-center text-xs font-medium text-[#77716C]">Proyek tidak ditemukan.</p>
@@ -114,85 +170,204 @@
                     x-data="sonexE2eeRoom()"
                     x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
-                    class="sonex-chat-main neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]"
+                    :class="mobilePane !== 'chat' ? 'max-lg:hidden' : ''"
+                    class="sonex-chat-main @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:h-[calc(100dvh-7.25rem)] lg:min-h-[500px] lg:max-h-[780px]"
                 >
-                    {{-- Header Ruang Chat + Kontrol Link & Perangkat --}}
-                    <div x-data="{ showSecurity: false }" class="border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3">
-                        <div class="flex flex-nowrap items-center justify-between gap-2">
-                            <div data-chat-header-item class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2">
-                                    <a href="{{ route('projects.show', $activeProject) }}" class="truncate text-sm font-black tracking-tight text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C]">
-                                        {{ $activeProject->title }}
-                                    </a>
-                                    <span
-                                        class="inline-flex shrink-0 items-center gap-1 rounded-lg border-2 border-[#1C1B1B] px-2 py-0.5 text-[10px] font-black text-[#1C1B1B]"
-                                        :class="e2eeReady ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]'"
-                                    >
-                                        <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                        </svg>
-                                        <span x-text="e2eeReady ? 'E2EE Aktif' : 'Menyiapkan Kunci'"></span>
-                                    </span>
-                                </div>
-                                <p class="mt-0.5 truncate text-[11px] font-medium text-[#77716C]">
-                                    {{ $activeProject->client_name }} ({{ $activeProject->client_email }}) · {{ $activeDevices->count() }} perangkat terverifikasi
-                                </p>
-                            </div>
-
-                            <div data-chat-header-item class="flex shrink-0 flex-nowrap items-center gap-1.5">
-                                @if ($portalUrl)
-                                    <button
-                                        type="button"
-                                        @click="copyPortalUrl(@js($portalUrl))"
-                                        class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
-                                    >
-                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                                        </svg>
-                                        <span x-text="copiedLink ? 'Tersalin!' : 'Link Klien'"></span>
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        wire:click="sendClientPortalInvitation"
-                                        wire:loading.attr="disabled"
-                                        wire:target="sendClientPortalInvitation"
-                                        class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#E5F4F2] px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#60B2AB] disabled:opacity-60"
-                                        title="Kirim link undangan ke email klien"
-                                    >
-                                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                        </svg>
-                                        <span wire:loading.remove wire:target="sendClientPortalInvitation">Kirim Undangan</span>
-                                        <span wire:loading wire:target="sendClientPortalInvitation">Mengirim...</span>
-                                    </button>
-                                @endif
-
+                    {{-- Header Ruang Chat + Kontrol Link & Perangkat (Container-Query Responsive, Anti-Overflow) --}}
+                    <div
+                        x-data="{ showSecurity: false, showActionsMenu: false }"
+                        @keydown.escape.window="showActionsMenu = false"
+                        class="relative border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-3 py-2.5 sm:px-4 sm:py-3"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div data-chat-header-item class="flex min-w-0 flex-1 items-center gap-2">
                                 <button
                                     type="button"
-                                    @click="showSecurity = !showSecurity"
-                                    data-chat-stagger-trigger="security"
-                                    :aria-expanded="showSecurity ? 'true' : 'false'"
-                                    class="neo-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
-                                    title="Kelola akses perangkat klien"
+                                    @click="setMobilePane('projects')"
+                                    aria-label="Kembali ke daftar proyek"
+                                    title="Daftar proyek"
+                                    class="neo-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFF5D6] lg:hidden"
                                 >
-                                    <span>Keamanan</span>
-                                    <span class="rounded bg-[#FFF5D6] px-1 font-mono text-[10px] font-black text-[#1C1B1B]">{{ $activeDevices->count() }}</span>
+                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                                    </svg>
                                 </button>
 
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5 sm:gap-2">
+                                        <a href="{{ route('projects.show', $activeProject) }}" class="truncate text-xs font-black tracking-tight text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C] sm:text-sm">
+                                            {{ $activeProject->title }}
+                                        </a>
+                                        <span
+                                            class="inline-flex shrink-0 items-center gap-1 rounded-lg border-2 border-[#1C1B1B] px-1.5 py-0.5 text-[10px] font-black text-[#1C1B1B] @[420px]:px-2"
+                                            :class="e2eeReady ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]'"
+                                        >
+                                            <svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                            </svg>
+                                            <span class="hidden @[420px]:inline" x-text="e2eeReady ? 'E2EE Aktif' : 'Menyiapkan Kunci'"></span>
+                                            <span class="@[420px]:hidden" x-text="e2eeReady ? 'E2EE' : '...'"></span>
+                                        </span>
+                                    </div>
+                                    <p class="mt-0.5 truncate text-[11px] font-medium text-[#77716C]">
+                                        <span>{{ $activeProject->client_name }}</span>
+                                        <span class="hidden @[520px]:inline"> ({{ $activeProject->client_email }})</span>
+                                        <span> · {{ $activeDevices->count() }} perangkat</span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div data-chat-header-item class="flex shrink-0 items-center gap-1.5">
+                                {{-- Tombol penuh saat lebar kolom chat >= 640px --}}
+                                <div class="hidden items-center gap-1.5 @[640px]:flex">
+                                    @if ($portalUrl)
+                                        <button
+                                            type="button"
+                                            @click="copyPortalUrl(@js($portalUrl))"
+                                            class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                                        >
+                                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                            </svg>
+                                            <span x-text="copiedLink ? 'Tersalin!' : 'Link Klien'"></span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            wire:click="sendClientPortalInvitation"
+                                            wire:loading.attr="disabled"
+                                            wire:target="sendClientPortalInvitation"
+                                            class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#E5F4F2] px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#60B2AB] disabled:opacity-60"
+                                            title="Kirim link undangan ke email klien"
+                                        >
+                                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                            </svg>
+                                            <span wire:loading.remove wire:target="sendClientPortalInvitation">Kirim Undangan</span>
+                                            <span wire:loading wire:target="sendClientPortalInvitation">Mengirim...</span>
+                                        </button>
+                                    @endif
+
+                                    <button
+                                        type="button"
+                                        @click="showSecurity = !showSecurity"
+                                        data-chat-stagger-trigger="security"
+                                        :aria-expanded="showSecurity ? 'true' : 'false'"
+                                        class="neo-btn inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                                        title="Kelola akses perangkat klien"
+                                    >
+                                        <span>Keamanan</span>
+                                        <span class="rounded bg-[#FFF5D6] px-1 font-mono text-[10px] font-black text-[#1C1B1B]">{{ $activeDevices->count() }}</span>
+                                    </button>
+                                </div>
+
+                                {{-- Menu kompak saat lebar kolom chat < 640px (HP, tablet, atau desktop split sempit) --}}
+                                <div class="relative flex items-center gap-1.5 @[640px]:hidden" @click.outside="showActionsMenu = false">
+                                    @if ($portalUrl)
+                                        <button
+                                            type="button"
+                                            @click="copyPortalUrl(@js($portalUrl))"
+                                            title="Salin Link Portal Klien"
+                                            class="neo-btn hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-white px-2 py-1.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6] @[440px]:inline-flex"
+                                        >
+                                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                            </svg>
+                                            <span x-text="copiedLink ? 'Tersalin!' : 'Link'"></span>
+                                        </button>
+                                    @endif
+
+                                    <button
+                                        type="button"
+                                        @click="showActionsMenu = !showActionsMenu"
+                                        :aria-expanded="showActionsMenu ? 'true' : 'false'"
+                                        aria-label="Menu aksi ruang chat"
+                                        title="Link klien, undangan & keamanan"
+                                        class="neo-btn inline-flex h-8 items-center gap-1 rounded-xl bg-white px-2.5 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                                    >
+                                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+                                        </svg>
+                                        <span class="hidden @[480px]:inline">Aksi</span>
+                                    </button>
+
+                                    <div
+                                        x-show="showActionsMenu"
+                                        x-transition:enter="sonex-chat-t-menu-enter"
+                                        x-transition:enter-start="opacity-0 scale-95 -translate-y-1"
+                                        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                                        x-transition:leave="sonex-chat-t-menu-leave"
+                                        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                                        x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
+                                        style="display: none;"
+                                        role="menu"
+                                        class="origin-top-right absolute top-full right-0 z-40 mt-2 w-52 overflow-hidden rounded-2xl border-2 border-[#1C1B1B] bg-white p-1.5 text-xs shadow-[4px_4px_0_#1C1B1B]"
+                                    >
+                                        @if ($portalUrl)
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                @click="copyPortalUrl(@js($portalUrl)); showActionsMenu = false"
+                                                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#1C1B1B] transition hover:bg-[#FFF5D6]"
+                                            >
+                                                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                                </svg>
+                                                <span x-text="copiedLink ? 'Link Tersalin!' : 'Salin Link Klien'"></span>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                wire:click="sendClientPortalInvitation"
+                                                wire:loading.attr="disabled"
+                                                wire:target="sendClientPortalInvitation"
+                                                @click="showActionsMenu = false"
+                                                class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left font-bold text-[#1C1B1B] transition hover:bg-[#E5F4F2] disabled:opacity-60"
+                                            >
+                                                <svg class="h-4 w-4 shrink-0 text-[#256D67]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                                </svg>
+                                                <span wire:loading.remove wire:target="sendClientPortalInvitation">Kirim Undangan Email</span>
+                                                <span wire:loading wire:target="sendClientPortalInvitation">Mengirim...</span>
+                                            </button>
+                                        @endif
+
+                                        <div class="my-1 border-t border-[#1C1B1B]/12"></div>
+
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            data-chat-stagger-trigger="security"
+                                            :aria-expanded="showSecurity ? 'true' : 'false'"
+                                            @click="showSecurity = !showSecurity; showActionsMenu = false"
+                                            class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left font-bold text-[#1C1B1B] transition hover:bg-[#FFF5D6]"
+                                        >
+                                            <span class="flex items-center gap-2">
+                                                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                                </svg>
+                                                <span>Keamanan</span>
+                                            </span>
+                                            <span class="rounded bg-[#FFF5D6] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#1C1B1B]">{{ $activeDevices->count() }}</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {{-- Tombol Buka Solve (kondisional: 0px dead-space saat panel kanan aktif!) --}}
                                 <button
                                     type="button"
+                                    x-show="showSolveTrigger"
+                                    style="display: none;"
                                     @click="openRightPanel()"
-                                    :aria-hidden="rightPanelOpen ? 'true' : 'false'"
-                                    :tabindex="rightPanelOpen ? -1 : 0"
-                                    :class="rightPanelOpen ? 'invisible' : 'visible'"
                                     class="neo-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1C1B1B] px-2.5 py-1.5 text-[11px] font-black text-[#FFD56C]"
-                                    title="Buka kembali panel Tanya Solve, Scope Radar & Progres"
+                                    title="Buka panel Tanya Solve, Scope Radar & Progres"
                                 >
-                                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                                     </svg>
-                                    <span>Buka Solve</span>
+                                    <span class="hidden @[400px]:inline">Buka Solve</span>
+                                    <span class="@[400px]:hidden">Solve</span>
                                 </button>
                             </div>
                         </div>
@@ -209,7 +384,7 @@
                             x-transition:leave="sonex-chat-t-drawer-leave-instant"
                             x-transition:leave-start="sonex-chat-t-drawer-leave-instant"
                             x-transition:leave-end="sonex-chat-t-drawer-leave-instant"
-                            class="mt-3 rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
+                            class="mt-3 max-h-[44dvh] overflow-y-auto rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
                         >
                             <div data-chat-stagger-item class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
@@ -310,7 +485,7 @@
                         x-transition:leave="sonex-chat-t-menu-leave"
                         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                         x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.985]"
-                        class="flex items-center justify-between border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-2 text-xs"
+                        class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-2 text-xs sm:px-4"
                         style="display: none;"
                     >
                         <span class="font-extrabold text-[#1C1B1B]">
@@ -339,13 +514,13 @@
                     <div
                         x-data="sonexChatScroll()"
                         x-on:sonex-force-scroll.window="jumpToLatest()"
+                        x-on:sonex-chat-scroll-bottom.window="snapToBottom()"
                         class="relative min-h-0 flex-1 bg-[#FFFBF4]/70"
                     >
                         <div
                             x-ref="scrollBox"
-                            data-lenis-prevent
                             @scroll.passive="onScroll()"
-                            class="h-full space-y-3 overflow-y-auto p-4"
+                            class="h-full space-y-3 overflow-y-auto p-3 sm:p-4"
                         >
                         @forelse ($chatMessages as $msg)
                             @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction)
@@ -615,7 +790,7 @@
                     </div>
 
                     {{-- Composer Chat Manual Terenkripsi --}}
-                    <div class="shrink-0 border-t-2 border-[#1C1B1B]/12 bg-[#FFFBF4] p-3">
+                    <div class="shrink-0 border-t-2 border-[#1C1B1B]/12 bg-[#FFFBF4] p-2.5 sm:p-3">
                         <template x-if="replyingTo">
                             <div class="sonex-chat-pop-in mb-2 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B] bg-[#FFF5D6] px-3 py-1.5 text-xs">
                                 <div class="min-w-0">
@@ -712,7 +887,7 @@
                                 type="button"
                                 @click="sendEncrypted()"
                                 :disabled="!draft.trim() && !pendingAttachment"
-                                class="neo-btn inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[#FF7E67] px-4 text-xs font-black text-[#1C1B1B] disabled:opacity-50"
+                                class="neo-btn inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[#FF7E67] px-3 text-xs font-black text-[#1C1B1B] disabled:opacity-50 sm:px-4"
                             >
                                 <span x-text="editingMessage ? 'Simpan' : 'Kirim'"></span>
                             </button>
@@ -746,16 +921,28 @@
 
                 {{-- COLUMN 3: PANEL PRIVAT SONEX AI COPILOT & SCOPE RADAR --}}
                 <div
-                    :aria-hidden="!rightPanelOpen ? 'true' : 'false'"
-                    :inert="!rightPanelOpen"
-                    :class="{ 'max-xl:hidden': !rightPanelOpen }"
-                    class="sonex-chat-right-slot"
+                    :aria-hidden="!isRightPanelActive ? 'true' : 'false'"
+                    :inert="!isRightPanelActive"
+                    :class="mobilePane !== 'panel' ? 'max-lg:hidden' : ''"
+                    class="sonex-chat-right-slot h-full min-h-0 sm:h-auto"
                 >
                 <section
-                    class="sonex-chat-right-panel neo-card flex min-w-0 flex-col overflow-hidden rounded-3xl xl:h-[calc(100dvh-7.75rem)] xl:min-h-[500px] xl:max-h-[760px]"
+                    class="sonex-chat-right-panel flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] xl:h-[calc(100dvh-7.25rem)] xl:min-h-[500px] xl:max-h-[780px]"
                 >
-                    {{-- Tab Navigation + Tombol Sembunyikan ke Kanan --}}
+                    {{-- Tab Navigation + Tombol Kembali (HP) / Sembunyikan ke Kanan (Desktop) --}}
                     <div class="flex items-center gap-1 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-1.5">
+                        <button
+                            type="button"
+                            @click="closeRightPanel()"
+                            title="Kembali ke ruang chat"
+                            aria-label="Kembali ke ruang chat"
+                            class="neo-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFD56C] lg:hidden"
+                        >
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                            </svg>
+                        </button>
+
                         <div class="grid min-w-0 flex-1 grid-cols-3 gap-1 [&>button]:min-w-0 [&>button]:truncate [&>button]:whitespace-nowrap">
                             <button
                                 type="button"
@@ -788,7 +975,7 @@
                             @click="closeRightPanel()"
                             title="Sembunyikan panel kanan agar ruang chat lebih lega"
                             aria-label="Sembunyikan panel kanan"
-                            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B] active:scale-95"
+                            class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 border-transparent text-[#4D4844] transition duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#1C1B1B] hover:bg-white hover:text-[#1C1B1B] active:scale-95 lg:inline-flex"
                         >
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
@@ -807,7 +994,7 @@
                             />
                         </div>
                     @elseif ($rightTab === 'radar')
-                        <div data-lenis-prevent class="flex-1 space-y-4 overflow-y-auto p-4">
+                        <div class="flex-1 space-y-4 overflow-y-auto p-4">
                             <div data-chat-stagger-item class="flex items-center justify-between rounded-2xl border-2 border-[#1C1B1B] bg-[#E5F4F2] px-3.5 py-2.5 text-xs">
                                 <span class="font-extrabold text-[#1C1B1B]">Auto-Masking PII sebelum analisis</span>
                                 <input type="checkbox" wire:model="maskPii" class="h-4 w-4 rounded border-2 border-[#1C1B1B] accent-[#60B2AB]">
@@ -896,19 +1083,19 @@
                         </div>
                     @else
                         {{-- TAB 3: CHECKLIST DELIVERABLE (SINKRON KE PORTAL KLIEN) + LIVE AGENT TRACE --}}
-                        <div data-lenis-prevent class="flex-1 space-y-4 overflow-y-auto p-4">
-                            <div data-chat-stagger-item class="rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-3.5">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <h3 class="text-xs font-bold text-zinc-950">Progres Deliverable Proyek</h3>
-                                        <p class="text-[11px] text-zinc-500">Centang item selesai — otomatis memperbarui progress bar di Portal Klien.</p>
+                        <div class="flex-1 space-y-4 overflow-y-auto p-3.5 sm:p-4">
+                            <div data-chat-stagger-item class="rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] p-3.5 shadow-[3px_3px_0_#1C1B1B]">
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <h3 class="text-xs font-black text-[#1C1B1B]">Progres Deliverable Proyek</h3>
+                                        <p class="mt-0.5 text-[11px] font-medium text-[#77716C]">Centang item selesai — otomatis memperbarui progress bar di Portal Klien.</p>
                                     </div>
-                                    <span class="rounded-lg bg-white px-2 py-0.5 text-[11px] font-bold text-zinc-800 ring-1 ring-zinc-200 tabular-nums">
+                                    <span class="shrink-0 rounded-lg border-2 border-[#1C1B1B] bg-white px-2 py-0.5 text-[11px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] tabular-nums">
                                         Revisi {{ $activeProject->used_revisions }}/{{ $activeProject->max_revisions }}
                                     </span>
                                 </div>
 
-                                <div class="mt-3 space-y-1.5">
+                                <div class="mt-3 space-y-2">
                                     @foreach ($activeProject->scopeItems as $scopeItem)
                                         @php
                                             $done = $scopeItem->status === \App\Enums\ScopeItemStatus::COMPLETED;
@@ -918,21 +1105,21 @@
                                             wire:key="chat-scope-item-{{ $scopeItem->id }}"
                                             wire:click="toggleScopeItemStatus({{ $scopeItem->id }})"
                                             data-chat-stagger-item
-                                            class="flex w-full items-start gap-2.5 rounded-xl border bg-white px-3 py-2 text-left transition duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] {{ $done ? 'border-emerald-200 bg-emerald-50/40' : 'border-zinc-200 hover:border-zinc-400' }}"
+                                            class="flex w-full items-start gap-2.5 rounded-xl border-2 px-3 py-2 text-left transition duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] {{ $done ? 'border-[#1C1B1B] bg-[#E5F4F2]' : 'border-[#1C1B1B]/20 bg-white hover:border-[#1C1B1B]' }}"
                                         >
-                                            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border {{ $done ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-zinc-300 bg-white' }}">
+                                            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 border-[#1C1B1B] {{ $done ? 'bg-[#60B2AB] text-[#1C1B1B]' : 'bg-white' }}">
                                                 @if ($done)
-                                                    <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                                    <svg class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
                                                     </svg>
                                                 @endif
                                             </span>
                                             <span class="min-w-0 flex-1">
-                                                <span class="block text-xs font-medium {{ $done ? 'line-through text-zinc-500' : 'text-zinc-900' }}">
+                                                <span class="block text-xs font-bold {{ $done ? 'line-through text-[#4D4844]' : 'text-[#1C1B1B]' }}">
                                                     {{ $scopeItem->title }}
                                                 </span>
                                                 @if ($scopeItem->is_addon)
-                                                    <span class="text-[10px] font-semibold text-emerald-700">
+                                                    <span class="text-[10px] font-extrabold text-[#256D67]">
                                                         Add-On · {{ \App\Models\Project::formatRupiah((int) $scopeItem->addon_fee) }}
                                                     </span>
                                                 @endif
@@ -953,6 +1140,7 @@
                 </section>
                 </div>
             @endif
+        </div>
         </div>
     @endif
 

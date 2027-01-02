@@ -10,15 +10,15 @@
     </div>
 
     <div class="relative z-10 space-y-6">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="neo-hero-panel flex flex-col gap-3.5 rounded-3xl p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
             <div class="min-w-0">
                 <span data-projects-hero-pill data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                     Manajemen Proyek
                 </span>
-                <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
+                <h2 data-gsap-heading data-projects-reveal class="mt-2.5 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">
                     Proyek &amp; Baseline Kesepakatan
                 </h2>
-                <p data-gsap-hero-item data-projects-reveal class="mt-1 text-sm font-medium text-[#77716C]">
+                <p data-gsap-hero-item data-projects-reveal class="mt-1.5 text-sm font-medium leading-relaxed text-[#5C5550]">
                     Semua proyek beserta skor risiko kontrak dan baseline scope yang menjadi acuan Scope Creep Radar.
                 </p>
             </div>
@@ -165,7 +165,7 @@
                             </p>
                         </a>
 
-                        <div class="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                        <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 sm:justify-end">
                             <div class="text-left sm:text-right">
                                 <p class="text-sm font-black text-[#1C1B1B] tabular-nums">
                                     {{ \App\Models\Project::formatRupiah($project->total_budget) }}
@@ -178,13 +178,20 @@
                                     <p class="text-[11px] font-medium text-[#77716C]">Belum ada add-on</p>
                                 @endif
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <a
+                                    href="{{ route('projects.radar', $project) }}"
+                                    data-projects-row-action
+                                    class="neo-btn rounded-xl bg-[#1C1B1B] px-3 py-1.5 text-xs font-black text-[#FFD56C] hover:bg-[#2F2D2D]"
+                                >
+                                    Scope Radar →
+                                </a>
                                 <a
                                     href="{{ route('projects.show', $project) }}"
                                     data-projects-row-action
                                     class="neo-btn rounded-xl bg-white px-3 py-1.5 text-xs font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
                                 >
-                                    Detail →
+                                    Detail
                                 </a>
                                 <button
                                     type="button"

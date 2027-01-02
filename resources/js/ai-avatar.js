@@ -2229,7 +2229,7 @@ export function initAiAvatar() {
 }
 
 if (typeof document !== 'undefined') {
-    let avatarNavRafId = null;
+    let avatarNavTimerId = null;
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initAiAvatar, { once: true });
@@ -2238,22 +2238,22 @@ if (typeof document !== 'undefined') {
     }
 
     document.addEventListener('livewire:navigating', () => {
-        if (avatarNavRafId !== null && typeof window !== 'undefined') {
-            window.cancelAnimationFrame(avatarNavRafId);
-            avatarNavRafId = null;
+        if (avatarNavTimerId !== null && typeof window !== 'undefined') {
+            window.clearTimeout(avatarNavTimerId);
+            avatarNavTimerId = null;
         }
     });
 
     document.addEventListener('livewire:navigated', () => {
-        // Defer non-critical avatar rebind 1 frame so SPA page-enter frame 0 stays locked at 60fps
-        if (avatarNavRafId !== null && typeof window !== 'undefined') {
-            window.cancelAnimationFrame(avatarNavRafId);
+        // Avatar is already positioned pre-paint via --sonex-avatar-left/top; defer GSAP gesture rebind until after SPA slide settles
+        if (avatarNavTimerId !== null && typeof window !== 'undefined') {
+            window.clearTimeout(avatarNavTimerId);
         }
-        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-            avatarNavRafId = window.requestAnimationFrame(() => {
-                avatarNavRafId = null;
+        if (typeof window !== 'undefined') {
+            avatarNavTimerId = window.setTimeout(() => {
+                avatarNavTimerId = null;
                 initAiAvatar();
-            });
+            }, 280);
         } else {
             initAiAvatar();
         }

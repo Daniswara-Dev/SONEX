@@ -851,7 +851,22 @@ export function initDashboardMotion() {
                     document.documentElement.dataset.sidebarTransition === 'in',
             );
 
+            // Prepare SplitText BEFORE bulk gsap.set writes (Read -> Write ordering avoids forced sync reflow)
+            let headingSplit = null;
+            if (heroHeading && !enteredElements.has(heroHeading)) {
+                enteredElements.add(heroHeading);
+                headingSplit = SplitText.create(heroHeading, {
+                    type: 'words',
+                    mask: 'words',
+                    aria: 'auto',
+                });
+            }
+
             // Set initial hidden states via GSAP synchronously before lifting pre-paint CSS cloak (zero flash)
+            if (headingSplit) {
+                gsap.set(heroHeading, { autoAlpha: 1, y: 0 });
+                gsap.set(headingSplit.words, { yPercent: 105, autoAlpha: 0 });
+            }
             if (heroItems.length > 0) {
                 gsap.set(heroItems, { autoAlpha: 0, y: 12, scale: 0.99 });
             }
@@ -871,26 +886,13 @@ export function initDashboardMotion() {
                 gsap.set(opsPanels, { autoAlpha: 0, y: opsInView ? 18 : 26, scale: 0.985 });
             }
 
-            // Prepare SplitText on greeting headline (words only, masked slide-up, accessible)
-            let headingSplit = null;
-            if (heroHeading && !enteredElements.has(heroHeading)) {
-                enteredElements.add(heroHeading);
-                gsap.set(heroHeading, { autoAlpha: 1, y: 0 });
-                headingSplit = SplitText.create(heroHeading, {
-                    type: 'words',
-                    mask: 'words',
-                    aria: 'auto',
-                });
-                gsap.set(headingSplit.words, { yPercent: 105, autoAlpha: 0 });
-            }
-
             document.documentElement.dataset.dashboardReady = 'true';
             delete document.documentElement.dataset.workspaceRefresh;
 
-            // 1. Unified, fluid opening timeline paused until frame 0 commits via rAF (zero dead gap on SPA enter)
+            // 1. Unified, fluid opening timeline (starts immediately on SPA enter to eliminate 1-frame dead gap)
             const tl = gsap.timeline({
                 paused: true,
-                delay: isWorkspaceTransition ? 0.02 : 0,
+                delay: 0,
                 defaults: { duration: 0.48, ease: 'power3.out' },
             });
 
@@ -1072,9 +1074,13 @@ export function initDashboardMotion() {
                 }
             }
 
-            // Play entrance on the next animation frame so browser layout/Livewire boot never eats frames 1–5
+            // On SPA navigation, `onSwap` already committed the cloaked layout -> play immediately without 1-frame dead gap
             let startRafId = null;
-            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            if (
+                !isWorkspaceTransition &&
+                typeof window !== 'undefined' &&
+                typeof window.requestAnimationFrame === 'function'
+            ) {
                 startRafId = window.requestAnimationFrame(() => {
                     startRafId = null;
                     tl.play(0);

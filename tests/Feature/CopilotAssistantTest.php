@@ -498,4 +498,105 @@ class CopilotAssistantTest extends TestCase
 
         $this->assertDatabaseMissing('copilot_conversations', ['id' => $firstConvId]);
     }
+
+    public function test_live_ai_status_callbacks_and_copilot_activity_summary(): void
+    {
+        config()->set('sonex.gemini.api_key', 'test-gemini-key');
+
+        $user = User::factory()->create(['auto_mask_pii' => true]);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [[
+                                'functionCall' => [
+                                    'name' => 'get_workspace_summary',
+                                    'args' => ['status_filter' => 'active'],
+                                ],
+                            ]],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [['text' => 'Ringkasan proyek Anda sudah siap.']],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200)
+                ->push([
+                    'candidates' => [[
+                        'content' => [
+                            'role' => 'model',
+                            'parts' => [['text' => json_encode([
+                                'title' => 'Website Company Profile',
+                                'client_name' => 'Budi',
+                                'client_email' => 'budi@example.com',
+                                'base_budget' => 3000000,
+                                'max_revisions' => 2,
+                                'deadline' => '2027-02-01',
+                                'scope_items' => [['title' => 'Landing Page', 'description' => 'Halaman utama']],
+                                'red_flags' => [],
+                                'risk_score' => 10,
+                                'audit_summary' => 'Brief cukup jelas.',
+                            ])]],
+                        ],
+                        'finishReason' => 'STOP',
+                    ]],
+                ], 200),
+        ]);
+
+        // 1. CopilotService emits real-time status updates matching tool execution
+        $copilotStatuses = [];
+        $reply = app(\App\Services\Agent\CopilotService::class)->ask(
+            user: $user,
+            question: 'Ringkas proyek aktif saya',
+            onStatus: function (string $status) use (&$copilotStatuses): void {
+                $copilotStatuses[] = $status;
+            },
+        );
+
+        $this->assertSame([
+            'Memahami pertanyaan…',
+            'Membaca ringkasan seluruh proyek Anda…',
+            'Menyusun jawaban berdasarkan data proyek…',
+        ], $copilotStatuses);
+        $this->assertSame('Membaca data seluruh proyek', $reply->activitySummary());
+        $this->assertCount(1, $reply->activitySteps());
+
+        // 2. Plain message without tools produces null summary (clean bubble)
+        $plainMsg = new CopilotMessage(['role' => 'assistant', 'content' => 'Halo!', 'tool_calls' => null]);
+        $this->assertNull($plainMsg->activitySummary());
+        $this->assertSame([], $plainMsg->activitySteps());
+
+        // 3. Multi-tool message produces count summary
+        $multiMsg = new CopilotMessage([
+            'role' => 'assistant',
+            'content' => 'Estimasi siap.',
+            'tool_calls' => ['get_project_baseline', 'calculate_addon_price'],
+        ]);
+        $this->assertSame('Memeriksa 2 sumber data SONEX', $multiMsg->activitySummary());
+        $this->assertCount(2, $multiMsg->activitySteps());
+
+        // 4. AgentService::auditBrief emits real-time status updates
+        $auditStatuses = [];
+        app(\App\Services\Agent\AgentService::class)->auditBrief(
+            user: $user,
+            rawText: 'Brief pembuatan website company profile untuk Budi (budi@example.com), budget Rp3.000.000, revisi 2 kali.',
+            maskPii: true,
+            onStatus: function (string $status) use (&$auditStatuses): void {
+                $auditStatuses[] = $status;
+            },
+        );
+
+        $this->assertContains('Menyamarkan data sensitif (PII)…', $auditStatuses);
+        $this->assertContains('Mengaudit isi brief & mendeteksi Red Flags…', $auditStatuses);
+        $this->assertContains('Menyusun daftar scope & menghitung skor risiko…', $auditStatuses);
+    }
 }

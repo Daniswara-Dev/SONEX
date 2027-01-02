@@ -1,6 +1,6 @@
 <div class="sonex-chat-scope mx-auto max-w-7xl">
     @if (! $isVerified)
-        <div class="relative isolate mx-auto my-6 max-w-lg py-2 sm:my-10">
+        <div class="relative isolate mx-auto my-6 max-w-lg px-4 py-2 sm:my-10 sm:px-0">
             {{-- Dekorasi Luar Angkasa Ringan (Selaras Login & Dashboard SONEX, non-interaktif) --}}
             <div aria-hidden="true" class="pointer-events-none absolute -inset-x-16 -inset-y-6 -z-10 hidden overflow-visible sm:block">
                 <div class="sonex-space-item sonex-float opacity-85" style="top: 8px; left: 6px;">
@@ -58,7 +58,7 @@
             x-on:client-portal-otp-failed.window="onOtpFailed()"
         >
             {{-- Header Strip Warm Space Neo-Brutalist --}}
-            <div class="flex items-center justify-between gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-6 py-4 sm:px-8">
+            <div class="flex items-center justify-between gap-3 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-3.5 sm:px-8 sm:py-4">
                 <div class="flex h-12 w-12 shrink-0 -rotate-3 items-center justify-center rounded-2xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B]">
                     <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -71,7 +71,7 @@
                 </span>
             </div>
 
-            <div class="p-6 sm:p-8">
+            <div class="p-5 sm:p-8">
                 <p class="text-[11px] font-extrabold tracking-wider text-[#256D67] uppercase">Verifikasi Perangkat Klien (1x Saja)</p>
                 <h1 class="mt-1 text-xl font-black tracking-tight text-[#1C1B1B] sm:text-2xl">{{ $project->title }}</h1>
                 <p class="mt-2 text-xs font-medium leading-relaxed text-[#4D4844]">
@@ -210,7 +210,7 @@
                                 x-on:input.capture="onOtpInput($event)"
                                 x-on:paste="onOtpPaste($event)"
                                 placeholder="Contoh: 482910"
-                                class="mt-2 block w-full rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3.5 text-center font-mono text-xl font-black tracking-[0.4em] text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B] transition-colors placeholder:font-sans placeholder:text-sm placeholder:font-semibold placeholder:tracking-normal placeholder:text-[#77716C] focus:bg-white focus:outline-none"
+                                class="mt-2 block w-full rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] px-3.5 py-3 text-center font-mono text-lg font-black tracking-[0.28em] text-[#1C1B1B] shadow-[3px_3px_0_#1C1B1B] transition-colors placeholder:font-sans placeholder:text-sm placeholder:font-semibold placeholder:tracking-normal placeholder:text-[#77716C] focus:bg-white focus:outline-none sm:px-4 sm:py-3.5 sm:text-xl sm:tracking-[0.4em]"
                             >
                             <p class="mt-2 text-[11px] font-medium text-[#4D4844]">
                                 Kode dikirim ke <span class="font-mono font-bold text-[#1C1B1B]">{{ $maskedEmailHint }}</span>
@@ -258,49 +258,105 @@
         @endif
         </div>
     @else
-        {{-- PORTAL HUB PROYEK KLIEN 2 KOLOM (CHAT E2EE + LIVE PROJECT DASHBOARD) --}}
+        {{-- PORTAL HUB PROYEK KLIEN 2 KOLOM (DI HP ALA WHATSAPP: LANGSUNG CHAT + KETUK INFO PROYEK) --}}
+        <div
+            x-data="{
+                mobileView: 'chat',
+                showFingerprint: false,
+                setMobileView(next) {
+                    if (this.mobileView === next) return;
+                    const dir = next === 'info' ? 'push' : 'pop';
+                    this.mobileView = next;
+                    this.$nextTick(() => {
+                        const target = next === 'info' ? this.$refs.portalInfo : this.$refs.portalChat;
+                        if (target && window.sonexAnimateMobilePane) {
+                            window.sonexAnimateMobilePane(target, dir);
+                        }
+                        if (next === 'chat') {
+                            window.dispatchEvent(new CustomEvent('sonex-chat-scroll-bottom'));
+                        }
+                    });
+                }
+            }"
+        >
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
             {{-- KOLOM KIRI (60%): CHAT E2EE + KARTU INVOICE --}}
             <section
+                x-ref="portalChat"
                 wire:key="client-e2ee-room-{{ $project->id }}-{{ $activeDevice->id }}"
                 wire:poll.2500ms="pollRoom"
                 data-chat-room-id="client-{{ $project->id }}"
                 x-data="sonexE2eeRoom()"
                 x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
-                class="neo-card flex flex-col overflow-hidden rounded-3xl lg:col-span-7 lg:h-[720px]"
+                :class="mobileView === 'chat' ? 'flex' : 'hidden lg:flex'"
+                class="h-[calc(100dvh-3.5rem)] min-h-[380px] flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:col-span-7 lg:h-[calc(100dvh-6.75rem)] lg:min-h-[520px] lg:max-h-[780px]"
             >
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-5 py-3.5">
-                    <div data-chat-header-item class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h1 class="truncate text-sm font-black tracking-tight text-[#1C1B1B] sm:text-base">{{ $project->title }}</h1>
-                            <span class="inline-flex rounded-lg border-2 border-[#1C1B1B] bg-white px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
-                                {{ $project->status->label() }}
-                            </span>
+                <div class="border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-3.5 py-2.5 sm:px-5 sm:py-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div data-chat-header-item class="min-w-0 flex-1">
+                            <button
+                                type="button"
+                                @click="if (window.innerWidth < 1024) setMobileView('info')"
+                                class="block w-full min-w-0 text-left lg:cursor-default"
+                                title="Ketuk untuk lihat info proyek, progres & invoice"
+                            >
+                                <div class="flex items-center gap-1.5 sm:gap-2">
+                                    <h1 class="truncate text-sm font-black tracking-tight text-[#1C1B1B] sm:text-base">{{ $project->title }}</h1>
+                                    <span class="hidden shrink-0 rounded-lg border-2 border-[#1C1B1B] bg-white px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] sm:inline-flex">
+                                        {{ $project->status->label() }}
+                                    </span>
+                                </div>
+                                <p class="mt-0.5 truncate text-[11px] font-medium text-[#77716C] sm:mt-1 sm:text-xs">
+                                    <span>{{ $project->user?->name ?? 'Freelancer' }}</span>
+                                    @if ($project->user?->profession)
+                                        <span class="hidden sm:inline">({{ $project->user->profession }})</span>
+                                    @endif
+                                    <span class="font-bold text-[#256D67] lg:hidden"> · Ketuk untuk info &amp; invoice</span>
+                                </p>
+                            </button>
                         </div>
-                        <p class="mt-1 truncate text-xs font-medium text-[#77716C]">
-                            Chat langsung dengan <strong class="font-extrabold text-[#1C1B1B]">{{ $project->user?->name ?? 'Freelancer' }}</strong>
-                            @if ($project->user?->profession)
-                                ({{ $project->user->profession }})
-                            @endif
-                        </p>
+
+                        <div data-chat-header-item class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                            <button
+                                type="button"
+                                @click="setMobileView('info')"
+                                class="neo-btn inline-flex items-center gap-1 rounded-xl bg-[#FFD56C] px-2.5 py-1 text-[10px] font-black text-[#1C1B1B] lg:hidden"
+                                title="Lihat Progres, Deliverable & Unduh Invoice PDF"
+                            >
+                                <span class="tabular-nums">{{ $progressPercent }}%</span>
+                                <span>Info</span>
+                            </button>
+
+                            <span
+                                x-show="peerFingerprint"
+                                style="display: none;"
+                                class="hidden rounded-xl border-2 border-[#1C1B1B] bg-white px-2.5 py-1 font-mono text-[10px] font-bold text-[#4D4844] shadow-[2px_2px_0_#1C1B1B] sm:inline-flex"
+                                title="Fingerprint Kunci E2EE Freelancer (cocokkan dengan freelancer untuk verifikasi)"
+                            >
+                                FP: <span class="ml-1 font-black text-[#1C1B1B]" x-text="peerFingerprint"></span>
+                            </span>
+                            <button
+                                type="button"
+                                @click="if (peerFingerprint) showFingerprint = !showFingerprint"
+                                :title="peerFingerprint ? 'Ketuk untuk melihat Fingerprint E2EE' : 'Status enkripsi E2EE'"
+                                class="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] px-2 py-1 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] transition-colors duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-2.5"
+                                :class="e2eeReady ? 'bg-[#E5F4F2]' : 'bg-[#FFF5D6]'"
+                            >
+                                <span class="h-2 w-2 shrink-0 rounded-full border border-[#1C1B1B] transition-colors duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]" :class="e2eeReady ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]'"></span>
+                                <span class="hidden sm:inline" x-text="e2eeReady ? 'Kunci E2EE Tersinkron' : 'Menunggu Sinkronisasi Kunci'"></span>
+                                <span class="sm:hidden" x-text="e2eeReady ? 'E2EE' : '...'"></span>
+                            </button>
+                        </div>
                     </div>
 
-                    <div data-chat-header-item class="flex flex-wrap items-center gap-2">
-                        <span
-                            x-show="peerFingerprint"
-                            style="display: none;"
-                            class="hidden rounded-xl border-2 border-[#1C1B1B] bg-white px-2.5 py-1 font-mono text-[10px] font-bold text-[#4D4844] shadow-[2px_2px_0_#1C1B1B] sm:inline-flex"
-                            title="Fingerprint Kunci E2EE Freelancer (cocokkan dengan freelancer untuk verifikasi)"
-                        >
-                            FP: <span class="ml-1 font-black text-[#1C1B1B]" x-text="peerFingerprint"></span>
-                        </span>
-                        <span
-                            class="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] px-2.5 py-1 text-[10px] font-black text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] transition-colors duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-                            :class="e2eeReady ? 'bg-[#E5F4F2]' : 'bg-[#FFF5D6]'"
-                        >
-                            <span class="h-2 w-2 rounded-full border border-[#1C1B1B] transition-colors duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]" :class="e2eeReady ? 'bg-[#60B2AB]' : 'bg-[#FFD56C]'"></span>
-                            <span x-text="e2eeReady ? 'Kunci E2EE Tersinkron' : 'Menunggu Sinkronisasi Kunci'"></span>
-                        </span>
+                    {{-- Strip Fingerprint E2EE untuk Verifikasi di Layar HP (< sm) --}}
+                    <div
+                        x-show="showFingerprint && peerFingerprint"
+                        style="display: none;"
+                        class="mt-2 flex items-center justify-between gap-2 rounded-xl border-2 border-[#1C1B1B]/20 bg-white px-2.5 py-1.5 text-[11px] sm:hidden"
+                    >
+                        <span class="font-bold text-[#77716C]">Fingerprint E2EE:</span>
+                        <span class="font-mono font-black text-[#1C1B1B]" x-text="peerFingerprint"></span>
                     </div>
                 </div>
 
@@ -340,12 +396,13 @@
                 <div
                     x-data="sonexChatScroll()"
                     x-on:sonex-force-scroll.window="jumpToLatest()"
+                    x-on:sonex-chat-scroll-bottom.window="snapToBottom()"
                     class="relative min-h-0 flex-1 bg-[#FFFBF4]/65"
                 >
                     <div
                         x-ref="scrollBox"
                         @scroll.passive="onScroll()"
-                        class="h-full space-y-3 overflow-y-auto p-4"
+                        class="h-full space-y-3 overflow-y-auto p-3 sm:p-4"
                     >
                     @forelse ($chatMessages as $msg)
                         @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction && $msg->agentAction->status === \App\Enums\ActionStatus::EXECUTED)
@@ -568,7 +625,7 @@
                 </div>
 
                 {{-- Composer Pesan E2EE --}}
-                <div class="shrink-0 border-t-2 border-[#1C1B1B] bg-[#FFFBF4] p-3.5">
+                <div class="shrink-0 border-t-2 border-[#1C1B1B] bg-[#FFFBF4] p-2.5 sm:p-3.5">
                     @if ($isReadOnlyRoom)
                         <p class="rounded-2xl border-2 border-dashed border-[#1C1B1B]/20 bg-white px-3.5 py-2.5 text-center text-xs font-bold text-[#4D4844]">
                             Proyek ini berstatus <strong class="font-black text-[#1C1B1B]">{{ $project->status->label() }}</strong>. Riwayat chat &amp; dokumen invoice tetap tersedia untuk Anda unduh.
@@ -670,7 +727,7 @@
                                 type="button"
                                 @click="sendEncrypted()"
                                 :disabled="!draft.trim() && !pendingAttachment"
-                                class="neo-btn inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-[#1C1B1B] px-4 text-xs font-black text-[#FFD56C] hover:bg-[#2F2D2D] disabled:opacity-45"
+                                class="neo-btn inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-[#1C1B1B] px-3 text-xs font-black text-[#FFD56C] hover:bg-[#2F2D2D] disabled:opacity-45 sm:px-4"
                             >
                                 <span x-text="editingMessage ? 'Simpan' : 'Kirim'"></span>
                             </button>
@@ -682,10 +739,31 @@
             </section>
 
             {{-- KOLOM KANAN (40%): LIVE PROJECT TRACKER, KUOTA REVISI, SCOPE & INVOICE --}}
-            <aside class="space-y-4 lg:col-span-5">
+            <aside
+                x-ref="portalInfo"
+                :class="mobileView === 'info' ? 'block' : 'hidden lg:block'"
+                class="space-y-4 p-3 sm:p-0 lg:col-span-5"
+            >
+                {{-- Header Kembali ke Chat ala Info Grup WhatsApp (< 1024px) --}}
+                <div class="neo-card-sm flex items-center gap-2.5 rounded-2xl bg-[#FFF5D6] px-3 py-2.5 lg:hidden">
+                    <button
+                        type="button"
+                        @click="setMobileView('chat')"
+                        aria-label="Kembali ke ruang chat"
+                        class="neo-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#1C1B1B] hover:bg-[#FFD56C]"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                        </svg>
+                    </button>
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate text-xs font-black text-[#1C1B1B]">Info Proyek &amp; Invoice</p>
+                        <p class="truncate text-[11px] font-semibold text-[#77716C]">{{ $project->title }}</p>
+                    </div>
+                </div>
                 {{-- Card 1: Progress Bar, Deadline & Kuota Revisi --}}
                 <section data-chat-portal-card class="neo-card overflow-hidden rounded-3xl">
-                    <div class="flex items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#E5F4F2] px-5 py-3.5">
+                    <div class="flex items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#E5F4F2] px-4 py-3 sm:px-5 sm:py-3.5">
                         <div class="flex items-center gap-2">
                             <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B]">
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -697,7 +775,7 @@
                         <span class="rounded-xl border-2 border-[#1C1B1B] bg-white px-2.5 py-0.5 text-xs font-black text-[#256D67] shadow-[2px_2px_0_#1C1B1B] tabular-nums">{{ $progressPercent }}%</span>
                     </div>
 
-                    <div class="p-5">
+                    <div class="p-4 sm:p-5">
                         <div class="h-3 w-full overflow-hidden rounded-full border-2 border-[#1C1B1B] bg-[#FFFBF4]">
                             <div
                                 class="h-full rounded-full bg-[#60B2AB] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -708,8 +786,8 @@
                             {{ $completedScopeCount }} dari {{ $totalScopeCount }} deliverable selesai dikerjakan
                         </p>
 
-                        <div class="mt-4 grid grid-cols-2 gap-3 border-t-2 border-dashed border-[#1C1B1B]/12 pt-4">
-                            <div class="rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] p-3.5">
+                        <div class="mt-4 grid grid-cols-1 gap-2.5 border-t-2 border-dashed border-[#1C1B1B]/12 pt-4 sm:grid-cols-2 sm:gap-3">
+                            <div class="rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] p-3 sm:p-3.5">
                                 <p class="text-[10px] font-extrabold tracking-wide text-[#77716C] uppercase">Target Tenggat</p>
                                 @if ($project->deadline)
                                     <p class="mt-1 text-sm font-black text-[#1C1B1B] tabular-nums">{{ $project->deadline->format('d M Y') }}</p>
@@ -727,7 +805,7 @@
                                 @endif
                             </div>
 
-                            <div class="rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] p-3.5">
+                            <div class="rounded-2xl border-2 border-[#1C1B1B]/15 bg-[#FFFBF4] p-3 sm:p-3.5">
                                 <p class="text-[10px] font-extrabold tracking-wide text-[#77716C] uppercase">Kuota Revisi Gratis</p>
                                 <p class="mt-1 text-sm font-black text-[#1C1B1B] tabular-nums">
                                     {{ $project->used_revisions }} / {{ $project->max_revisions }} terpakai
@@ -745,7 +823,7 @@
 
                 {{-- Card 2: Checklist Deliverable & Scope yang Disepakati --}}
                 <section data-chat-portal-card class="neo-card overflow-hidden rounded-3xl">
-                    <div class="flex items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-5 py-3.5">
+                    <div class="flex items-center justify-between gap-2 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-4 py-3 sm:px-5 sm:py-3.5">
                         <div class="flex items-center gap-2">
                             <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B]">
                                 <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
@@ -758,18 +836,18 @@
                         </div>
                     </div>
 
-                    <div class="p-5">
+                    <div class="p-4 sm:p-5">
                         <p class="text-[11px] font-medium text-[#77716C]">
                             Daftar pekerjaan resmi sesuai kesepakatan kontrak &amp; addendum yang disetujui.
                         </p>
 
-                        <div class="mt-3 max-h-60 space-y-2 overflow-y-auto pr-1">
+                        <div class="mt-3 space-y-2 lg:max-h-60 lg:overflow-y-auto lg:pr-1">
                             @forelse ($project->scopeItems as $item)
                                 @php
                                     $isDone = $item->status === \App\Enums\ScopeItemStatus::COMPLETED;
                                 @endphp
-                                <div class="flex items-start justify-between gap-2.5 rounded-2xl border-2 px-3.5 py-2.5 {{ $isDone ? 'border-[#1C1B1B] bg-[#E5F4F2]' : 'border-[#1C1B1B]/15 bg-[#FFFBF4]' }}">
-                                    <div class="flex min-w-0 items-start gap-2.5">
+                                <div class="flex flex-wrap items-start justify-between gap-2 rounded-2xl border-2 px-3 py-2.5 sm:flex-nowrap sm:gap-2.5 sm:px-3.5 {{ $isDone ? 'border-[#1C1B1B] bg-[#E5F4F2]' : 'border-[#1C1B1B]/15 bg-[#FFFBF4]' }}">
+                                    <div class="flex min-w-0 flex-1 items-start gap-2.5">
                                         <span class="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] {{ $isDone ? 'bg-[#60B2AB] text-[#1C1B1B]' : 'bg-white' }}">
                                             @if ($isDone)
                                                 <svg class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2">
@@ -785,7 +863,7 @@
                                         </div>
                                     </div>
 
-                                    <div class="shrink-0 text-right">
+                                    <div class="shrink-0 pl-7 text-right sm:pl-0">
                                         @if ($item->is_addon)
                                             <span class="inline-block rounded-lg border border-[#1C1B1B] bg-[#FFD56C] px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] tabular-nums">
                                                 +{{ \App\Models\Project::formatRupiah((int) $item->addon_fee) }}
@@ -806,7 +884,7 @@
 
                 {{-- Card 3: Ringkasan Nilai Proyek & Arsip Invoice PDF --}}
                 <section data-chat-portal-card class="neo-card overflow-hidden rounded-3xl">
-                    <div class="flex items-center gap-2 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-5 py-3.5">
+                    <div class="flex items-center gap-2 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-4 py-3 sm:px-5 sm:py-3.5">
                         <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FF7E67] text-[#1C1B1B]">
                             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -815,19 +893,19 @@
                         <h2 class="text-xs font-black tracking-wider text-[#1C1B1B] uppercase">Nilai Kontrak &amp; Dokumen Invoice</h2>
                     </div>
 
-                    <div class="p-5">
+                    <div class="p-4 sm:p-5">
                         <div class="space-y-2 rounded-2xl border-2 border-[#1C1B1B] bg-[#FFFBF4] p-3.5 text-xs shadow-[2px_2px_0_#1C1B1B]">
-                            <div class="flex items-center justify-between font-semibold text-[#4D4844]">
+                            <div class="flex items-center justify-between gap-2 font-semibold text-[#4D4844]">
                                 <span>Nilai Kontrak Awal</span>
                                 <span class="font-extrabold text-[#1C1B1B] tabular-nums">{{ \App\Models\Project::formatRupiah((int) $project->base_budget) }}</span>
                             </div>
                             @if ($project->approved_addon_total > 0)
-                                <div class="flex items-center justify-between font-bold text-[#256D67]">
+                                <div class="flex items-center justify-between gap-2 font-bold text-[#256D67]">
                                     <span>Total Addendum / Add-On</span>
                                     <span class="font-black tabular-nums">+{{ \App\Models\Project::formatRupiah((int) $project->approved_addon_total) }}</span>
                                 </div>
                             @endif
-                            <div class="flex items-center justify-between border-t-2 border-dashed border-[#1C1B1B]/15 pt-2 text-sm font-black text-[#1C1B1B]">
+                            <div class="flex items-center justify-between gap-2 border-t-2 border-dashed border-[#1C1B1B]/15 pt-2 text-sm font-black text-[#1C1B1B]">
                                 <span>Total Nilai Proyek</span>
                                 <span class="tabular-nums">{{ \App\Models\Project::formatRupiah($project->total_budget) }}</span>
                             </div>
@@ -835,7 +913,7 @@
 
                         <div class="mt-3 space-y-2">
                             @forelse ($executedInvoices as $inv)
-                                <div class="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#1C1B1B] bg-white px-3.5 py-2.5 shadow-[2px_2px_0_#1C1B1B]">
+                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1C1B1B] bg-white px-3.5 py-2.5 shadow-[2px_2px_0_#1C1B1B]">
                                     <div class="min-w-0">
                                         <p class="font-mono text-xs font-black text-[#1C1B1B]">{{ $inv->invoice_number }}</p>
                                         <p class="text-[11px] font-semibold text-[#77716C] tabular-nums">
@@ -857,6 +935,7 @@
                     </div>
                 </section>
             </aside>
+        </div>
         </div>
     @endif
 </div>

@@ -22,13 +22,13 @@
 
     <div class="relative z-10 space-y-6">
         {{-- Header --}}
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="neo-hero-panel flex flex-col gap-3.5 rounded-3xl p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
             <div>
                 <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFD56C] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                     Human-in-the-Loop Gate
                 </span>
-                <h2 class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Approval Center</h2>
-                <p class="mt-1 max-w-2xl text-sm font-medium text-[#77716C]">
+                <h2 class="mt-2.5 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Approval Center</h2>
+                <p class="mt-1.5 max-w-2xl text-sm font-medium leading-relaxed text-[#5C5550]">
                     Tinjau rencana aksi agen sebelum invoice diterbitkan dan email dikirim ke klien.
                     Tidak ada aksi eksternal yang berjalan tanpa persetujuan Anda.
                 </p>
@@ -74,13 +74,15 @@
             </div>
         </div>
 
-        {{-- Tabs --}}
-        <div class="flex flex-col gap-3 border-b-2 border-[#1C1B1B]/15 pb-3 sm:flex-row sm:items-end sm:justify-between">
+        {{-- Tabs (Stabil: tidak loncat tinggi saat ganti tab, tombol aktif tidak fire AJAX ulang) --}}
+        <div class="space-y-3 border-b-2 border-[#1C1B1B]/15 pb-3">
             <div class="flex flex-wrap items-center gap-2">
                 <button
                     type="button"
-                    wire:click="showPending"
-                    class="neo-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-black sm:text-sm {{ $tab === 'pending' ? 'bg-[#1C1B1B] text-[#FFD56C]' : 'bg-white text-[#4D4844] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
+                    wire:key="approval-tab-btn-pending"
+                    @if ($tab !== 'pending') wire:click="showPending" @endif
+                    aria-pressed="{{ $tab === 'pending' ? 'true' : 'false' }}"
+                    class="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#1C1B1B] px-4 py-2 text-xs font-black transition-colors sm:text-sm {{ $tab === 'pending' ? 'bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#FFD56C]' : 'bg-white text-[#4D4844] shadow-[2px_2px_0_#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                 >
                     <span>Antrean Persetujuan</span>
                     @if ($counts['pending'] > 0)
@@ -92,16 +94,18 @@
 
                 <button
                     type="button"
-                    wire:click="showHistory"
-                    class="neo-btn rounded-xl px-4 py-2 text-xs font-black sm:text-sm {{ $tab === 'history' ? 'bg-[#1C1B1B] text-[#FFD56C]' : 'bg-white text-[#4D4844] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
+                    wire:key="approval-tab-btn-history"
+                    @if ($tab !== 'history') wire:click="showHistory" @endif
+                    aria-pressed="{{ $tab === 'history' ? 'true' : 'false' }}"
+                    class="inline-flex items-center rounded-xl border-2 border-[#1C1B1B] px-4 py-2 text-xs font-black transition-colors sm:text-sm {{ $tab === 'history' ? 'bg-[#1C1B1B] text-[#FFD56C] shadow-[2px_2px_0_#FFD56C]' : 'bg-white text-[#4D4844] shadow-[2px_2px_0_#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
                 >
                     Riwayat Eksekusi
                 </button>
 
                 <span
-                    wire:loading
+                    wire:loading.inline-flex
                     wire:target="showPending,showHistory,historyStatus,historySearch,historyFrom,historyTo,gotoPage,nextPage,previousPage"
-                    class="inline-flex items-center gap-1.5 self-center px-2 text-xs font-bold text-[#4D4844]"
+                    class="items-center gap-1.5 self-center px-2 text-xs font-bold text-[#4D4844]"
                 >
                     <svg class="h-3.5 w-3.5 animate-spin text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                         <path stroke-linecap="round" d="M21 12a9 9 0 11-6.219-8.56" />
@@ -111,7 +115,7 @@
             </div>
 
             @if ($tab === 'history')
-                <div class="flex flex-wrap items-end gap-2">
+                <div wire:key="approval-history-filters" class="flex flex-wrap items-end gap-2">
                     <div>
                         <label for="history-status" class="sr-only">Filter status riwayat</label>
                         <select
@@ -164,7 +168,7 @@
 
         {{-- Pending Queue --}}
         @if ($tab === 'pending')
-            <div data-gsap-card-group="approval-pending" class="space-y-4">
+            <div wire:key="approval-tab-panel-pending" class="space-y-4">
                 @forelse ($actions as $action)
                     @php
                         $project = $action->project;
@@ -258,7 +262,7 @@
             </div>
         @else
             {{-- History --}}
-            <div class="neo-card overflow-hidden rounded-3xl">
+            <div wire:key="approval-tab-panel-history" class="neo-card overflow-hidden rounded-3xl">
                 <div class="hidden overflow-x-auto md:block">
                     <table class="min-w-full divide-y-2 divide-[#1C1B1B]/12 text-left text-sm">
                         <thead class="border-b-2 border-[#1C1B1B] bg-[#FFF5D6]">

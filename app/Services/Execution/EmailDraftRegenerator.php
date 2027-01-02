@@ -31,7 +31,14 @@ class EmailDraftRegenerator
         EmailTone $tone,
         string $instruction = '',
         ?int $finalFee = null,
+        ?callable $onStatus = null,
     ): array {
+        $emit = static function (string $status) use ($onStatus): void {
+            if ($onStatus !== null) {
+                $onStatus($status);
+            }
+        };
+
         $apiKey = (string) config('sonex.gemini.api_key');
 
         if (blank($apiKey)) {
@@ -40,6 +47,7 @@ class EmailDraftRegenerator
             );
         }
 
+        $emit('Menyiapkan konteks negosiasi & nada email…');
         $action->loadMissing('project.user');
 
         $payload = ApprovalPayload::fromAction($action);
@@ -48,6 +56,8 @@ class EmailDraftRegenerator
         $endpoint = rtrim((string) config('sonex.gemini.base_url'), '/')
             .'/models/'.config('sonex.gemini.model')
             .':generateContent';
+
+        $emit('Menulis ulang draf email dengan AI…');
 
         try {
             $response = Http::timeout((int) config('sonex.gemini.timeout', 45))
@@ -85,6 +95,8 @@ class EmailDraftRegenerator
                 'Gemini gagal memproses regenerasi email (HTTP '.$response->status().').'
             );
         }
+
+        $emit('Menyempurnakan format draf email…');
 
         $text = collect(data_get($response->json(), 'candidates.0.content.parts', []))
             ->pluck('text')

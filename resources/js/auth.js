@@ -47,6 +47,30 @@ const decorationPositions = {
         'star-two': { x: -55, y: -35, rotate: 45 },
         'star-three': { x: 50, y: -45, rotate: -35 },
     },
+    forgot: {
+        star: { x: -25, y: 30, rotate: -20 },
+        planet: { x: 35, y: -25, rotate: 18 },
+        saturn: { x: -20, y: 35, rotate: -18 },
+        voyager: { x: 30, y: 35, rotate: 15 },
+        record: { x: -35, y: -20, rotate: -25 },
+        rocket: { x: 30, y: -35, rotate: 18 },
+        devices: { x: -25, y: -25, rotate: 15 },
+        shopping: { x: 25, y: 20, rotate: -15 },
+        'star-two': { x: 25, y: -20, rotate: -30 },
+        'star-three': { x: -30, y: 25, rotate: 25 },
+    },
+    reset: {
+        star: { x: 20, y: -25, rotate: 20 },
+        planet: { x: -30, y: 20, rotate: -15 },
+        saturn: { x: 25, y: 25, rotate: 18 },
+        voyager: { x: -35, y: -20, rotate: -15 },
+        record: { x: 30, y: 25, rotate: 20 },
+        rocket: { x: -25, y: 30, rotate: -18 },
+        devices: { x: 20, y: 25, rotate: -15 },
+        shopping: { x: -25, y: -20, rotate: 15 },
+        'star-two': { x: -25, y: 20, rotate: 30 },
+        'star-three': { x: 25, y: -20, rotate: -25 },
+    },
 };
 
 const prefersReducedMotion = () =>
@@ -360,9 +384,13 @@ document.addEventListener('click', (event) => {
 });
 
 window.addEventListener('popstate', (event) => {
-    const targetPage =
-        event.state?.authPage ||
-        (window.location.pathname.endsWith('/register') ? 'register' : 'login');
+    const path = window.location.pathname;
+    const inferredPage = path.endsWith('/register')
+        ? 'register'
+        : (path.endsWith('/forgot-password')
+            ? 'forgot'
+            : (path.includes('/reset-password/') ? 'reset' : 'login'));
+    const targetPage = event.state?.authPage || inferredPage;
 
     if (targetPage !== currentPage) {
         switchAuthPage(window.location.href, targetPage, { pushHistory: false });

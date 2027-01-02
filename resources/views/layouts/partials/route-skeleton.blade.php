@@ -1,6 +1,7 @@
 {{-- Smart Delayed Route Skeleton Overlay (tampil otomatis hanya saat perpindahan halaman >220ms / koneksi lambat) --}}
 <div
     data-route-skeleton
+    wire:ignore
     aria-hidden="true"
     style="display: none; opacity: 0;"
     class="pointer-events-none absolute inset-0 z-10 overflow-x-clip px-4 sm:px-6 lg:px-8"

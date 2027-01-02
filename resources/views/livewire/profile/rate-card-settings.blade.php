@@ -1,10 +1,10 @@
 <div class="mx-auto max-w-4xl space-y-6">
-    <div>
+    <div class="neo-hero-panel rounded-3xl p-4 sm:p-5">
         <span class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
             Profil Freelancer &amp; Engine Pricing
         </span>
-        <h2 class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Pricing &amp; Privasi Data</h2>
-        <p class="mt-1 text-sm font-medium text-[#77716C]">
+        <h2 class="mt-2.5 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Pricing &amp; Privasi Data</h2>
+        <p class="mt-1.5 text-sm font-medium leading-relaxed text-[#5C5550]">
             SONEX menggunakan <strong class="font-extrabold text-[#1C1B1B]">Hybrid Task-Based Pricing</strong> untuk menyusun penawaran <strong class="font-extrabold text-[#1C1B1B]">fixed-price</strong> berdasarkan jenis tugas, ruang lingkup, kompleksitas teknis, effort, dan konteks proyek — <em>bukan tagihan per jam (argo)</em>.
         </p>
     </div>
@@ -80,9 +80,9 @@
                             Anda selalu memegang kendali akhir untuk menaikkan atau memberi diskon pada penawaran fixed-price sebelum invoice diterbitkan.
                         </p>
                     </div>
-                    <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">
+                    <label class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
                         <input type="checkbox" wire:model="allow_manual_adjustment" class="peer sr-only">
-                        <div class="h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition peer-checked:bg-[#60B2AB] after:absolute after:top-1 after:left-1 after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-all peer-checked:after:translate-x-5"></div>
+                        <div class="relative h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition-colors peer-checked:bg-[#60B2AB] after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-transform peer-checked:after:translate-x-5"></div>
                     </label>
                 </div>
             </div>
@@ -306,9 +306,9 @@
                     Menyamarkan nomor telepon/WA, alamat email, dan nomor rekening sebelum teks brief atau chat diproses oleh layanan AI, lalu memulihkannya secara lokal saat menyusun draf email.
                 </p>
             </div>
-            <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">
+            <label class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
                 <input type="checkbox" wire:model="auto_mask_pii" class="peer sr-only">
-                <div class="h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition peer-checked:bg-[#60B2AB] after:absolute after:top-1 after:left-1 after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-all peer-checked:after:translate-x-5"></div>
+                <div class="relative h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition-colors peer-checked:bg-[#60B2AB] after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-transform peer-checked:after:translate-x-5"></div>
             </label>
         </div>
 

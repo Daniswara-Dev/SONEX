@@ -17,9 +17,9 @@
 <div class="{{ $embedded ? 'space-y-6' : 'mx-auto max-w-7xl space-y-6' }}">
     {{-- Standalone Header --}}
     @if (! $embedded)
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div class="neo-hero-panel flex flex-col gap-3.5 rounded-3xl p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
             <div class="min-w-0">
-                <div class="flex items-center gap-2 text-xs font-bold text-[#77716C]">
+                <div class="flex items-center gap-2 text-xs font-bold text-[#5C5550]">
                     <a href="{{ route('dashboard') }}" class="hover:text-[#1C1B1B] hover:underline decoration-2 decoration-[#FFD56C]">Dashboard</a>
                     <span>/</span>
                     <span class="font-extrabold text-[#1C1B1B]">Scope Creep Radar</span>
@@ -30,7 +30,7 @@
                         {{ $project->status->label() }}
                     </span>
                 </div>
-                <p class="mt-1 text-sm font-medium text-[#77716C]">
+                <p class="mt-1.5 text-sm font-medium text-[#5C5550]">
                     Klien: <span class="font-extrabold text-[#1C1B1B]">{{ $project->client_name }}</span>
                     · Budget Awal: <span class="font-black text-[#1C1B1B] tabular-nums">{{ \App\Models\Project::formatRupiah($project->base_budget) }}</span>
                     · Revisi: <span class="font-black text-[#1C1B1B] tabular-nums">{{ $project->used_revisions }}/{{ $project->max_revisions }}</span>
@@ -143,10 +143,11 @@
                             wire:target="analyze"
                             class="neo-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#FF7E67] px-5 py-2.5 text-sm font-black text-[#1C1B1B] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            <svg wire:loading wire:target="analyze" class="h-4 w-4 animate-spin text-[#1C1B1B]" viewBox="0 0 24 24" fill="none">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                            </svg>
+                            <span wire:loading.inline-flex wire:target="analyze" class="hidden items-center gap-1.5" aria-hidden="true">
+                                <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                                <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                                <span class="sonex-apple-pulse-dot h-2 w-2 rounded-full bg-[#1C1B1B]"></span>
+                            </span>
                             <span wire:loading.remove wire:target="analyze">Analisis Scope Creep</span>
                             <span wire:loading wire:target="analyze">Agen Memanggil Tools AI...</span>
                         </button>

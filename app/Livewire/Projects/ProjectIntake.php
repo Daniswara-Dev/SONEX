@@ -93,6 +93,7 @@ class ProjectIntake extends Component
             ]);
 
             try {
+                $this->streamAiStatus('Mengekstrak teks dari file PDF brief…');
                 $parsed = (new BriefParserService)->parse($this->briefPdf);
                 $text = $parsed->text;
                 $this->briefFilePath = $parsed->path;
@@ -129,6 +130,7 @@ class ProjectIntake extends Component
                 $text,
                 $this->briefFilePath,
                 $this->maskPii,
+                fn (string $status) => $this->streamAiStatus($status),
             );
         } catch (GeminiApiException|InvalidArgumentException $exception) {
             $this->discardBriefFile();
@@ -300,5 +302,18 @@ class ProjectIntake extends Component
             ->delete($this->briefFilePath);
 
         $this->briefFilePath = null;
+    }
+
+    private function streamAiStatus(string $status): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
+        $this->stream(
+            to: 'aiStatus',
+            content: e($status),
+            replace: true,
+        );
     }
 }

@@ -11,6 +11,7 @@ import {
     MIN_CHAT_PX,
     MIN_RIGHT_PX,
     PROJECTS_GAP_PX,
+    resolveChatViewportMode,
     STORAGE_KEY,
 } from '../../resources/js/chat-split-pane.js';
 
@@ -146,4 +147,175 @@ test('touch drag and keyboard arrows work on 1366px laptop (grid < 1280px) and d
     containerWidth = 700;
     controller.syncLayout();
     assert.equal(controller.rightWidthPx, null);
+});
+
+test('responsive viewport modes (mobile < 1024, tablet 1024-1279, desktop >= 1280) switch cleanly without dead-states', () => {
+    assert.equal(resolveChatViewportMode(390), 'mobile');
+    assert.equal(resolveChatViewportMode(1023), 'mobile');
+    assert.equal(resolveChatViewportMode(1024), 'tablet');
+    assert.equal(resolveChatViewportMode(1279), 'tablet');
+    assert.equal(resolveChatViewportMode(1280), 'desktop');
+
+    const globalTarget = makeGlobalTarget(390);
+    const storage = makeMemoryStorage();
+    const controller = createChatSplitPaneController({ globalTarget, storage });
+
+    let containerWidth = 360;
+    controller.$refs = {
+        chatGrid: { getBoundingClientRect: () => ({ width: containerWidth }) },
+        projectsCol: { getBoundingClientRect: () => ({ width: 360 }) },
+    };
+
+    controller.init();
+    assert.equal(controller.viewportMode, 'mobile');
+    assert.equal(controller.showSolveTrigger, true);
+    assert.equal(controller.mobilePane, 'projects');
+    assert.equal(controller.isRightPanelActive, false);
+
+    // Selecting a project on mobile pushes straight into chat room (WhatsApp flow)
+    controller.selectMobileProject();
+    assert.equal(controller.mobilePane, 'chat');
+
+    // Back button returns to project list; Solve button / Scope AI enters panel
+    controller.setMobilePane('projects');
+    assert.equal(controller.mobilePane, 'projects');
+    controller.selectMobileProject();
+    controller.openRightPanel();
+    assert.equal(controller.mobilePane, 'panel');
+    assert.equal(controller.isRightPanelActive, true);
+
+    // Inserting draft back to chat automatically returns mobile user to chat pane
+    controller.onFillChatDraft();
+    assert.equal(controller.mobilePane, 'chat');
+
+    // Deep-linking with initialMobilePane: 'chat' (?project=...) opens straight into chat
+    const deepLinked = createChatSplitPaneController({ globalTarget, storage, initialMobilePane: 'chat' });
+    assert.equal(deepLinked.mobilePane, 'chat');
+
+    // Resize up to tablet (1100px): 2 columns + right slide-over drawer
+    globalTarget.innerWidth = 1100;
+    containerWidth = 960;
+    controller.syncLayout();
+    assert.equal(controller.viewportMode, 'tablet');
+    assert.equal(controller.showSolveTrigger, true);
+    assert.equal(controller.tabletDrawerOpen, false);
+    assert.equal(controller.isRightPanelActive, false);
+
+    controller.openRightPanel();
+    assert.equal(controller.tabletDrawerOpen, true);
+    assert.equal(controller.showSolveTrigger, false);
+    assert.equal(controller.isRightPanelActive, true);
+
+    controller.onFillChatDraft();
+    assert.equal(controller.tabletDrawerOpen, false);
+
+    // Resize up to desktop (1440px): drawer closes and preferred ratio restores cleanly
+    controller.openRightPanel();
+    globalTarget.innerWidth = 1440;
+    containerWidth = 1320;
+    controller.$refs.projectsCol = { getBoundingClientRect: () => ({ width: 280 }) };
+    controller.syncLayout();
+    assert.equal(controller.viewportMode, 'desktop');
+    assert.equal(controller.tabletDrawerOpen, false);
+    assert.equal(controller.isRightPanelActive, true);
+    assert.equal(controller.showSolveTrigger, false);
+    assert.ok(controller.rightWidthPx >= MIN_RIGHT_PX);
+
+    controller.destroy();
+});
+
+test('mobile openProject waits for Livewire switch before revealing chat so old room never flashes', async () => {
+    const animatedCalls = [];
+    const globalTarget = {
+        ...makeGlobalTarget(390),
+        sonexAnimateMobilePane(el, dir) {
+            animatedCalls.push({ el, dir });
+        },
+        dispatchEvent() {},
+    };
+    const storage = makeMemoryStorage();
+    const controller = createChatSplitPaneController({ globalTarget, storage });
+
+    const chatEl = { tagName: 'SECTION', name: 'chat' };
+    controller.$refs = {
+        chatGrid: {
+            getBoundingClientRect: () => ({ width: 360 }),
+            querySelector: (sel) => (sel === '.sonex-chat-main' ? chatEl : null),
+        },
+        projectsCol: { getBoundingClientRect: () => ({ width: 360 }) },
+    };
+
+    let resolveSwitch;
+    let selectedCalls = 0;
+    controller.$wire = {
+        selectProject() {
+            selectedCalls += 1;
+            return new Promise((resolve) => {
+                resolveSwitch = resolve;
+            });
+        },
+    };
+
+    controller.init();
+    assert.equal(controller.mobilePane, 'projects');
+
+    // Clicking the ALREADY active project enters chat immediately without hitting Livewire
+    await controller.openProject(1, 1);
+    assert.equal(selectedCalls, 0);
+    assert.equal(controller.mobilePane, 'chat');
+    assert.equal(animatedCalls.length, 1);
+    assert.equal(animatedCalls[0].dir, 'push');
+
+    // Return to inbox
+    controller.setMobilePane('projects');
+    assert.equal(controller.mobilePane, 'projects');
+
+    // Clicking a DIFFERENT project keeps mobilePane on 'projects' while Livewire loads
+    const pending = controller.openProject(2, 1);
+    assert.equal(selectedCalls, 1);
+    assert.equal(controller.loadingProjectId, 2);
+    assert.equal(controller.mobilePane, 'projects');
+
+    // Once Livewire resolves, chat slides in cleanly
+    resolveSwitch();
+    await pending;
+    assert.equal(controller.loadingProjectId, null);
+    assert.equal(controller.mobilePane, 'chat');
+    assert.equal(animatedCalls.at(-1).dir, 'push');
+
+    controller.destroy();
+});
+
+test('mobile inbox reports roomVisible=false until user enters chat and resets to false on back', async () => {
+    const globalTarget = {
+        ...makeGlobalTarget(390),
+        sonexAnimateMobilePane() {},
+        dispatchEvent() {},
+    };
+    const storage = makeMemoryStorage();
+    const controller = createChatSplitPaneController({ globalTarget, storage });
+
+    controller.$refs = {
+        chatGrid: { getBoundingClientRect: () => ({ width: 360 }), querySelector: () => null },
+        projectsCol: { getBoundingClientRect: () => ({ width: 360 }) },
+    };
+
+    const visibilityCalls = [];
+    controller.$wire = {
+        setRoomVisibility(visible) {
+            visibilityCalls.push(Boolean(visible));
+        },
+        async selectProject() {},
+    };
+
+    controller.init();
+    assert.deepEqual(visibilityCalls, [false]);
+
+    await controller.openProject(1, 1);
+    assert.deepEqual(visibilityCalls, [false, true]);
+
+    controller.setMobilePane('projects');
+    assert.deepEqual(visibilityCalls, [false, true, false]);
+
+    controller.destroy();
 });

@@ -1,6 +1,12 @@
 @php
-    $authPage = $authPage ?? (request()->routeIs('register*') ? 'register' : 'login');
+    $authPage = $authPage ?? match (true) {
+        request()->routeIs('register*') => 'register',
+        request()->routeIs('password.request') => 'forgot',
+        request()->routeIs('password.reset') => 'reset',
+        default => 'login',
+    };
     $isRegister = $authPage === 'register';
+    $canSwitchToLogin = $authPage !== 'login';
 
     $registerTransforms = [
         'star' => 'transform: translate3d(45px, 55px, 0) rotate(35deg);',
@@ -99,7 +105,7 @@
         <section class="auth-card" id="authCard">
             <div id="authContent">
                 <div class="brand-wrap">
-                    <a href="{{ route('login') }}" class="brand" @if ($isRegister) data-auth-switch="login" @endif>
+                    <a href="{{ route('login') }}" class="brand" @if ($canSwitchToLogin) data-auth-switch="login" @endif>
                         <div class="brand-icon" aria-hidden="true">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />

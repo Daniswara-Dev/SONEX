@@ -902,7 +902,29 @@ export function initProjectsMotion() {
                     document.documentElement.dataset.sidebarTransition === 'in',
             );
 
+            // Prepare SplitText / truncation check BEFORE bulk gsap.set writes (Read -> Write avoids forced sync reflow)
+            let headingSplit = null;
+            let plainHeading = null;
+            if (heroHeading && !enteredElements.has(heroHeading)) {
+                enteredElements.add(heroHeading);
+                if (isTruncatedOverflow(heroHeading)) {
+                    plainHeading = heroHeading;
+                } else {
+                    headingSplit = SplitText.create(heroHeading, {
+                        type: 'words',
+                        mask: 'words',
+                        aria: 'auto',
+                    });
+                }
+            }
+
             // Set initial GSAP states synchronously BEFORE lifting pre-paint CSS cloak (zero flash)
+            if (plainHeading) {
+                gsap.set(plainHeading, { autoAlpha: 0, y: 14 });
+            } else if (headingSplit) {
+                gsap.set(heroHeading, { autoAlpha: 1, y: 0 });
+                gsap.set(headingSplit.words, { yPercent: 108, autoAlpha: 0 });
+            }
             if (heroPills.length > 0) {
                 gsap.set(heroPills, { autoAlpha: 0, y: 10, scale: 0.94, rotation: -2 });
             }
@@ -927,33 +949,13 @@ export function initProjectsMotion() {
                 markEntered(overflowRows);
             }
 
-            // Prepare SplitText masked word reveal (matching Dashboard signature feel)
-            // Keep truncated single-line titles as a crisp glide so long project titles never wrap mid-animation.
-            let headingSplit = null;
-            let plainHeading = null;
-            if (heroHeading && !enteredElements.has(heroHeading)) {
-                enteredElements.add(heroHeading);
-                if (isTruncatedOverflow(heroHeading)) {
-                    plainHeading = heroHeading;
-                    gsap.set(plainHeading, { autoAlpha: 0, y: 14 });
-                } else {
-                    gsap.set(heroHeading, { autoAlpha: 1, y: 0 });
-                    headingSplit = SplitText.create(heroHeading, {
-                        type: 'words',
-                        mask: 'words',
-                        aria: 'auto',
-                    });
-                    gsap.set(headingSplit.words, { yPercent: 108, autoAlpha: 0 });
-                }
-            }
-
             document.documentElement.dataset.projectsReady = 'true';
             delete document.documentElement.dataset.workspaceRefresh;
 
-            // Unified choreographed opening timeline matching Dashboard's SPA delay & rAF start (zero dropped frames)
+            // Unified choreographed opening timeline (immediate start on SPA enter eliminates 1-frame dead gap)
             const tl = gsap.timeline({
                 paused: true,
-                delay: isWorkspaceTransition ? PROJECT_MOTION_CONFIG.spaEntryDelay : 0,
+                delay: 0,
                 defaults: { duration: 0.48, ease: PROJECT_MOTION_CONFIG.ease },
             });
 
@@ -1122,9 +1124,13 @@ export function initProjectsMotion() {
                 });
             }
 
-            // Play entrance on the next animation frame so browser layout/Livewire boot never eats frame 1
+            // On SPA navigation, `onSwap` already committed the cloaked layout -> play immediately without 1-frame dead gap
             let startRafId = null;
-            if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            if (
+                !isWorkspaceTransition &&
+                typeof window !== 'undefined' &&
+                typeof window.requestAnimationFrame === 'function'
+            ) {
                 startRafId = window.requestAnimationFrame(() => {
                     startRafId = null;
                     tl.play(0);

@@ -247,6 +247,7 @@ class CopilotAssistant extends Component
                 maskPii: (bool) $validated['maskPii'],
                 attachment: $attachment,
                 conversation: $activeConversation,
+                onStatus: fn (string $status) => $this->streamAiStatus($status),
             );
 
             $this->activeConversationId = $reply->conversation_id;
@@ -361,7 +362,7 @@ class CopilotAssistant extends Component
 
         $projects = $this->embedded
             ? collect()
-            : $user->projects()->orderBy('title')->get(['id', 'title', 'client_name']);
+            : $user->projects()->orderBy('title')->get(['id', 'title', 'client_name', 'status']);
 
         return view('livewire.agent.copilot-assistant', [
             'activeProject' => $activeProject,
@@ -429,5 +430,18 @@ class CopilotAssistant extends Component
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
             ->first();
+    }
+
+    private function streamAiStatus(string $status): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
+        $this->stream(
+            to: 'aiStatus',
+            content: e($status),
+            replace: true,
+        );
     }
 }

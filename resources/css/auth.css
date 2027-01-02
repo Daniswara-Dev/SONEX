@@ -256,6 +256,47 @@ body.auth-body {
   line-height: 1.45;
 }
 
+.auth-alert {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.auth-alert.is-success {
+  background: #E5F4F2;
+}
+
+.auth-alert.is-error {
+  background: #FFE8E3;
+  color: #9E261A;
+}
+
+.forgot-link {
+  color: #4D4844;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.forgot-link:hover {
+  color: #D85D4B;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.forgot-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
 .form-options {
   display: flex;
   align-items: center;
