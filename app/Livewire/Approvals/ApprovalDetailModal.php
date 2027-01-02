@@ -209,7 +209,8 @@ class ApprovalDetailModal extends Component
                 $this->action,
                 EmailTone::from($this->tone),
                 trim($this->regenerationInstruction),
-                max(0, (int) $this->finalAddonFee)
+                max(0, (int) $this->finalAddonFee),
+                fn (string $status) => $this->streamAiStatus($status),
             );
         } catch (ApprovalExecutionException $exception) {
             $this->addError('regeneration', $exception->getMessage());
@@ -232,6 +233,19 @@ class ApprovalDetailModal extends Component
     public function close(): void
     {
         $this->dispatch('approval-modal-closed');
+    }
+
+    private function streamAiStatus(string $status): void
+    {
+        if (app()->runningUnitTests()) {
+            return;
+        }
+
+        $this->stream(
+            to: 'aiStatus',
+            content: e($status),
+            replace: true,
+        );
     }
 
     public function render(): View
