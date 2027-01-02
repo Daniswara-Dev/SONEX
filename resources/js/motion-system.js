@@ -159,7 +159,8 @@ export function bindButtonReactions(scope) {
             !shouldAnimateElement(btn) ||
             btn.hasAttribute('data-sidebar-nav-item') ||
             btn.hasAttribute('data-gsap-filter-btn') ||
-            btn.closest('.sonex-chat-scope')
+            btn.closest('.sonex-chat-scope') ||
+            btn.closest('[data-sonex-copilot-root]')
         ) {
             return;
         }
@@ -296,7 +297,8 @@ export function bindCardReactions(scope) {
             !shouldAnimateElement(card) ||
             card.hasAttribute('data-motion-hover') ||
             card.closest('.sonex-chat-scope') ||
-            card.closest('.sonex-solve-panel')
+            card.closest('.sonex-solve-panel') ||
+            card.closest('[data-sonex-copilot-root]')
         ) {
             return;
         }
@@ -383,7 +385,9 @@ export function bindInputReactions(scope) {
         if (
             input.tagName === 'SELECT' ||
             input.dataset.motionInputBound === '1' ||
-            !shouldAnimateElement(input)
+            !shouldAnimateElement(input) ||
+            input.closest('.sonex-chat-scope') ||
+            input.closest('[data-sonex-copilot-root]')
         ) {
             return;
         }
@@ -546,7 +550,8 @@ export function runStatCountUps(scope) {
             return;
         }
         countedElements.add(el);
-        el.textContent = formatStatCounterValue(parsed, 0);
+        let lastRenderedText = formatStatCounterValue(parsed, 0);
+        el.textContent = lastRenderedText;
 
         let completed = false;
         const proxy = { progress: 0 };
@@ -557,10 +562,14 @@ export function runStatCountUps(scope) {
             ease: MOTION_EASE_GSAP,
             paused: true,
             onUpdate: () => {
-                el.textContent = formatStatCounterValue(
+                const nextText = formatStatCounterValue(
                     parsed,
                     computeCountUpValue(parsed.value, proxy.progress),
                 );
+                if (nextText !== lastRenderedText) {
+                    lastRenderedText = nextText;
+                    el.textContent = nextText;
+                }
             },
             onComplete: () => {
                 completed = true;
@@ -752,6 +761,10 @@ function bindDynamicObserver() {
                 node.querySelectorAll?.('[data-sonex-modal-card], [data-sonex-modal-backdrop], [data-sonex-dropdown]').forEach(
                     animateOverlayNode,
                 );
+                // Skip full-body button/card/input rescan storms for real-time chat & Solve message mutations
+                if (node.closest?.('.sonex-chat-scope') || node.closest?.('[data-sonex-copilot-root]')) {
+                    continue;
+                }
                 if (
                     node.matches?.('.neo-btn, .neo-card-interactive, .neo-input, [data-sidebar-dot-badge]') ||
                     node.querySelector?.('.neo-btn, .neo-card-interactive, .neo-input')
@@ -875,11 +888,12 @@ export function initMotionSystem() {
             initializedMain = currentMain;
             // Start lightweight KPI count-ups immediately without interrupting them later
             runStatCountUps(currentMain);
-            // Defer heavy full-body hover/input/observer scans until after the 360ms SPA slide settles at 60fps
+            // Defer heavy full-body hover/input/observer scans until after the SPA & Dashboard entrance waves settle at 60fps
+            const isDashboard = Boolean(currentMain.querySelector('[data-sonex-dashboard]'));
             deferredInitTimer = window.setTimeout(() => {
                 deferredInitTimer = null;
                 bindInteractiveMotion(currentMain);
-            }, 380);
+            }, isDashboard ? 740 : 380);
         });
     }
 }
