@@ -12,7 +12,8 @@
             ->count()
         : 0;
     $geminiConfigured = filled(config('sonex.gemini.api_key'));
-    $showGlobalSolveDrawer = $user !== null && ! request()->routeIs('chat.*', 'assistant.*');
+    $isViewportChatRoute = request()->routeIs('chat.*', 'assistant.*');
+    $showGlobalSolveDrawer = $user !== null && ! $isViewportChatRoute;
     $routeProjectParam = request()->route('project');
     $globalSolveProject = ($showGlobalSolveDrawer && $routeProjectParam instanceof \App\Models\Project && $routeProjectParam->user_id === $user->id)
         ? $routeProjectParam
@@ -26,6 +27,16 @@
             mb_substr($parts[0] ?? 'S', 0, 1).mb_substr($parts[1] ?? ($parts[0] ?? 'N'), isset($parts[1]) ? 0 : 1, 1)
         );
     }
+
+    $activeSidebarRoute = match (true) {
+        request()->routeIs('dashboard') => 'dashboard',
+        request()->routeIs('projects.*') => 'projects.index',
+        request()->routeIs('chat.*') => 'chat.index',
+        request()->routeIs('assistant.*') => 'assistant.index',
+        request()->routeIs('approvals.*') => 'approvals.index',
+        request()->routeIs('settings.*') => 'settings.rate-card',
+        default => '',
+    };
 @endphp
 <!DOCTYPE html>
 <html lang="id" class="h-full">
@@ -151,13 +162,9 @@
     data-no-progress-bar
     class="h-full bg-[#FFFBF4] text-[#1C1B1B]"
     style="scrollbar-gutter: stable;"
-    x-effect="document.documentElement.style.overflow = mobileMenuOpen ? 'hidden' : ''"
     x-data="{
-        mobileMenuOpen: false,
         solveDrawerOpen: false,
         solveDrawerReady: false,
-        userPopoverOpen: false,
-        sidebarExpanded: document.documentElement.dataset.sidebarExpanded === '1',
         init() {
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
@@ -174,15 +181,9 @@
             this.$nextTick(() => {
                 window.dispatchEvent(new CustomEvent('sonex:solve-drawer-after-toggle', { detail: { open } }));
             });
-        },
-        toggleSidebar() {
-            this.sidebarExpanded = !this.sidebarExpanded;
-            this.userPopoverOpen = false;
-            try { localStorage.setItem('sonex_sidebar_expanded', this.sidebarExpanded ? '1' : '0'); } catch (_) {}
-            window.dispatchEvent(new CustomEvent('sonex:sidebar-toggle', { detail: { expanded: this.sidebarExpanded } }));
         }
     }"
-    @keydown.escape.window="setSolveDrawer(false); userPopoverOpen = false; mobileMenuOpen = false;"
+    @keydown.escape.window="setSolveDrawer(false);"
 >
     {{-- Three.js 3D Space × Neubrutalism Background (persistent across Alpine.navigate SPA swaps -> zero WebGL blink/reattach) --}}
     @persist('sonex-three-bg')
@@ -196,18 +197,37 @@
     @endpersist
 
     <div class="relative z-10 min-h-full overflow-x-clip lg:flex">
-        {{-- Mobile Sidebar Overlay --}}
-        <div
-            x-show="mobileMenuOpen"
-            x-transition.opacity
-            @click="mobileMenuOpen = false"
-            class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
-            style="display: none;"
-        ></div>
-
-        {{-- Floating Icon Rail Sidebar (Default 70px ramping, smooth GSAP expand ke 240px tanpa ikon melompat) --}}
+        {{-- Floating Icon Rail Sidebar (@persist agar animasi pill hitam 1 kurva utuh tanpa terpotong DOM swap) --}}
         <div class="lg:shrink-0 lg:p-3.5 lg:pr-0">
-            <aside
+            @persist('sonex-sidebar')
+                <div
+                    data-sidebar-persist-root
+                    x-data="{
+                        mobileMenuOpen: false,
+                        userPopoverOpen: false,
+                        sidebarExpanded: document.documentElement.dataset.sidebarExpanded === '1',
+                        toggleSidebar() {
+                            this.sidebarExpanded = !this.sidebarExpanded;
+                            this.userPopoverOpen = false;
+                            try { localStorage.setItem('sonex_sidebar_expanded', this.sidebarExpanded ? '1' : '0'); } catch (_) {}
+                            window.dispatchEvent(new CustomEvent('sonex:sidebar-toggle', { detail: { expanded: this.sidebarExpanded } }));
+                        }
+                    }"
+                    x-effect="const nextOverflow = mobileMenuOpen ? 'hidden' : ''; if (document.documentElement.style.overflow !== nextOverflow) document.documentElement.style.overflow = nextOverflow;"
+                    x-on:sonex-mobile-menu-open.window="mobileMenuOpen = true"
+                    x-on:livewire:navigated.window="mobileMenuOpen = false; userPopoverOpen = false;"
+                    x-on:keydown.escape.window="mobileMenuOpen = false; userPopoverOpen = false;"
+                >
+                {{-- Mobile Sidebar Overlay --}}
+                <div
+                    x-show="mobileMenuOpen"
+                    x-transition.opacity
+                    @click="mobileMenuOpen = false"
+                    class="fixed inset-0 z-40 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
+                    style="display: none;"
+                ></div>
+
+                <aside
                 data-mobile-sidebar
                 data-sonex-sidebar
                 :data-open="mobileMenuOpen"
@@ -341,9 +361,12 @@
                                         <path stroke-linecap="round" stroke-linejoin="round" d="{{ $item['icon'] }}" />
                                     </svg>
 
-                                    @if ($item['badge'] > 0)
+                                    @if (in_array($item['route'], ['chat.index', 'approvals.index'], true))
                                         <span
                                             data-sidebar-dot-badge
+                                            data-sidebar-badge-for="{{ $item['route'] }}"
+                                            data-sidebar-badge-kind="dot"
+                                            @if ($item['badge'] <= 0) hidden @endif
                                             class="pointer-events-none absolute -top-1 -right-1 hidden min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums lg:inline-flex {{ $item['badgeBg'] }}"
                                         >
                                             {{ $item['badge'] }}
@@ -354,8 +377,13 @@
                                 <span data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
                                     <span class="flex items-center justify-between gap-2 pr-3 pl-1">
                                         <span class="truncate">{{ $item['label'] }}</span>
-                                        @if ($item['badge'] > 0)
-                                            <span class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums {{ $item['badgeBg'] }}">
+                                        @if (in_array($item['route'], ['chat.index', 'approvals.index'], true))
+                                            <span
+                                                data-sidebar-badge-for="{{ $item['route'] }}"
+                                                data-sidebar-badge-kind="label"
+                                                @if ($item['badge'] <= 0) hidden @endif
+                                                class="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] px-1 text-[10px] font-black tabular-nums {{ $item['badgeBg'] }}"
+                                            >
                                                 {{ $item['badge'] }}
                                             </span>
                                         @endif
@@ -369,8 +397,13 @@
                                 class="neo-tooltip pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-xl px-2.5 py-1 text-xs font-bold lg:inline-flex lg:items-center lg:gap-1.5"
                             >
                                 <span>{{ $item['label'] }}</span>
-                                @if ($item['badge'] > 0)
-                                    <span class="rounded-md bg-[#FFD56C] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums">{{ $item['badge'] }}</span>
+                                @if (in_array($item['route'], ['chat.index', 'approvals.index'], true))
+                                    <span
+                                        data-sidebar-badge-for="{{ $item['route'] }}"
+                                        data-sidebar-badge-kind="tooltip"
+                                        @if ($item['badge'] <= 0) hidden @endif
+                                        class="rounded-md bg-[#FFD56C] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums"
+                                    >{{ $item['badge'] }}</span>
                                 @endif
                             </span>
                         </div>
@@ -507,15 +540,15 @@
                                         :class="sidebarExpanded ? 'cursor-default' : 'cursor-pointer'"
                                         class="neo-btn flex h-10 w-10 items-center justify-center rounded-full bg-[#FFD56C] text-xs font-black text-[#1C1B1B]"
                                     >
-                                        {{ $userInitials }}
+                                        <span data-sidebar-user-initials>{{ $userInitials }}</span>
                                     </button>
                                 </div>
 
                                 <div data-sidebar-label class="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
                                     <div class="flex items-center justify-between gap-2 pl-2">
                                         <div class="min-w-0">
-                                            <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
-                                            <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
+                                            <p data-sidebar-user-name class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
+                                            <p data-sidebar-user-profession class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
                                         </div>
                                         <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                                             @csrf
@@ -544,12 +577,12 @@
                                 class="origin-bottom-left neo-card absolute bottom-0 left-full z-50 ml-3 hidden w-56 rounded-2xl p-3.5 lg:block"
                             >
                                 <div class="flex items-center gap-2.5">
-                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B]">
+                                    <span data-sidebar-user-initials class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#FFD56C] text-xs font-black text-[#1C1B1B]">
                                         {{ $userInitials }}
                                     </span>
                                     <div class="min-w-0">
-                                        <p class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
-                                        <p class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
+                                        <p data-sidebar-user-name class="truncate text-xs font-extrabold text-[#1C1B1B]">{{ $user->name }}</p>
+                                        <p data-sidebar-user-profession class="truncate text-[11px] font-medium text-[#77716C]">{{ $user->profession ?: 'Freelancer Digital' }}</p>
                                     </div>
                                 </div>
                                 <div class="mt-3 border-t-2 border-dashed border-[#1C1B1B]/12 pt-3">
@@ -568,6 +601,8 @@
                     @endif
                 </div>
             </aside>
+            </div>
+            @endpersist
         </div>
 
         {{-- Main Content Area --}}
@@ -576,7 +611,7 @@
                 <div class="flex items-center gap-3">
                     <button
                         type="button"
-                        @click="mobileMenuOpen = true"
+                        @click="$dispatch('sonex-mobile-menu-open')"
                         class="neo-btn inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl bg-white p-2 text-[#1C1B1B] lg:hidden"
                         aria-label="Buka menu"
                     >
@@ -600,23 +635,38 @@
             </header>
 
             <div class="relative flex flex-1 flex-col">
-                <main data-sonex-main class="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pt-5">
+                <main
+                    data-sonex-main
+                    data-active-sidebar-route="{{ $activeSidebarRoute }}"
+                    data-unread-chat="{{ $unreadChatCount }}"
+                    data-pending-approvals="{{ $pendingApprovalsCount }}"
+                    @if ($user)
+                        data-user-name="{{ $user->name }}"
+                        data-user-profession="{{ $user->profession ?: 'Freelancer Digital' }}"
+                        data-user-initials="{{ $userInitials }}"
+                    @endif
+                    class="{{ $isViewportChatRoute ? 'flex-1 p-0 sm:px-6 sm:py-4 lg:px-8 lg:py-4' : 'flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:pt-5' }}"
+                >
                     {{ $slot }}
                 </main>
 
-                @include('layouts.partials.route-skeleton')
+                @persist('sonex-route-skeleton')
+                    @include('layouts.partials.route-skeleton')
+                @endpersist
             </div>
 
-            {{-- NFR Legal & Financial Disclaimer --}}
-            <footer class="border-t-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4 py-3.5 sm:px-6 lg:px-8">
-                <div class="flex flex-col gap-1 text-xs text-[#77716C] sm:flex-row sm:items-center sm:justify-between">
-                    <p>
-                        <span class="font-extrabold text-[#1C1B1B]">Disclaimer:</span>
-                        Analisis kontrak, audit risiko brief, dan estimasi biaya oleh AI SONEX bersifat bantuan awal dan bukan nasihat hukum atau finansial resmi.
-                    </p>
-                    <p class="shrink-0 font-mono text-[11px] font-medium text-[#77716C]">SONEX · Human-in-the-Loop Back-Office</p>
-                </div>
-            </footer>
+            @if (! $isViewportChatRoute)
+                {{-- NFR Legal & Financial Disclaimer (tampil di seluruh halaman operasional/audit; disembunyikan di layar chat full-viewport agar bebas scroll luar) --}}
+                <footer class="border-t-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4 py-3.5 sm:px-6 lg:px-8">
+                    <div class="flex flex-col gap-1 text-xs text-[#77716C] sm:flex-row sm:items-center sm:justify-between">
+                        <p>
+                            <span class="font-extrabold text-[#1C1B1B]">Disclaimer:</span>
+                            Analisis kontrak, audit risiko brief, dan estimasi biaya oleh AI SONEX bersifat bantuan awal dan bukan nasihat hukum atau finansial resmi.
+                        </p>
+                        <p class="shrink-0 font-mono text-[11px] font-medium text-[#77716C]">SONEX · Human-in-the-Loop Back-Office</p>
+                    </div>
+                </footer>
+            @endif
         </div>
 
         @if ($showGlobalSolveDrawer)
@@ -640,11 +690,11 @@
                 :inert="!solveDrawerOpen"
                 :data-ready="solveDrawerReady ? 'true' : 'false'"
                 :data-open="solveDrawerOpen ? 'true' : 'false'"
-                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden pointer-events-none w-[400px] max-w-[92vw] p-0 xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100dvh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
+                class="sonex-solve-panel fixed inset-y-0 right-0 z-50 flex flex-col overflow-hidden pointer-events-none w-full max-w-full p-0 sm:w-[400px] sm:max-w-[92vw] xl:sticky xl:top-3.5 xl:z-30 xl:my-3.5 xl:h-[calc(100dvh-1.75rem+4px)] xl:w-0 xl:max-w-none xl:shrink-0"
             >
                 <div
                     data-solve-drawer-card
-                    class="flex h-full w-[396px] max-w-[92vw] shrink-0 flex-col overflow-hidden border-l-2 border-[#1C1B1B] bg-white shadow-2xl xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
+                    class="flex h-full w-full max-w-full shrink-0 flex-col overflow-hidden border-l-0 border-[#1C1B1B] bg-white shadow-2xl sm:w-[396px] sm:max-w-[92vw] sm:border-l-2 xl:mb-1 xl:mr-1 xl:h-[calc(100%-4px)] xl:rounded-3xl xl:border-2 xl:shadow-[4px_4px_0_#1C1B1B]"
                 >
                     <div data-solve-header class="flex h-16 shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/10 bg-[#FFFBF4] px-4">
                         <div class="flex min-w-0 items-center gap-2.5">
