@@ -7,6 +7,7 @@ use App\Models\CopilotConversation;
 use App\Models\CopilotMessage;
 use App\Models\Project;
 use App\Services\Agent\CopilotService;
+use App\Services\Agent\Exceptions\CopilotCancelledException;
 use App\Services\Agent\Exceptions\GeminiApiException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -192,8 +193,12 @@ class CopilotAssistant extends Component
         $this->prompt = $text;
     }
 
-    public function send(CopilotService $copilotService, ?string $submittedPrompt = null, ?string $attachmentToken = null): void
-    {
+    public function send(
+        CopilotService $copilotService,
+        ?string $submittedPrompt = null,
+        ?string $attachmentToken = null,
+        ?string $requestId = null,
+    ): void {
         $this->errorMessage = null;
 
         if ($submittedPrompt !== null) {
@@ -201,6 +206,9 @@ class CopilotAssistant extends Component
         }
 
         $user = Auth::user();
+        $cleanRequestId = is_string($requestId) && preg_match('/^[A-Za-z0-9._-]{6,64}$/', trim($requestId)) === 1
+            ? trim($requestId)
+            : null;
         $attachment = null;
         $cleanToken = is_string($attachmentToken) ? trim($attachmentToken) : '';
 
@@ -248,12 +256,21 @@ class CopilotAssistant extends Component
                 attachment: $attachment,
                 conversation: $activeConversation,
                 onStatus: fn (string $status) => $this->streamAiStatus($status),
+                requestId: $cleanRequestId,
             );
 
             $this->activeConversationId = $reply->conversation_id;
             $this->isNewChatDraft = false;
             $this->prompt = '';
             $this->dispatch('copilot-message-sent');
+        } catch (CopilotCancelledException) {
+            if (
+                $attachment !== null
+                && ! CopilotMessage::query()->where('attachment_path', $attachment['path'])->exists()
+            ) {
+                CopilotAttachmentController::deleteStoredAttachment($attachment['path']);
+            }
+            $this->prompt = '';
         } catch (GeminiApiException|InvalidArgumentException $exception) {
             if (
                 $attachment !== null
@@ -271,6 +288,10 @@ class CopilotAssistant extends Component
             }
             report($exception);
             $this->errorMessage = 'Gagal menghubungi Solve. Coba lagi beberapa saat.';
+        } finally {
+            if ($cleanRequestId !== null) {
+                CopilotService::clearCancelled((int) $user->id, $cleanRequestId);
+            }
         }
     }
 
@@ -374,6 +395,7 @@ class CopilotAssistant extends Component
             'projects' => $projects,
             'geminiConfigured' => filled(config('sonex.gemini.api_key')),
             'attachmentUploadUrl' => route('assistant.attachments.upload'),
+            'cancelUrl' => route('assistant.cancel'),
             'attachmentMaxBytes' => (int) config('sonex.storage.copilot_attachment_max_bytes', 12 * 1024 * 1024),
         ]);
     }

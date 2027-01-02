@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Agent\CopilotAssistant;
+use App\Models\CopilotConversation;
 use App\Models\CopilotMessage;
 use App\Models\Project;
 use App\Models\User;
@@ -598,5 +599,34 @@ class CopilotAssistantTest extends TestCase
         $this->assertContains('Menyamarkan data sensitif (PII)…', $auditStatuses);
         $this->assertContains('Mengaudit isi brief & mendeteksi Red Flags…', $auditStatuses);
         $this->assertContains('Menyusun daftar scope & menghitung skor risiko…', $auditStatuses);
+    }
+
+    public function test_cancel_endpoint_and_cooperative_stop_prevent_saving_cancelled_prompt(): void
+    {
+        config(['sonex.gemini.api_key' => 'test-key']);
+
+        $user = User::factory()->create();
+        $requestId = 'req-stop-demo-123456';
+
+        // 1. Endpoint /assistant/cancel menandai request_id sebagai dibatalkan untuk user aktif
+        $this->actingAs($user)
+            ->postJson(route('assistant.cancel'), ['request_id' => $requestId])
+            ->assertOk()
+            ->assertJson(['cancelled' => true]);
+
+        $this->assertTrue(CopilotService::isCancelled($user->id, $requestId));
+
+        Http::fake();
+
+        // 2. Livewire send() menghormati status cancel: tidak memanggil Gemini, tidak error, dan tidak menyimpan pesan ke DB
+        Livewire::actingAs($user)
+            ->test(CopilotAssistant::class)
+            ->call('send', 'Prompt yang salah ketik', null, $requestId)
+            ->assertSet('errorMessage', null);
+
+        Http::assertNothingSent();
+        $this->assertSame(0, CopilotMessage::query()->where('user_id', $user->id)->count());
+        $this->assertSame(0, CopilotConversation::query()->where('user_id', $user->id)->count());
+        $this->assertFalse(CopilotService::isCancelled($user->id, $requestId));
     }
 }

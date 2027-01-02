@@ -77,7 +77,7 @@ class ProjectChatWorkspace extends Component
         }
 
         if ($project !== null) {
-            $this->initializeActiveProjectState($project, markAsRead: false);
+            $this->initializeActiveProjectState($project, markAsRead: false, dispatchEvent: false);
         }
     }
 
@@ -108,8 +108,10 @@ class ProjectChatWorkspace extends Component
             return;
         }
 
-        $this->markClientMessagesAsRead($project);
-        $this->dispatchNotificationCounts();
+        $updated = $this->markClientMessagesAsRead($project);
+        if ($updated > 0) {
+            $this->dispatchNotificationCounts();
+        }
     }
 
     public function setRightTab(string $tab): void
@@ -753,7 +755,11 @@ class ProjectChatWorkspace extends Component
             $chatMessages = $activeProject->chatMessages()
                 ->whereNull('hidden_for_freelancer_at')
                 ->with(['agentAction', 'flaggedAction', 'replyTo'])
-                ->get();
+                ->reorder('id', 'desc')
+                ->limit(120)
+                ->get()
+                ->reverse()
+                ->values();
             $activeDevices = $activeProject->activeClientDevices;
         }
 
@@ -780,7 +786,7 @@ class ProjectChatWorkspace extends Component
             ->first();
     }
 
-    private function initializeActiveProjectState(Project $project, bool $markAsRead = false): void
+    private function initializeActiveProjectState(Project $project, bool $markAsRead = false, bool $dispatchEvent = true): void
     {
         $this->lastSeenMessageId = 0;
         $this->lastSyncedEditedAt = null;
@@ -801,7 +807,7 @@ class ProjectChatWorkspace extends Component
                 ->value('run_id');
         }
 
-        $this->syncE2eeState($project->fresh());
+        $this->syncE2eeState($project->fresh(), deltaOnly: false, dispatchEvent: $dispatchEvent);
     }
 
     private function dispatchNotificationCounts(): void
@@ -829,9 +835,9 @@ class ProjectChatWorkspace extends Component
         );
     }
 
-    private function markClientMessagesAsRead(Project $project): void
+    private function markClientMessagesAsRead(Project $project): int
     {
-        ChatMessage::query()
+        return ChatMessage::query()
             ->where('project_id', $project->id)
             ->where('sender_role', ChatMessage::SENDER_CLIENT)
             ->whereNull('read_by_freelancer_at')
@@ -840,7 +846,7 @@ class ProjectChatWorkspace extends Component
             ->update(['read_by_freelancer_at' => now()]);
     }
 
-    private function syncE2eeState(Project $project, bool $deltaOnly = false): void
+    private function syncE2eeState(Project $project, bool $deltaOnly = false, bool $dispatchEvent = true): void
     {
         $project->loadMissing(['activeClientDevices']);
 
@@ -856,10 +862,17 @@ class ProjectChatWorkspace extends Component
                         ->orWhereNotNull('state_updated_at');
                 }
             });
+            $rawMessages = $query->get(['id', 'sender_role', 'ciphertext', 'iv', 'attachment_path', 'attachment_iv', 'attachment_kind', 'attachment_size', 'edited_at', 'deleted_for_everyone_at']);
+        } else {
+            $rawMessages = $query
+                ->reorder('id', 'desc')
+                ->limit(120)
+                ->get(['id', 'sender_role', 'ciphertext', 'iv', 'attachment_path', 'attachment_iv', 'attachment_kind', 'attachment_size', 'edited_at', 'deleted_for_everyone_at'])
+                ->reverse()
+                ->values();
         }
 
-        $messages = $query
-            ->get(['id', 'sender_role', 'ciphertext', 'iv', 'attachment_path', 'attachment_iv', 'attachment_kind', 'attachment_size', 'edited_at', 'deleted_for_everyone_at'])
+        $messages = $rawMessages
             ->map(function (ChatMessage $msg): array {
                 $isDeleted = $msg->isDeletedForEveryone();
 
@@ -921,7 +934,9 @@ class ProjectChatWorkspace extends Component
             'messages' => $messages,
         ];
 
-        $this->dispatch('sonex-e2ee-state', state: $this->e2eeState);
+        if ($dispatchEvent) {
+            $this->dispatch('sonex-e2ee-state', state: $this->e2eeState);
+        }
     }
 
     private function hydrateFromAction(AgentAction $action): void

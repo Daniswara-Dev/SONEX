@@ -1,19 +1,20 @@
 <div
+    data-sonex-copilot-root
     @if (! $embedded)
         x-data="sonexSolveSidebar()"
         x-effect="const nextOverflow = mobileOpen ? 'hidden' : ''; if (document.documentElement.style.overflow !== nextOverflow) document.documentElement.style.overflow = nextOverflow;"
         x-on:keydown.escape.window="closeConversationMenu(); closeRenameModal(); mobileOpen = false;"
         x-on:livewire:navigating.window="mobileOpen = false; document.documentElement.style.overflow = '';"
     @endif
-    class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'flex h-[calc(100dvh-4rem)] min-h-[380px] w-full flex-col overflow-hidden bg-white sm:mx-auto sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:max-w-[1440px] sm:flex-row sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:h-[calc(100dvh-7.25rem)] lg:min-h-[500px]' }}"
+    class="{{ $embedded ? 'flex h-full min-h-0 flex-col' : 'flex h-full min-h-0 w-full flex-col overflow-hidden bg-white sm:mx-auto sm:max-w-[1440px] sm:flex-row sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B]' }}"
 >
     @if (! $embedded)
-        {{-- PANEL KIRI SOLVE (EXPANDED 252px <-> COLLAPSED ICON RAIL 52px ALA CHATGPT) --}}
+        {{-- PANEL KIRI SOLVE (EXPANDED 224px–252px <-> COLLAPSED ICON RAIL 52px ALA CHATGPT) --}}
         <aside
             data-solve-sidebar
             :data-ready="ready ? 'true' : 'false'"
             :data-collapsed="collapsed ? 'true' : 'false'"
-            :class="collapsed ? 'w-[52px]' : 'w-[252px]'"
+            :class="collapsed ? 'w-[52px]' : 'w-[224px] xl:w-[252px]'"
             class="relative hidden shrink-0 flex-col border-r-2 border-[#1C1B1B] bg-[#FFFBF4] transition-[width] duration-200 ease-out lg:flex"
         >
             {{-- MODE EXPANDED --}}
@@ -21,10 +22,8 @@
                 {{-- Header Panel --}}
                 <div class="flex shrink-0 items-center justify-between px-3 pt-3 pb-2">
                     <div class="flex items-center gap-2 pl-1">
-                        <span class="flex h-7 w-7 items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B]">
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                            </svg>
+                        <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-[#1C1B1B] bg-[#60B2AB]">
+                            <x-solve-logo class="h-full w-full" />
                         </span>
                         <span class="text-sm font-black tracking-tight text-[#1C1B1B]">Solve</span>
                     </div>
@@ -139,11 +138,9 @@
                         type="button"
                         @click="expand()"
                         aria-label="Buka panel Solve"
-                        class="inline-flex h-9 w-9 cursor-e-resize items-center justify-center rounded-xl border-2 border-[#1C1B1B] bg-[#FFD56C] text-[#1C1B1B] shadow-[2px_2px_0_#1C1B1B] transition hover:bg-[#FFF5D6]"
+                        class="inline-flex h-9 w-9 cursor-e-resize items-center justify-center overflow-hidden rounded-xl border-2 border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] transition hover:bg-[#FFF5D6]"
                     >
-                        <svg x-show="!railHovered" class="h-4 w-4 text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-                        </svg>
+                        <x-solve-logo x-show="!railHovered" class="h-full w-full" />
                         <svg x-show="railHovered" style="display: none;" class="h-4 w-4 text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
                             <rect x="3" y="4" width="18" height="16" rx="3" />
                             <path stroke-linecap="round" d="M9 4v16" />
@@ -246,7 +243,7 @@
             @click="mobileOpen = false"
             aria-hidden="true"
             style="display: none;"
-            class="fixed inset-0 z-50 bg-[#1C1B1B]/45 backdrop-blur-xs lg:hidden"
+            class="fixed inset-0 z-50 bg-[#1C1B1B]/55 lg:hidden"
         ></div>
 
         <aside
@@ -263,7 +260,12 @@
             class="fixed inset-y-0 left-0 z-[55] flex h-dvh w-72 max-w-[85vw] flex-col border-r-2 border-[#1C1B1B] bg-[#FFFBF4] shadow-[6px_0_0_#1C1B1B] lg:hidden"
         >
             <div class="flex shrink-0 items-center justify-between border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-3.5 py-3">
-                <span class="text-sm font-black text-[#1C1B1B]">Solve · Riwayat</span>
+                <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-[#1C1B1B] bg-[#60B2AB]">
+                        <x-solve-logo class="h-full w-full" />
+                    </span>
+                    <span class="text-sm font-black text-[#1C1B1B]">Solve · Riwayat</span>
+                </div>
                 <button
                     type="button"
                     @click="mobileOpen = false"
@@ -332,101 +334,15 @@
 
     {{-- AREA CHAT UTAMA SOLVE --}}
     <div
-        x-data="sonexCopilotChat({ uploadUrl: @js($attachmentUploadUrl ?? url('/assistant/attachments')), maxBytes: {{ (int) ($attachmentMaxBytes ?? config('sonex.storage.copilot_attachment_max_bytes', 12 * 1024 * 1024)) }} })"
+        x-data="sonexCopilotChat({ uploadUrl: @js($attachmentUploadUrl ?? url('/assistant/attachments')), cancelUrl: @js($cancelUrl ?? url('/assistant/cancel')), maxBytes: {{ (int) ($attachmentMaxBytes ?? config('sonex.storage.copilot_attachment_max_bytes', 12 * 1024 * 1024)) }} })"
         x-on:copilot-message-sent.window="jumpToLatest(); $nextTick(() => resizeInput())"
         x-on:copilot-focus-input.window="$nextTick(() => $refs.copilotInput?.focus())"
         x-on:keydown.escape.window="closeAttachMenu(); closeLightbox();"
         class="{{ $embedded ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white sm:rounded-3xl lg:rounded-l-none' }}"
     >
-        @if ($embedded)
-            {{-- Header Panel Sempit (/chat kanan & drawer mengambang) --}}
-            <div x-data="{ recentsOpen: false }" class="flex shrink-0 items-center justify-between gap-2 border-b-2 border-[#1C1B1B]/12 bg-[#FFFBF4] px-3 py-2 sm:px-4 sm:py-2.5">
-                <div class="min-w-0">
-                    <p class="truncate text-xs font-extrabold text-[#1C1B1B]">
-                        {{ $activeConversation?->title ?? 'Diskusi Privat dengan Solve' }}
-                    </p>
-                    <p class="truncate text-[11px] font-medium text-[#77716C]">
-                        Klien tidak pernah melihat obrolan ini
-                    </p>
-                </div>
-                <div class="flex shrink-0 items-center gap-1.5">
-                    <button
-                        type="button"
-                        wire:click="startNewChat"
-                        title="New chat"
-                        aria-label="New chat"
-                        class="neo-btn inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFD56C] text-[#1C1B1B]"
-                    >
-                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v3A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75A2.25 2.25 0 016.75 4.5h3" />
-                        </svg>
-                    </button>
-
-                    <div class="relative" @click.outside="recentsOpen = false">
-                        <button
-                            type="button"
-                            @click="recentsOpen = !recentsOpen"
-                            class="neo-btn inline-flex h-7 items-center gap-1 rounded-lg bg-white px-2 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
-                        >
-                            <span>Recents</span>
-                            @if ($allEmbeddedConversations->isNotEmpty())
-                                <span class="rounded bg-[#FFF5D6] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums">{{ $allEmbeddedConversations->count() }}</span>
-                            @endif
-                        </button>
-
-                        <div
-                            x-show="recentsOpen"
-                            x-transition:enter="sonex-chat-t-menu-enter"
-                            x-transition:enter-start="opacity-0 -translate-y-3 scale-[0.93]"
-                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave="sonex-chat-t-menu-leave"
-                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                            x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.95]"
-                            style="display: none;"
-                            class="origin-top-right neo-card absolute top-full right-0 z-30 mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl p-1.5"
-                        >
-                            <div class="px-2 py-1">
-                                <span class="text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents</span>
-                            </div>
-                            <div class="max-h-56 space-y-0.5 overflow-y-auto">
-                                @forelse ($allEmbeddedConversations as $conv)
-                                    <div
-                                        wire:key="embedded-conv-{{ $conv->id }}"
-                                        class="group flex items-center justify-between gap-1 rounded-xl border-2 px-2 py-1.5 text-xs transition {{ $activeConversation?->id === $conv->id ? 'border-[#1C1B1B] bg-[#1C1B1B] font-extrabold text-[#FFFBF4]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
-                                    >
-                                        <button
-                                            type="button"
-                                            wire:click="selectConversation({{ $conv->id }})"
-                                            @click="recentsOpen = false"
-                                            class="min-w-0 flex-1 truncate text-left"
-                                            title="{{ $conv->title }}"
-                                        >
-                                            @if ($conv->is_pinned)
-                                                <span class="mr-1 text-[10px]">📌</span>
-                                            @endif
-                                            {{ $conv->title }}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            wire:click="deleteConversation({{ $conv->id }})"
-                                            aria-label="Hapus obrolan"
-                                            class="shrink-0 rounded-md p-1 opacity-100 transition hover:bg-[#FFE8E3] hover:text-[#C93A2B] lg:opacity-0 lg:group-hover:opacity-100 {{ $activeConversation?->id === $conv->id ? 'text-[#FFD56C]' : 'text-[#77716C]' }}"
-                                        >
-                                            ✕
-                                        </button>
-                                    </div>
-                                @empty
-                                    <p class="px-2 py-3 text-center text-[11px] font-medium text-[#77716C]">Belum ada riwayat chat.</p>
-                                @endforelse
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @else
-            {{-- Header Halaman Penuh /assistant (Ringkas di HP + Custom Neo-Brutalist Context Picker) --}}
-            <div class="flex shrink-0 flex-col gap-2 border-b-2 border-[#1C1B1B] bg-[#FFF5D6]/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
+        @if (! $embedded)
+            {{-- Header Halaman Penuh /assistant (Solid bebas alpha-blending + Ringkas di HP + Custom Neo-Brutalist Context Picker) --}}
+            <div class="flex shrink-0 flex-col gap-2 border-b-2 border-[#1C1B1B] bg-[#FFF9E6] px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
                 <div class="flex min-w-0 flex-1 items-center gap-2">
                     <button
                         type="button"
@@ -595,12 +511,112 @@
             x-text="clientError || ''"
         ></div>
 
+        <div
+            x-show="clientNotice"
+            style="display: none;"
+            role="status"
+            aria-live="polite"
+            class="neo-card-sm mx-4 mt-3 flex shrink-0 items-center justify-between gap-2 rounded-2xl bg-[#FFF5D6] px-3.5 py-2 text-xs font-bold text-[#1C1B1B]"
+        >
+            <span x-text="clientNotice || ''"></span>
+            <button
+                type="button"
+                @click="clientNotice = null"
+                aria-label="Tutup pemberitahuan"
+                class="shrink-0 rounded-lg px-1.5 py-0.5 text-[11px] font-black text-[#4D4844] hover:bg-white hover:text-[#1C1B1B]"
+            >
+                ✕
+            </button>
+        </div>
+
         {{-- Conversation Area with Smart Scroll --}}
         <div class="relative min-h-0 flex-1">
+            @if ($embedded)
+                {{-- Kontrol Ringkas Melayang (New chat & Recents) agar garis atas ruang chat Klien & Solve 100% simetris --}}
+                <div
+                    x-data="{ recentsOpen: false }"
+                    class="pointer-events-none absolute top-2.5 right-3 z-20 flex items-center gap-1.5"
+                >
+                    <button
+                        type="button"
+                        wire:click="startNewChat"
+                        title="Obrolan baru dengan Solve"
+                        aria-label="New chat"
+                        class="neo-btn pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFD56C] text-[#1C1B1B]"
+                    >
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v3A2.25 2.25 0 0117.25 19.5H6.75A2.25 2.25 0 014.5 17.25V6.75A2.25 2.25 0 016.75 4.5h3" />
+                        </svg>
+                    </button>
+
+                    <div class="pointer-events-auto relative" @click.outside="recentsOpen = false">
+                        <button
+                            type="button"
+                            @click="recentsOpen = !recentsOpen"
+                            title="{{ $activeConversation?->title ?? 'Riwayat obrolan Solve' }}"
+                            class="neo-btn inline-flex h-7 items-center gap-1 rounded-lg bg-white px-2 text-[11px] font-extrabold text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                        >
+                            <span>Recents</span>
+                            @if ($allEmbeddedConversations->isNotEmpty())
+                                <span class="rounded bg-[#FFF5D6] px-1 text-[10px] font-black text-[#1C1B1B] tabular-nums">{{ $allEmbeddedConversations->count() }}</span>
+                            @endif
+                        </button>
+
+                        <div
+                            x-show="recentsOpen"
+                            x-transition:enter="sonex-chat-t-menu-enter"
+                            x-transition:enter-start="opacity-0 -translate-y-3 scale-[0.93]"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="sonex-chat-t-menu-leave"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.95]"
+                            style="display: none;"
+                            class="origin-top-right neo-card absolute top-full right-0 z-30 mt-1.5 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl p-1.5"
+                        >
+                            <div class="px-2 py-1">
+                                <span class="text-[10px] font-black tracking-wider text-[#77716C] uppercase">Recents · Privat</span>
+                            </div>
+                            <div class="max-h-56 space-y-0.5 overflow-y-auto">
+                                @forelse ($allEmbeddedConversations as $conv)
+                                    <div
+                                        wire:key="embedded-conv-{{ $conv->id }}"
+                                        class="group flex items-center justify-between gap-1 rounded-xl border-2 px-2 py-1.5 text-xs transition {{ $activeConversation?->id === $conv->id ? 'border-[#1C1B1B] bg-[#1C1B1B] font-extrabold text-[#FFFBF4]' : 'border-transparent text-[#4D4844] hover:border-[#1C1B1B] hover:bg-[#FFF5D6] hover:text-[#1C1B1B]' }}"
+                                    >
+                                        <button
+                                            type="button"
+                                            wire:click="selectConversation({{ $conv->id }})"
+                                            @click="recentsOpen = false"
+                                            class="min-w-0 flex-1 truncate text-left"
+                                            title="{{ $conv->title }}"
+                                        >
+                                            @if ($conv->is_pinned)
+                                                <span class="mr-1 text-[10px]">📌</span>
+                                            @endif
+                                            {{ $conv->title }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            wire:click="deleteConversation({{ $conv->id }})"
+                                            aria-label="Hapus obrolan"
+                                            class="shrink-0 rounded-md p-1 opacity-100 transition hover:bg-[#FFE8E3] hover:text-[#C93A2B] lg:opacity-0 lg:group-hover:opacity-100 {{ $activeConversation?->id === $conv->id ? 'text-[#FFD56C]' : 'text-[#77716C]' }}"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                @empty
+                                    <p class="px-2 py-3 text-center text-[11px] font-medium text-[#77716C]">Belum ada riwayat chat.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <div
                 x-ref="scrollBox"
                 @scroll.passive="onScroll()"
-                class="h-full space-y-3 overflow-y-auto p-3 sm:space-y-3.5 sm:p-4 {{ ! $embedded ? 'mx-auto w-full max-w-3xl sm:px-5' : '' }}"
+                class="sonex-chat-scroll-pane h-full space-y-3 overflow-y-auto overscroll-y-contain p-3 sm:space-y-3.5 sm:p-4 {{ $embedded ? 'pt-11 sm:pt-12' : 'mx-auto w-full max-w-3xl sm:px-5' }}"
             >
                 @forelse ($messages as $msg)
                     <div wire:key="copilot-msg-{{ $msg->id }}" class="flex {{ $msg->role === 'user' ? 'justify-end' : 'justify-start' }}">
@@ -1004,24 +1020,24 @@
                     ></textarea>
                     <button
                         type="submit"
-                        :disabled="sending || (!draft.trim() && !pendingAttachment)"
+                        x-show="!sending"
+                        :disabled="!draft.trim() && !pendingAttachment"
                         class="neo-btn inline-flex h-[42px] shrink-0 items-center justify-center rounded-xl bg-[#FF7E67] px-3 text-xs font-black text-[#1C1B1B] disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
                     >
-                        <span x-show="!sending">Tanya</span>
-                        <span x-show="sending" style="display: none;" class="inline-flex items-center gap-1.5">
-                            <svg class="h-3.5 w-3.5 animate-spin text-[#1C1B1B]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                            </svg>
-                            <span class="sr-only">Mengirim…</span>
-                        </span>
+                        <span>Tanya</span>
                     </button>
-                </div>
-                <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-semibold text-[#77716C]">
-                    <label class="inline-flex cursor-pointer items-center gap-1.5">
-                        <input type="checkbox" wire:model="maskPii" class="h-3.5 w-3.5 rounded border-2 border-[#1C1B1B] accent-[#60B2AB]">
-                        <span>Auto-Masking PII aktif</span>
-                    </label>
+                    <button
+                        type="button"
+                        x-show="sending"
+                        style="display: none;"
+                        @click="stopGeneration()"
+                        title="Hentikan jawaban AI"
+                        aria-label="Hentikan jawaban AI"
+                        class="neo-btn inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#1C1B1B] px-3 text-xs font-black text-[#FFD56C] hover:bg-[#2F2D2D] sm:px-3.5"
+                    >
+                        <span class="h-3 w-3 shrink-0 rounded-[3px] bg-[#FF7E67]" aria-hidden="true"></span>
+                        <span class="hidden sm:inline">Stop</span>
+                    </button>
                 </div>
             </div>
         </form>
@@ -1038,7 +1054,7 @@
                 x-transition:leave-end="opacity-0"
                 @click="closeLightbox()"
                 style="display: none;"
-                class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/85 p-4 backdrop-blur-xs"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/85 p-4"
             >
                 <div
                     x-show="lightboxImage !== null"
@@ -1151,7 +1167,7 @@
                 x-transition:leave-end="opacity-0"
                 @click="closeRenameModal()"
                 style="display: none;"
-                class="fixed inset-0 z-[60] flex items-center justify-center bg-[#1C1B1B]/50 p-4 backdrop-blur-xs"
+                class="fixed inset-0 z-[60] flex items-center justify-center bg-[#1C1B1B]/55 p-4"
             >
                 <form
                     x-show="renameModal !== null"

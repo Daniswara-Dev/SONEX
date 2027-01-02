@@ -180,6 +180,13 @@ export function hasVisibleDialog(root = typeof document !== 'undefined' ? docume
     return false;
 }
 
+function isViewportChatLocked() {
+    if (typeof document === 'undefined') {
+        return false;
+    }
+    return Boolean(document.querySelector('[data-sonex-main][data-viewport-chat="1"]'));
+}
+
 function syncLenisLockState() {
     if (!lenisInstance || typeof document === 'undefined') {
         return;
@@ -187,6 +194,7 @@ function syncLenisLockState() {
 
     const docEl = document.documentElement;
     const lockedByOverlay =
+        isViewportChatLocked() ||
         docEl.dataset.welcomeScreen === 'active' ||
         docEl.style.overflow === 'hidden' ||
         hasVisibleDialog(document);
@@ -500,12 +508,12 @@ export function scheduleDynamicScrollRefresh(delayMs = 160) {
 
     refreshDebounceTimer = window.setTimeout(() => {
         refreshDebounceTimer = null;
-        if (!isWorkspaceShellPresent()) {
+        if (!isWorkspaceShellPresent() || isViewportChatLocked()) {
             return;
         }
 
-        // Never interrupt an active user wheel/scroll glide with ScrollTrigger.refresh()
-        if (lenisInstance?.isScrolling || window.__sonexIsScrolling) {
+        // Never interrupt an active user wheel/scroll glide or Dashboard entrance wave with ScrollTrigger.refresh()
+        if (lenisInstance?.isScrolling || window.__sonexIsScrolling || window.__sonexDashboardAnimating) {
             scheduleDynamicScrollRefresh(220);
             return;
         }
@@ -707,57 +715,73 @@ export function initScrollExperience({ isNavigation = false } = {}) {
         return;
     }
 
-    // 1. Initialize Lenis singleton once (never re-created on route switch)
-    const lenis = initLenisSingleton();
-    if (isNavigation) {
-        if (lenis) {
-            lenis.scrollTo(0, { immediate: true });
-        }
-        window.__sonexThreeBg?.resetScrollState?.();
-    }
+    const viewportChat = isViewportChatLocked();
 
-    // 2. Bind per-group GSAP ScrollTrigger staggered card animations for current route
-    initScrollTriggerCardGroups(main, { isNavigation });
+    // Switch Three.js into calm 15fps low-power mode on full-viewport chat pages (92% covered by opaque panels)
+    window.__sonexThreeBg?.setLowPowerMode?.(viewportChat);
 
-    // 3. Defer layout-measuring setup (dust ScrollTrigger, ResizeObserver, Lenis resize, AOS)
-    // off frame 0 during SPA navigations so the route entrance never stalls or drops frames.
-    const runDeferredScrollSetup = () => {
-        if (!main.isConnected) {
-            return;
+    // 1. On full-viewport chat routes (/chat, /assistant), stop Lenis so native 60/120fps compositor scrolling
+    // handles inner chat panes with ZERO JS wheel interception, ZERO Dust ScrollTrigger, and ZERO Livewire refresh churn!
+    if (viewportChat) {
+        if (lenisInstance) {
+            lenisInstance.stop();
         }
-        if (isNavigation && lenis) {
-            lenis.resize();
-            refreshCachedScrollLimit();
+        if (isNavigation) {
+            window.__sonexThreeBg?.resetScrollState?.();
         }
-        bindWorkspaceDustParallaxTrigger(main);
-        observeMainLayoutHeight(main);
-    };
+    } else {
+        // Initialize Lenis singleton once (never re-created on route switch)
+        const lenis = initLenisSingleton();
+        if (isNavigation) {
+            if (lenis) {
+                lenis.scrollTo(0, { immediate: true });
+            }
+            window.__sonexThreeBg?.resetScrollState?.();
+        }
 
-    if (initialNavSetupRafId !== null) {
-        window.cancelAnimationFrame(initialNavSetupRafId);
-        initialNavSetupRafId = null;
-    }
-    if (isNavigation && typeof window.requestAnimationFrame === 'function') {
-        initialNavSetupRafId = window.requestAnimationFrame(() => {
+        // 2. Bind per-group GSAP ScrollTrigger staggered card animations for current route
+        initScrollTriggerCardGroups(main, { isNavigation });
+
+        // 3. Defer layout-measuring setup (dust ScrollTrigger, ResizeObserver, Lenis resize, AOS)
+        // off frame 0 during SPA navigations so the route entrance never stalls or drops frames.
+        const runDeferredScrollSetup = () => {
+            if (!main.isConnected || isViewportChatLocked()) {
+                return;
+            }
+            if (isNavigation && lenis) {
+                lenis.resize();
+                refreshCachedScrollLimit();
+            }
+            bindWorkspaceDustParallaxTrigger(main);
+            observeMainLayoutHeight(main);
+        };
+
+        if (initialNavSetupRafId !== null) {
+            window.cancelAnimationFrame(initialNavSetupRafId);
             initialNavSetupRafId = null;
+        }
+        if (isNavigation && typeof window.requestAnimationFrame === 'function') {
+            initialNavSetupRafId = window.requestAnimationFrame(() => {
+                initialNavSetupRafId = null;
+                runDeferredScrollSetup();
+            });
+        } else {
             runDeferredScrollSetup();
-        });
-    } else {
-        runDeferredScrollSetup();
-    }
+        }
 
-    // 4. Initialize / refresh AOS section Fade Up on the next paint frame so route enter never stalls on frame 0
-    if (initialAosRafId !== null) {
-        window.cancelAnimationFrame(initialAosRafId);
-        initialAosRafId = null;
-    }
-    if (!prefersReducedMotion() && typeof window.requestAnimationFrame === 'function') {
-        initialAosRafId = window.requestAnimationFrame(() => {
+        // 4. Initialize / refresh AOS section Fade Up on the next paint frame so route enter never stalls on frame 0
+        if (initialAosRafId !== null) {
+            window.cancelAnimationFrame(initialAosRafId);
             initialAosRafId = null;
+        }
+        if (!prefersReducedMotion() && typeof window.requestAnimationFrame === 'function') {
+            initialAosRafId = window.requestAnimationFrame(() => {
+                initialAosRafId = null;
+                initAosWorkspace();
+            });
+        } else {
             initAosWorkspace();
-        });
-    } else {
-        initAosWorkspace();
+        }
     }
 
     // 5. Bind Livewire & window lifecycle hooks ONCE

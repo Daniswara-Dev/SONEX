@@ -1,13 +1,13 @@
-<div class="sonex-chat-scope mx-auto flex h-[calc(100dvh-4rem)] max-w-[1600px] flex-col sm:block sm:h-auto sm:space-y-4">
+<div class="sonex-chat-scope mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col">
     @if ($statusBanner)
-        <div class="sonex-chat-banner-in neo-card-sm mx-3 mt-2 flex shrink-0 items-center justify-between rounded-2xl bg-[#E5F4F2] px-4 py-2.5 text-xs font-bold text-[#1C1B1B] sm:mx-0 sm:mt-0">
+        <div class="sonex-chat-banner-in neo-card-sm mx-3 mt-2 mb-2 flex shrink-0 items-center justify-between rounded-2xl bg-[#E5F4F2] px-4 py-2.5 text-xs font-bold text-[#1C1B1B] sm:mx-0 sm:mt-0 sm:mb-3">
             <span>{{ $statusBanner }}</span>
             <button type="button" wire:click="$set('statusBanner', null)" class="font-black text-[#1C1B1B] transition hover:opacity-70">✕</button>
         </div>
     @endif
 
     @if ($errorMessage)
-        <div class="sonex-chat-banner-in neo-card-sm mx-3 mt-2 flex shrink-0 items-center justify-between rounded-2xl bg-[#FFE8E3] px-4 py-2.5 text-xs font-bold text-[#C93A2B] sm:mx-0 sm:mt-0">
+        <div class="sonex-chat-banner-in neo-card-sm mx-3 mt-2 mb-2 flex shrink-0 items-center justify-between rounded-2xl bg-[#FFE8E3] px-4 py-2.5 text-xs font-bold text-[#C93A2B] sm:mx-0 sm:mt-0 sm:mb-3">
             <span>{{ $errorMessage }}</span>
             <button type="button" wire:click="$set('errorMessage', null)" class="font-black text-[#C93A2B] transition hover:opacity-70">✕</button>
         </div>
@@ -39,7 +39,7 @@
             x-on:sonex-open-right-panel.window="openRightPanel()"
             x-on:sonex-fill-chat-draft.window="onFillChatDraft()"
             x-on:keydown.escape.window="if (viewportMode === 'tablet' && tabletDrawerOpen) closeRightPanel()"
-            class="flex min-h-0 flex-1 flex-col sm:block"
+            class="flex min-h-0 flex-1 flex-col"
         >
             {{-- TABLET / LAPTOP SEMPIT BACKDROP DRAWER (1024px–1279px) --}}
             <div
@@ -53,7 +53,7 @@
                 @click="closeRightPanel()"
                 style="display: none;"
                 aria-hidden="true"
-                class="fixed inset-0 z-40 hidden bg-[#1C1B1B]/45 backdrop-blur-xs lg:block xl:hidden"
+                class="fixed inset-0 z-40 hidden bg-[#1C1B1B]/55 lg:block xl:hidden"
             ></div>
 
         <div
@@ -62,13 +62,13 @@
             :data-right-panel="rightPanelOpen ? 'open' : 'closed'"
             :data-tablet-drawer="tabletDrawerOpen ? 'open' : 'closed'"
             :data-resizing="isResizing ? 'true' : 'false'"
-            class="sonex-chat-grid grid min-h-0 flex-1 grid-cols-1 gap-4 sm:flex-none"
+            class="sonex-chat-grid grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-4"
         >
             {{-- COLUMN 1: DAFTAR RUANG CHAT PROYEK (Layar awal HP ala WhatsApp Inbox) --}}
             <section
                 x-ref="projectsCol"
                 :class="mobilePane !== 'projects' ? 'max-lg:hidden' : ''"
-                class="sonex-chat-projects flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:h-[calc(100dvh-7.25rem)] lg:min-h-[500px] lg:max-h-[780px]"
+                class="sonex-chat-projects flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B]"
             >
                 <div class="border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-3.5">
                     <div class="flex items-center justify-between gap-2">
@@ -165,21 +165,21 @@
                 {{-- COLUMN 2: RUANG CHAT END-TO-END ENCRYPTED --}}
                 <section
                     wire:key="e2ee-room-freelancer-{{ $activeProject->id }}"
-                    wire:poll.2500ms="pollRoom"
+                    wire:poll.4000ms="pollRoom"
                     data-chat-room-id="freelancer-{{ $activeProject->id }}"
                     x-data="sonexE2eeRoom()"
                     x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                     x-on:sonex-fill-chat-draft.window="fillQuickTemplate($event.detail.text)"
                     :class="mobilePane !== 'chat' ? 'max-lg:hidden' : ''"
-                    class="sonex-chat-main @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:h-[calc(100dvh-7.25rem)] lg:min-h-[500px] lg:max-h-[780px]"
+                    class="sonex-chat-main @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B]"
                 >
-                    {{-- Header Ruang Chat + Kontrol Link & Perangkat (Container-Query Responsive, Anti-Overflow) --}}
+                    {{-- Header Ruang Chat + Kontrol Link & Perangkat (Tinggi disamakan 58px dengan Tab Bar Panel Kanan agar garis atas 100% sejajar) --}}
                     <div
                         x-data="{ showSecurity: false, showActionsMenu: false }"
                         @keydown.escape.window="showActionsMenu = false"
-                        class="relative border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-3 py-2.5 sm:px-4 sm:py-3"
+                        class="relative shrink-0 border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-3 sm:px-4"
                     >
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex min-h-[58px] items-center justify-between gap-2 py-2">
                             <div data-chat-header-item class="flex min-w-0 flex-1 items-center gap-2">
                                 <button
                                     type="button"
@@ -384,7 +384,7 @@
                             x-transition:leave="sonex-chat-t-drawer-leave-instant"
                             x-transition:leave-start="sonex-chat-t-drawer-leave-instant"
                             x-transition:leave-end="sonex-chat-t-drawer-leave-instant"
-                            class="mt-3 max-h-[44dvh] overflow-y-auto rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
+                            class="mb-3 max-h-[44dvh] overflow-y-auto rounded-2xl border-2 border-[#1C1B1B] bg-white p-3.5 text-xs shadow-[3px_3px_0_#1C1B1B]"
                         >
                             <div data-chat-stagger-item class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
@@ -510,17 +510,17 @@
                         </div>
                     </div>
 
-                    {{-- Stream Pesan Chat dengan Smart Scroll --}}
+                    {{-- Stream Pesan Chat dengan Smart Scroll (latar solid bebas alpha-blending + contain untuk scroll 60/120fps) --}}
                     <div
                         x-data="sonexChatScroll()"
                         x-on:sonex-force-scroll.window="jumpToLatest()"
                         x-on:sonex-chat-scroll-bottom.window="snapToBottom()"
-                        class="relative min-h-0 flex-1 bg-[#FFFBF4]/70"
+                        class="relative min-h-0 flex-1 bg-[#FFFDF8]"
                     >
                         <div
                             x-ref="scrollBox"
                             @scroll.passive="onScroll()"
-                            class="h-full space-y-3 overflow-y-auto p-3 sm:p-4"
+                            class="sonex-chat-scroll-pane h-full space-y-3 overflow-y-auto overscroll-y-contain p-3 sm:p-4"
                         >
                         @forelse ($chatMessages as $msg)
                             @if ($msg->sender_role === \App\Models\ChatMessage::SENDER_SYSTEM_INVOICE && $msg->agentAction)
@@ -637,10 +637,12 @@
                                                         <button
                                                             type="button"
                                                             wire:click="openApprovalModal({{ $msg->flaggedAction->id }})"
-                                                            class="inline-flex items-center gap-1 rounded-lg border border-[#1C1B1B] bg-[#FFD56C] px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] hover:bg-[#FFF5D6]"
+                                                            wire:loading.attr="disabled"
+                                                            wire:target="openApprovalModal({{ $msg->flaggedAction->id }})"
+                                                            class="inline-flex items-center gap-1 rounded-lg border border-[#1C1B1B] bg-[#FFD56C] px-2 py-0.5 text-[10px] font-black text-[#1C1B1B] hover:bg-[#FFF5D6] disabled:opacity-60"
                                                         >
-                                                            <span>Scope Creep · {{ \App\Models\Project::formatRupiah((int) $msg->flaggedAction->final_addon_fee) }}</span>
-                                                            <span>({{ $msg->flaggedAction->status->label() }})</span>
+                                                            <span wire:loading.remove wire:target="openApprovalModal({{ $msg->flaggedAction->id }})">Scope Creep · {{ \App\Models\Project::formatRupiah((int) $msg->flaggedAction->final_addon_fee) }} ({{ $msg->flaggedAction->status->label() }})</span>
+                                                            <span wire:loading.inline-flex wire:target="openApprovalModal({{ $msg->flaggedAction->id }})" class="hidden items-center gap-1">Membuka review…</span>
                                                         </button>
                                                     @endif
                                                 </div>
@@ -924,13 +926,13 @@
                     :aria-hidden="!isRightPanelActive ? 'true' : 'false'"
                     :inert="!isRightPanelActive"
                     :class="mobilePane !== 'panel' ? 'max-lg:hidden' : ''"
-                    class="sonex-chat-right-slot h-full min-h-0 sm:h-auto"
+                    class="sonex-chat-right-slot h-full min-h-0"
                 >
                 <section
-                    class="sonex-chat-right-panel flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] xl:h-[calc(100dvh-7.25rem)] xl:min-h-[500px] xl:max-h-[780px]"
+                    class="sonex-chat-right-panel flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B]"
                 >
-                    {{-- Tab Navigation + Tombol Kembali (HP) / Sembunyikan ke Kanan (Desktop) --}}
-                    <div class="flex items-center gap-1 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] p-1.5">
+                    {{-- Tab Navigation + Tombol Kembali (HP) / Sembunyikan ke Kanan (Desktop) — Tinggi 58px sejajar dengan Header Chat Klien --}}
+                    <div class="flex min-h-[58px] shrink-0 items-center gap-1 border-b-2 border-[#1C1B1B] bg-[#FFF5D6] px-2 py-1.5">
                         <button
                             type="button"
                             @click="closeRightPanel()"
@@ -1034,16 +1036,31 @@
                                                     {{ \App\Models\Project::formatRupiah((int) ($scopeAnalysis['final_addon_fee'] ?? 0)) }}
                                                 </span>
                                             </div>
+                                            @php
+                                                $analysisStatus = strtolower((string) ($scopeAnalysis['status'] ?? 'pending_approval'));
+                                                $analysisActionId = (int) $scopeAnalysis['action_id'];
+                                                $isExecutedOrFinal = in_array($analysisStatus, ['executed', 'rejected'], true);
+                                            @endphp
                                             <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
                                                 <span class="rounded-md border border-[#1C1B1B]/20 bg-[#FFF5D6] px-2 py-0.5 font-mono text-[10px] font-bold text-[#1C1B1B]">
-                                                    Status: {{ strtoupper((string) ($scopeAnalysis['status'] ?? 'PENDING_APPROVAL')) }}
+                                                    Status: {{ strtoupper($analysisStatus) }}
                                                 </span>
                                                 <button
                                                     type="button"
-                                                    wire:click="openApprovalModal({{ (int) $scopeAnalysis['action_id'] }})"
-                                                    class="neo-btn inline-flex items-center gap-1.5 rounded-xl bg-[#FF7E67] px-3.5 py-2 text-xs font-black text-[#1C1B1B]"
+                                                    wire:click="openApprovalModal({{ $analysisActionId }})"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="openApprovalModal({{ $analysisActionId }})"
+                                                    class="neo-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black text-[#1C1B1B] disabled:opacity-60 {{ $isExecutedOrFinal ? 'bg-[#60B2AB]' : 'bg-[#FF7E67]' }}"
                                                 >
-                                                    <span>Review &amp; Setujui (HITL) →</span>
+                                                    <span wire:loading.remove wire:target="openApprovalModal({{ $analysisActionId }})">
+                                                        {{ $isExecutedOrFinal ? 'Lihat Detail & Invoice →' : 'Review & Setujui (HITL) →' }}
+                                                    </span>
+                                                    <span wire:loading.inline-flex wire:target="openApprovalModal({{ $analysisActionId }})" class="hidden items-center gap-1.5">
+                                                        <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1C1B1B]"></span>
+                                                        <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1C1B1B]"></span>
+                                                        <span class="sonex-apple-pulse-dot h-1.5 w-1.5 rounded-full bg-[#1C1B1B]"></span>
+                                                        <span>Membuka…</span>
+                                                    </span>
                                                 </button>
                                             </div>
                                         </div>

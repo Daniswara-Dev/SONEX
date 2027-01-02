@@ -289,7 +289,7 @@
                 x-data="sonexE2eeRoom()"
                 x-on:sonex-e2ee-state.window="onStateEvent($event.detail.state)"
                 :class="mobileView === 'chat' ? 'flex' : 'hidden lg:flex'"
-                class="h-[calc(100dvh-3.5rem)] min-h-[380px] flex-col overflow-hidden bg-white sm:h-[calc(100dvh-6rem)] sm:min-h-[460px] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:col-span-7 lg:h-[calc(100dvh-6.75rem)] lg:min-h-[520px] lg:max-h-[780px]"
+                class="h-[calc(100dvh-3.5rem)] min-h-[320px] flex-col overflow-hidden bg-white sm:h-[calc(100dvh-5.75rem)] sm:rounded-3xl sm:border-2 sm:border-[#1C1B1B] sm:shadow-[4px_4px_0_#1C1B1B] lg:col-span-7 lg:h-[calc(100dvh-6.25rem)]"
             >
                 <div class="border-b-2 border-[#1C1B1B] bg-[#FFFBF4] px-3.5 py-2.5 sm:px-5 sm:py-3.5">
                     <div class="flex items-center justify-between gap-2">

@@ -39,6 +39,7 @@ export function sonexChatScroll() {
         readyForMsgAnim: false,
         animReadyTimer: null,
         observer: null,
+        _scrollMeasureRaf: null,
 
         init() {
             this.destroy();
@@ -74,18 +75,32 @@ export function sonexChatScroll() {
                         }
                     }
 
-                    const currentHeight = box.scrollHeight;
-                    const contentGrew = currentHeight > this.lastScrollHeight + 4;
-                    this.lastScrollHeight = currentHeight;
-
-                    if (!contentGrew) {
+                    if (this._scrollMeasureRaf !== null) {
                         return;
                     }
+                    const flushMeasure = () => {
+                        this._scrollMeasureRaf = null;
+                        if (!box || !box.isConnected) {
+                            return;
+                        }
+                        const currentHeight = box.scrollHeight;
+                        const contentGrew = currentHeight > this.lastScrollHeight + 4;
+                        this.lastScrollHeight = currentHeight;
 
-                    if (this.nearBottom) {
-                        this.scrollToBottom(this.readyForMsgAnim);
+                        if (!contentGrew) {
+                            return;
+                        }
+
+                        if (this.nearBottom) {
+                            this.scrollToBottom(this.readyForMsgAnim);
+                        } else {
+                            this.hasUnseenBelow = true;
+                        }
+                    };
+                    if (typeof requestAnimationFrame === 'function') {
+                        this._scrollMeasureRaf = requestAnimationFrame(flushMeasure);
                     } else {
-                        this.hasUnseenBelow = true;
+                        flushMeasure();
                     }
                 });
 
@@ -101,6 +116,10 @@ export function sonexChatScroll() {
             if (this.animReadyTimer) {
                 clearTimeout(this.animReadyTimer);
                 this.animReadyTimer = null;
+            }
+            if (this._scrollMeasureRaf !== null && typeof cancelAnimationFrame === 'function') {
+                cancelAnimationFrame(this._scrollMeasureRaf);
+                this._scrollMeasureRaf = null;
             }
             this.readyForMsgAnim = false;
             if (this.observer) {
@@ -193,6 +212,7 @@ function detectCopilotAttachmentKind(file, category = '') {
 export function sonexCopilotChat(config = {}) {
     const scroller = sonexChatScroll();
     const uploadUrl = config?.uploadUrl || '/assistant/attachments';
+    const cancelUrl = config?.cancelUrl || '/assistant/cancel';
     const maxBytes = Number(config?.maxBytes) > 0 ? Number(config.maxBytes) : 12 * 1024 * 1024;
 
     return {
@@ -207,9 +227,16 @@ export function sonexCopilotChat(config = {}) {
         uploadProgress: 0,
         uploadStage: '',
         clientError: null,
+        clientNotice: null,
         lightboxImage: null,
         copiedMessageId: null,
         _copiedTimer: null,
+        _noticeTimer: null,
+        _activeRequestId: null,
+        _activeUploadController: null,
+        _activePendingThumbUrl: null,
+        _activeSubmittedText: '',
+        _activeSubmittedAttachment: null,
 
         init() {
             scroller.init.call(this);
@@ -232,8 +259,54 @@ export function sonexCopilotChat(config = {}) {
         },
 
         destroy() {
+            if (this._activeUploadController) {
+                try {
+                    this._activeUploadController.abort();
+                } catch (_) {
+                    // ignore
+                }
+                this._activeUploadController = null;
+            }
+            this._revokePendingThumb();
+            if (this._noticeTimer) {
+                clearTimeout(this._noticeTimer);
+                this._noticeTimer = null;
+            }
+            if (this._copiedTimer) {
+                clearTimeout(this._copiedTimer);
+                this._copiedTimer = null;
+            }
             this.clearPendingAttachment();
             scroller.destroy.call(this);
+        },
+
+        _revokePendingThumb() {
+            if (this._activePendingThumbUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+                try {
+                    URL.revokeObjectURL(this._activePendingThumbUrl);
+                } catch (_) {
+                    // ignore
+                }
+            }
+            this._activePendingThumbUrl = null;
+        },
+
+        _showNotice(message, durationMs = 4000) {
+            this.clientNotice = message;
+            if (this._noticeTimer) {
+                clearTimeout(this._noticeTimer);
+            }
+            this._noticeTimer = setTimeout(() => {
+                this.clientNotice = null;
+                this._noticeTimer = null;
+            }, durationMs);
+        },
+
+        _generateRequestId() {
+            if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+                return crypto.randomUUID();
+            }
+            return `req_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
         },
 
         resizeInput() {
@@ -380,7 +453,7 @@ export function sonexCopilotChat(config = {}) {
             }
         },
 
-        async uploadAttachment(file) {
+        async uploadAttachment(file, signal = undefined) {
             const buffer = await file.arrayBuffer();
             const bytes = new Uint8Array(buffer);
             const totalChunks = Math.max(1, Math.ceil(bytes.byteLength / COPILOT_UPLOAD_CHUNK_BYTES));
@@ -394,6 +467,12 @@ export function sonexCopilotChat(config = {}) {
             let lastData = null;
 
             for (let i = 0; i < totalChunks; i++) {
+                if (signal?.aborted) {
+                    const abortErr = new Error('Unggahan dihentikan.');
+                    abortErr.name = 'AbortError';
+                    throw abortErr;
+                }
+
                 const start = i * COPILOT_UPLOAD_CHUNK_BYTES;
                 const end = Math.min(bytes.byteLength, start + COPILOT_UPLOAD_CHUNK_BYTES);
                 const slice = bytes.subarray(start, end);
@@ -401,6 +480,7 @@ export function sonexCopilotChat(config = {}) {
                 const response = await fetch(uploadUrl, {
                     method: 'POST',
                     credentials: 'same-origin',
+                    signal,
                     headers: {
                         'Content-Type': 'application/octet-stream',
                         'Accept': 'application/json',
@@ -432,6 +512,79 @@ export function sonexCopilotChat(config = {}) {
             return lastData.attachment_token;
         },
 
+        stopGeneration() {
+            if (!this.sending) {
+                return;
+            }
+
+            const cancelledId = this._activeRequestId;
+            const restoredText = this._activeSubmittedText;
+            const restoredAttachment = this._activeSubmittedAttachment;
+
+            this._activeRequestId = null;
+            this._activeSubmittedText = '';
+            this._activeSubmittedAttachment = null;
+
+            if (this._activeUploadController) {
+                try {
+                    this._activeUploadController.abort();
+                } catch (_) {
+                    // ignore
+                }
+                this._activeUploadController = null;
+            }
+
+            this._revokePendingThumb();
+
+            this.sending = false;
+            this.pendingPrompt = null;
+            this.pendingOutgoingAttachment = null;
+            this.uploadProgress = 0;
+            this.uploadStage = '';
+            this.clientError = null;
+
+            // Restore the user's prompt & attachment immediately so they can edit a typo and resend
+            if (!String(this.draft ?? '').trim() && restoredText) {
+                this.draft = restoredText;
+            }
+            if (!this.pendingAttachment && restoredAttachment) {
+                const restoredPreview = restoredAttachment.kind === 'image'
+                    && restoredAttachment.file
+                    && typeof URL !== 'undefined'
+                    && typeof URL.createObjectURL === 'function'
+                    ? URL.createObjectURL(restoredAttachment.file)
+                    : null;
+                this.pendingAttachment = { ...restoredAttachment, previewUrl: restoredPreview };
+            }
+
+            this._showNotice('Respons dihentikan. Anda dapat mengedit prompt lalu kirim ulang.');
+
+            const runNextTick = (cb) => (typeof this.$nextTick === 'function' ? this.$nextTick(cb) : cb());
+            runNextTick(() => {
+                this.resizeInput();
+                this.$refs?.copilotInput?.focus?.();
+            });
+
+            if (cancelledId && typeof fetch === 'function') {
+                const csrfToken = typeof document !== 'undefined'
+                    ? (document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '')
+                    : '';
+
+                fetch(cancelUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify({ request_id: cancelledId }),
+                }).catch(() => {
+                    // Best-effort server-side cancel
+                });
+            }
+        },
+
         async submitPrompt() {
             const text = String(this.draft ?? '').trim();
             const attached = this.pendingAttachment;
@@ -441,8 +594,20 @@ export function sonexCopilotChat(config = {}) {
             }
 
             const runNextTick = (cb) => (typeof this.$nextTick === 'function' ? this.$nextTick(cb) : cb());
+            const requestId = this._generateRequestId();
+            const uploadController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
+            this._activeRequestId = requestId;
+            this._activeUploadController = uploadController;
+            this._activeSubmittedText = text;
+            this._activeSubmittedAttachment = attached;
 
             this.clientError = null;
+            this.clientNotice = null;
+            if (this._noticeTimer) {
+                clearTimeout(this._noticeTimer);
+                this._noticeTimer = null;
+            }
             this.attachMenuOpen = false;
             this.pendingPrompt = text;
             this.pendingTime = this.formatNowTime();
@@ -461,6 +626,7 @@ export function sonexCopilotChat(config = {}) {
                     pendingThumbUrl = attached.previewUrl || null;
                 }
             }
+            this._activePendingThumbUrl = pendingThumbUrl;
 
             this.pendingOutgoingAttachment = attached
                 ? {
@@ -483,21 +649,28 @@ export function sonexCopilotChat(config = {}) {
             try {
                 let attachmentToken = null;
                 if (attached) {
-                    attachmentToken = await this.uploadAttachment(attached.file);
+                    attachmentToken = await this.uploadAttachment(attached.file, uploadController?.signal);
+                    if (this._activeRequestId !== requestId) {
+                        return;
+                    }
                     this.uploadStage = '';
                     if (this.$refs?.aiStatusEl) {
                         this.$refs.aiStatusEl.textContent = 'Memproses lampiran…';
                     }
                 }
 
+                if (this._activeRequestId !== requestId) {
+                    return;
+                }
+
                 if (this.$wire && typeof this.$wire.send === 'function') {
-                    if (attachmentToken) {
-                        await this.$wire.send(text, attachmentToken);
-                    } else {
-                        await this.$wire.send(text);
-                    }
+                    await this.$wire.send(text, attachmentToken, requestId);
                 }
             } catch (err) {
+                // Ignore abort errors triggered intentionally by stopGeneration()
+                if (err?.name === 'AbortError' || this._activeRequestId !== requestId) {
+                    return;
+                }
                 requestFailed = true;
                 this.draft = text;
                 if (attached) {
@@ -510,13 +683,17 @@ export function sonexCopilotChat(config = {}) {
                     this.clientError = err.message;
                 }
             } finally {
-                if (pendingThumbUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-                    try {
-                        URL.revokeObjectURL(pendingThumbUrl);
-                    } catch (_) {
-                        // ignore
-                    }
+                // If user stopped or started a newer request, do NOT clobber their current composer state
+                if (this._activeRequestId !== requestId) {
+                    return;
                 }
+
+                this._activeRequestId = null;
+                this._activeUploadController = null;
+                this._activeSubmittedText = '';
+                this._activeSubmittedAttachment = null;
+                this._revokePendingThumb();
+
                 this.pendingPrompt = null;
                 this.pendingOutgoingAttachment = null;
                 this.sending = false;

@@ -161,6 +161,24 @@ class ActionExecutionFlowTest extends TestCase
         Storage::disk('local')->assertMissing('invoices/INV-TEST-2026-001.pdf');
     }
 
+    public function test_reject_without_reason_stores_default_actor_reason(): void
+    {
+        [$user, , $action] = $this->createApprovalScenario();
+
+        Livewire::actingAs($user)
+            ->test(ApprovalDetailModal::class, ['actionId' => $action->id])
+            ->set('rejectionReason', '')
+            ->call('reject')
+            ->assertHasNoErrors()
+            ->assertDispatched('approval-completed');
+
+        $action->refresh();
+
+        $this->assertSame(ActionStatus::REJECTED, $action->status);
+        $this->assertSame('Ditolak oleh '.$user->name.'.', $action->rejection_reason);
+        $this->assertNotNull($action->rejected_at);
+    }
+
     public function test_same_action_cannot_be_executed_twice(): void
     {
         [$user, , $action] = $this->createApprovalScenario();
