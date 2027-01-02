@@ -98,19 +98,19 @@
                             @click="openProject({{ $item->id }}, {{ $activeProject?->id ?? 'null' }})"
                             :disabled="loadingProjectId !== null"
                             data-chat-project-id="freelancer-{{ $item->id }}"
-                            class="sonex-chat-list-item flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left transition-opacity disabled:opacity-75 {{ $isSelected ? 'bg-[#1C1B1B] text-[#FFFBF4]' : 'hover:bg-[#FFF5D6]/60 text-[#1C1B1B]' }}"
+                            class="sonex-chat-list-item flex w-full items-start justify-between gap-2.5 px-3.5 py-3 text-left transition-opacity disabled:opacity-75 {{ $isSelected ? 'bg-white text-[#1C1B1B] hover:bg-[#FFF5D6]/60 lg:bg-[#1C1B1B] lg:text-[#FFFBF4] lg:hover:bg-[#1C1B1B]' : 'bg-white text-[#1C1B1B] hover:bg-[#FFF5D6]/60' }}"
                         >
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1.5">
-                                    <p class="truncate text-xs font-extrabold {{ $isSelected ? 'text-[#FFFBF4]' : 'text-[#1C1B1B]' }}">
+                                    <p class="truncate text-xs font-extrabold {{ $isSelected ? 'text-[#1C1B1B] lg:text-[#FFFBF4]' : 'text-[#1C1B1B]' }}">
                                         {{ $item->title }}
                                     </p>
                                 </div>
-                                <p class="mt-0.5 truncate text-[11px] font-medium {{ $isSelected ? 'text-[#FFD56C]' : 'text-[#77716C]' }}">
+                                <p class="mt-0.5 truncate text-[11px] font-medium {{ $isSelected ? 'text-[#77716C] lg:text-[#FFD56C]' : 'text-[#77716C]' }}">
                                     {{ $item->client_name }}
                                 </p>
                                 <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    <span class="inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold {{ $isSelected ? 'border-white/25 bg-white/12 text-[#FFFBF4]' : 'border-[#1C1B1B]/20 bg-[#FFFBF4] text-[#4D4844]' }}">
+                                    <span class="inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold {{ $isSelected ? 'border-[#1C1B1B]/20 bg-[#FFFBF4] text-[#4D4844] lg:border-white/25 lg:bg-white/12 lg:text-[#FFFBF4]' : 'border-[#1C1B1B]/20 bg-[#FFFBF4] text-[#4D4844]' }}">
                                         {{ $item->status->label() }}
                                     </span>
                                     @if ($item->pending_actions_count > 0)
@@ -123,14 +123,17 @@
 
                             <div class="flex shrink-0 items-center gap-1.5 self-center">
                                 @if ($item->unread_client_messages_count > 0)
-                                    <span class="inline-flex min-w-5 items-center justify-center rounded-full border-2 border-[#1C1B1B] bg-[#60B2AB] px-1.5 py-0.5 text-[10px] font-black text-[#1C1B1B] tabular-nums">
-                                        {{ $item->unread_client_messages_count }}
+                                    <span
+                                        data-project-unread-badge="{{ $item->id }}"
+                                        class="inline-flex min-w-5 items-center justify-center rounded-full border-2 px-1.5 py-0.5 text-[10px] font-black leading-4 tabular-nums {{ $isSelected ? 'border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[1.5px_1.5px_0_#1C1B1B] lg:border-[#FFFBF4] lg:bg-[#FFD56C] lg:shadow-none' : 'border-[#1C1B1B] bg-[#60B2AB] text-[#1C1B1B] shadow-[1.5px_1.5px_0_#1C1B1B]' }}"
+                                    >
+                                        {{ $item->unread_client_messages_count > 99 ? '99+' : $item->unread_client_messages_count }}
                                     </span>
                                 @endif
                                 <svg
                                     x-show="loadingProjectId === {{ $item->id }}"
                                     style="display: none;"
-                                    class="h-4 w-4 animate-spin lg:hidden {{ $isSelected ? 'text-[#FFD56C]' : 'text-[#1C1B1B]' }}"
+                                    class="h-4 w-4 animate-spin text-[#1C1B1B] lg:hidden"
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     stroke="currentColor"
@@ -141,7 +144,7 @@
                                 </svg>
                                 <svg
                                     x-show="loadingProjectId !== {{ $item->id }}"
-                                    class="h-4 w-4 lg:hidden {{ $isSelected ? 'text-[#FFD56C]' : 'text-[#77716C]' }}"
+                                    class="h-4 w-4 text-[#77716C] lg:hidden"
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     stroke="currentColor"
