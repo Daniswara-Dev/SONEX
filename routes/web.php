@@ -5,6 +5,7 @@ use App\Http\Controllers\ChatAttachmentController;
 use App\Http\Controllers\CopilotAttachmentController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\NotificationBadgeController;
+use App\Http\Controllers\PasswordResetController;
 use App\Livewire\Agent\CopilotAssistant;
 use App\Livewire\Approvals\ApprovalCenter;
 use App\Livewire\Chat\ClientChatPortal;
@@ -38,6 +39,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1')->name('login.store');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1')->name('register.store');
+
+    // Lupa & Atur Ulang Kata Sandi (tautan reset sekali pakai via email)
+    Route::get('/forgot-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:5,1')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
