@@ -280,11 +280,9 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
                     activeIndicatorTl = null;
                     activeIndicatorTarget = null;
                 }
-                const settled = measureLink(targetLink) || target;
                 gsap.set(pill, {
                     x: 0,
-                    y: settled.y,
-                    height: settled.height,
+                    y: target.y,
                     scaleY: 1,
                     willChange: 'auto',
                 });
@@ -292,12 +290,11 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
         });
         activeIndicatorTl = tl;
 
-        // Single pure GPU translate3d glide (no double-stretch or double-bounce hitch across SPA swaps)
+        // Pure GPU translate3d glide only (height is set once above, zero per-frame layout/raster thrash)
         tl.to(
             pill,
             {
                 y: target.y,
-                height: target.height,
                 duration: durationSec,
                 ease: isResume ? 'power2.out' : 'power3.out',
                 force3D: true,
@@ -324,7 +321,7 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
         }
     };
 
-    const syncPosition = ({ animate = false, duration = 0.26 } = {}) => {
+    const syncPosition = ({ animate = false, duration = 0.24, fromYOverride = null } = {}) => {
         const activeLink = getVisualOrCurrentLink();
         if (!activeLink) {
             return;
@@ -333,20 +330,33 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
         if (!rect) {
             return;
         }
+        gsap.set(pill, { height: rect.height });
         if (!animate || reduceMotion) {
-            gsap.set(pill, { x: 0, y: rect.y, height: rect.height, scaleY: 1, autoAlpha: 1 });
+            gsap.set(pill, { x: 0, y: rect.y, scaleY: 1, autoAlpha: 1, force3D: true });
             return;
+        }
+        if (typeof fromYOverride === 'number' && Number.isFinite(fromYOverride)) {
+            gsap.set(pill, { x: 0, y: fromYOverride, scaleY: 1, autoAlpha: 1, force3D: true });
         }
         gsap.to(pill, {
             x: 0,
             y: rect.y,
-            height: rect.height,
             scaleY: 1,
             autoAlpha: 1,
             duration,
             ease: 'power3.out',
+            force3D: true,
             overwrite: 'auto',
         });
+    };
+
+    const getCurrentPillY = () => {
+        const pillOpacity = Number(gsap.getProperty(pill, 'opacity')) || 0;
+        if (pillOpacity <= 0.05) {
+            return null;
+        }
+        const y = Number(gsap.getProperty(pill, 'y'));
+        return Number.isFinite(y) ? y : null;
     };
 
     const alignToCurrentRoute = ({ allowGlide = true } = {}) => {
@@ -511,7 +521,7 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
 
     if (typeof ResizeObserver !== 'undefined') {
         const ro = new ResizeObserver(() => {
-            if (!activeIndicatorTl) {
+            if (!activeIndicatorTl && aside.dataset.sidebarToggling !== '1') {
                 syncPosition({ animate: false });
             }
         });
@@ -521,6 +531,7 @@ function bindSidebarActivePill(aside, { reduceMotion, cleanups }) {
 
     return {
         syncPosition,
+        getCurrentPillY,
         onNavigated: () => alignToCurrentRoute({ allowGlide: true }),
     };
 }
@@ -903,7 +914,8 @@ export function initSidebarMotion() {
                 }
 
                 // Pause background 3D WebGL ticks briefly so flex-width glide stays locked at 60fps
-                window.__sonexThreeBg?.pauseFor?.(360);
+                window.__sonexThreeBg?.pauseFor?.(320);
+                aside.dataset.sidebarToggling = '1';
                 aside.style.willChange = 'width';
 
                 if (tooltips.length > 0) {
@@ -913,37 +925,42 @@ export function initSidebarMotion() {
                 const tl = gsap.timeline({
                     onComplete: () => {
                         activeToggleTl = null;
+                        delete aside.dataset.sidebarToggling;
                         aside.style.willChange = '';
                         pillController.syncPosition({ animate: false });
-                        window.__sonexThreeBg?.resume?.();
+                        if (!window.__sonexDashboardAnimating) {
+                            window.__sonexThreeBg?.resume?.();
+                        }
                         window.dispatchEvent(new CustomEvent('sonex:sidebar-resized'));
                     },
                 });
                 activeToggleTl = tl;
+
+                const startPillY = pillController.getCurrentPillY?.() ?? null;
 
                 if (expanded) {
                     if (dotBadges.length > 0) {
                         tl.to(dotBadges, { scale: 0, autoAlpha: 0, duration: 0.12, ease: 'power2.in' }, 0);
                     }
 
-                    // Apply section box height once upfront (avoids per-frame vertical layout thrash)
+                    // Apply section box height once upfront -> single GPU pill glide (zero per-frame vertical layout thrash)
                     if (sections.length > 0) {
                         gsap.set(sections, { height: 'auto', marginBottom: 4, autoAlpha: 0, x: -6 });
                     }
-                    pillController.syncPosition({ animate: true, duration: 0.28 });
+                    pillController.syncPosition({ animate: true, duration: 0.24, fromYOverride: startPillY });
 
                     tl.to(
                         aside,
                         {
                             width: WIDTH_EXPANDED,
-                            duration: 0.28,
+                            duration: 0.26,
                             ease: 'power3.out',
                         },
                         0,
                     );
 
                     if (chevron) {
-                        tl.to(chevron, { rotation: 180, duration: 0.26, ease: 'back.out(1.4)' }, 0);
+                        tl.to(chevron, { rotation: 180, duration: 0.24, ease: 'back.out(1.4)' }, 0);
                     }
 
                     if (sections.length > 0) {
@@ -952,11 +969,11 @@ export function initSidebarMotion() {
                             {
                                 autoAlpha: 1,
                                 x: 0,
-                                duration: 0.2,
+                                duration: 0.18,
                                 ease: 'power3.out',
                                 clearProps: 'transform',
                             },
-                            0.05,
+                            0.04,
                         );
                     }
 
@@ -967,11 +984,11 @@ export function initSidebarMotion() {
                             {
                                 autoAlpha: 1,
                                 x: 0,
-                                duration: 0.22,
-                                stagger: 0.014,
+                                duration: 0.2,
+                                stagger: 0.012,
                                 ease: 'power3.out',
                             },
-                            0.05,
+                            0.04,
                         );
                     }
                 } else {
@@ -981,42 +998,31 @@ export function initSidebarMotion() {
                             {
                                 autoAlpha: 0,
                                 x: -6,
-                                duration: 0.11,
+                                duration: 0.1,
                                 ease: 'power2.in',
                             },
                             0,
                         );
                     }
 
+                    // Collapse section boxes ONCE upfront and glide pill purely via GPU y (eliminates 60fps height + offsetTop thrashing!)
                     if (sections.length > 0) {
-                        tl.to(
-                            sections,
-                            {
-                                height: 0,
-                                marginBottom: 0,
-                                autoAlpha: 0,
-                                duration: 0.22,
-                                ease: 'power3.out',
-                                onUpdate: () => {
-                                    pillController.syncPosition({ animate: false });
-                                },
-                            },
-                            0,
-                        );
+                        gsap.set(sections, { height: 0, marginBottom: 0, autoAlpha: 0 });
                     }
+                    pillController.syncPosition({ animate: true, duration: 0.22, fromYOverride: startPillY });
 
                     tl.to(
                         aside,
                         {
                             width: WIDTH_COLLAPSED,
-                            duration: 0.24,
+                            duration: 0.22,
                             ease: 'power3.out',
                         },
-                        0.03,
+                        0.02,
                     );
 
                     if (chevron) {
-                        tl.to(chevron, { rotation: 0, duration: 0.24, ease: 'back.out(1.3)' }, 0.03);
+                        tl.to(chevron, { rotation: 0, duration: 0.22, ease: 'back.out(1.3)' }, 0.02);
                     }
 
                     if (dotBadges.length > 0) {
@@ -1025,10 +1031,10 @@ export function initSidebarMotion() {
                             {
                                 scale: 1,
                                 autoAlpha: 1,
-                                duration: 0.2,
+                                duration: 0.18,
                                 ease: 'back.out(1.6)',
                             },
-                            0.14,
+                            0.12,
                         );
                     }
                 }
@@ -1387,6 +1393,10 @@ function initLiveNotificationBadgeSync() {
     });
 
     window.setInterval(() => {
+        // Skip redundant background badge poll while on /chat (pollRoom already pushes live counts via sonex-notification-counts)
+        if (window.location?.pathname?.startsWith('/chat')) {
+            return;
+        }
         fetchLiveNotificationCounts();
     }, 8000);
 }
