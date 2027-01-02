@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Portal Proyek Klien' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -14,11 +17,8 @@
     <header class="sticky top-0 z-30 border-b-2 border-[#1C1B1B] bg-[#FFFBF4]/95 backdrop-blur-md">
         <div class="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2.5 px-3 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
             <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                <span class="neo-brand-badge flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9">
-                    <svg class="h-4 w-4 sm:h-4.5 sm:w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
-                    </svg>
+                <span class="neo-brand-badge flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-xl sm:h-9 sm:w-9">
+                    <x-brand-logo class="h-full w-full" />
                 </span>
                 <div class="min-w-0">
                     <span class="block truncate text-xs font-black tracking-tight text-[#1C1B1B] sm:text-sm">{{ config('sonex.product_name', 'SONEX') }} · Client Project Hub</span>
