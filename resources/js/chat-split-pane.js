@@ -98,6 +98,8 @@ export function createChatSplitPaneController(options = {}) {
         startRightPx: 0,
         _resizeObserver: null,
         _onWindowResize: null,
+        _onVisibilityChange: null,
+        _lastReportedRoomVisible: null,
         _syncRaf: 0,
         _boundMove: null,
         _boundUp: null,
@@ -172,6 +174,18 @@ export function createChatSplitPaneController(options = {}) {
                 this._onWindowResize = () => scheduleSync();
                 globalTarget.addEventListener('resize', this._onWindowResize, { passive: true });
             }
+
+            if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+                this._onVisibilityChange = () => this._syncRoomVisibility();
+                document.addEventListener('visibilitychange', this._onVisibilityChange);
+            }
+
+            const syncInitialVisibility = () => this._syncRoomVisibility();
+            if (typeof this.$nextTick === 'function') {
+                this.$nextTick(syncInitialVisibility);
+            } else {
+                syncInitialVisibility();
+            }
         },
 
         destroy() {
@@ -184,6 +198,29 @@ export function createChatSplitPaneController(options = {}) {
             if (this._onWindowResize && globalTarget?.removeEventListener) {
                 globalTarget.removeEventListener('resize', this._onWindowResize);
                 this._onWindowResize = null;
+            }
+            if (this._onVisibilityChange && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+                document.removeEventListener('visibilitychange', this._onVisibilityChange);
+                this._onVisibilityChange = null;
+            }
+        },
+
+        _isRoomVisible() {
+            const tabVisible = typeof document === 'undefined' || !document.hidden;
+            if (!tabVisible) {
+                return false;
+            }
+            return this.viewportMode !== 'mobile' || this.mobilePane === 'chat';
+        },
+
+        _syncRoomVisibility(force = false) {
+            const nextVisible = this._isRoomVisible();
+            if (!force && this._lastReportedRoomVisible === nextVisible) {
+                return;
+            }
+            this._lastReportedRoomVisible = nextVisible;
+            if (this.$wire && typeof this.$wire.setRoomVisibility === 'function') {
+                this.$wire.setRoomVisibility(nextVisible);
             }
         },
 
@@ -252,18 +289,21 @@ export function createChatSplitPaneController(options = {}) {
                     this.tabletDrawerOpen = false;
                 }
                 this.rightWidthPx = null;
+                this._syncRoomVisibility();
                 return;
             }
 
             this.tabletDrawerOpen = false;
             if (containerWidth <= 0) {
                 this.rightWidthPx = null;
+                this._syncRoomVisibility();
                 return;
             }
 
             const clamped = clampChatRightWidth(this.preferredRatio * containerWidth, containerWidth, projectsWidth);
             this.rightWidthPx = clamped.widthPx;
             this.rightRatio = clamped.ratio;
+            this._syncRoomVisibility();
         },
 
         _animatePane(pane, direction = 'push') {
@@ -305,6 +345,7 @@ export function createChatSplitPaneController(options = {}) {
             const resolvedDir = direction || (order[pane] < order[prev] ? 'pop' : 'push');
             this.mobilePane = pane;
             this._animatePane(pane, resolvedDir);
+            this._syncRoomVisibility();
         },
 
         selectMobileProject() {
@@ -320,13 +361,15 @@ export function createChatSplitPaneController(options = {}) {
 
             if (this.viewportMode !== 'mobile') {
                 if (!isSame && this.$wire && typeof this.$wire.selectProject === 'function') {
+                    this._lastReportedRoomVisible = true;
                     await this.$wire.selectProject(targetId);
                 }
                 return;
             }
 
             // Mobile WhatsApp flow:
-            // - If already loaded in DOM, push straight into chat with clean slide + bottom scroll.
+            // - If already loaded in DOM, push straight into chat with clean slide + bottom scroll
+            //   and mark messages as read now that the user actually opened the room.
             // - If switching to another project, wait for Livewire morph BEFORE revealing chat
             //   so the old project never flashes ghosted on screen!
             if (isSame) {
@@ -341,6 +384,7 @@ export function createChatSplitPaneController(options = {}) {
             this.loadingProjectId = targetId;
             try {
                 if (this.$wire && typeof this.$wire.selectProject === 'function') {
+                    this._lastReportedRoomVisible = true;
                     await this.$wire.selectProject(targetId);
                 }
                 this.setMobilePane('chat', 'push');
