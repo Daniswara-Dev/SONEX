@@ -29,6 +29,9 @@
     <meta name="theme-color" content="#FFFBF4">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Masuk' }} — {{ config('sonex.product_name', 'SONEX') }}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,10 +110,7 @@
                 <div class="brand-wrap">
                     <a href="{{ route('login') }}" class="brand" @if ($canSwitchToLogin) data-auth-switch="login" @endif>
                         <div class="brand-icon" aria-hidden="true">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.5 12.5l2 2 4-4.5" />
-                            </svg>
+                            <x-brand-logo />
                         </div>
                         <div class="brand-meta">
                             <span class="brand-name">{{ config('sonex.product_name', 'SONEX') }}</span>
