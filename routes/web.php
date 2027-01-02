@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChatAttachmentController;
 use App\Http\Controllers\CopilotAttachmentController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\NotificationBadgeController;
 use App\Livewire\Agent\CopilotAssistant;
 use App\Livewire\Approvals\ApprovalCenter;
 use App\Livewire\Chat\ClientChatPortal;
@@ -43,6 +44,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/dashboard', Overview::class)->name('dashboard');
+    Route::get('/notifications/counts', NotificationBadgeController::class)
+        ->middleware('throttle:120,1')
+        ->name('notifications.counts');
     Route::get('/settings/rate-card', RateCardSettings::class)->name('settings.rate-card');
 
     // Fase 2: CRUD proyek, intake, dan Smart Brief Audit
