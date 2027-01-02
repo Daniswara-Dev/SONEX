@@ -1,11 +1,11 @@
 <div data-sonex-projects="intake" class="mx-auto max-w-5xl space-y-6">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="neo-hero-panel flex flex-col gap-3.5 rounded-3xl p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
         <div class="min-w-0">
             <span data-projects-hero-pill data-projects-reveal class="inline-flex items-center rounded-lg border-2 border-[#1C1B1B] bg-[#FFF5D6] px-2.5 py-0.5 text-[10px] font-black tracking-wider text-[#1C1B1B] uppercase shadow-[2px_2px_0_#1C1B1B]">
                 Modul 1 · Smart Brief Audit
             </span>
-            <h2 data-gsap-heading data-projects-reveal class="mt-2 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
-            <p data-gsap-hero-item data-projects-reveal class="mt-1 text-sm font-medium text-[#77716C]">
+            <h2 data-gsap-heading data-projects-reveal class="mt-2.5 text-2xl font-black tracking-tight text-[#1C1B1B] sm:text-3xl">Project Intake &amp; Red-Flag Auditor</h2>
+            <p data-gsap-hero-item data-projects-reveal class="mt-1.5 text-sm font-medium leading-relaxed text-[#5C5550]">
                 Paste chat kesepakatan atau unggah PDF brief. AI SONEX akan mengekstrak struktur proyek, mendeteksi red flags,
                 dan menghitung skor risiko. Kamu tetap bisa mengedit semua hasil sebelum menyimpan baseline.
             </p>
@@ -120,9 +120,9 @@
                         saat hasil audit ditampilkan. Teks asli tetap tersimpan utuh di database proyek.
                     </p>
                 </div>
-                <label class="relative inline-flex shrink-0 cursor-pointer items-center pt-0.5">
+                <label class="mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
                     <input type="checkbox" wire:model="maskPii" class="peer sr-only">
-                    <div class="h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition peer-checked:bg-[#60B2AB] after:absolute after:top-1 after:left-1 after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-all peer-checked:after:translate-x-5"></div>
+                    <div class="relative h-7 w-12 rounded-full border-2 border-[#1C1B1B] bg-white transition-colors peer-checked:bg-[#60B2AB] after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:border-2 after:border-[#1C1B1B] after:bg-[#FFFBF4] after:transition-transform peer-checked:after:translate-x-5"></div>
                 </label>
             </div>
 
