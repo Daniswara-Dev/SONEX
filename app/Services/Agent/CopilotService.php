@@ -57,7 +57,14 @@ class CopilotService
         ?bool $maskPii = null,
         ?array $attachment = null,
         ?CopilotConversation $conversation = null,
+        ?callable $onStatus = null,
     ): CopilotMessage {
+        $emit = static function (string $status) use ($onStatus): void {
+            if ($onStatus !== null) {
+                $onStatus($status);
+            }
+        };
+
         $trimmedQuestion = trim($question);
 
         if ($trimmedQuestion === '' && $attachment === null) {
@@ -140,6 +147,12 @@ class CopilotService
 
         $userParts = [];
         if ($attachment !== null) {
+            $emit(match ($attachment['kind'] ?? 'document') {
+                CopilotMessage::ATTACHMENT_IMAGE => 'Menganalisis gambar lampiran…',
+                CopilotMessage::ATTACHMENT_VIDEO => 'Menganalisis video lampiran…',
+                default => 'Membaca isi dokumen lampiran…',
+            });
+
             [$attachmentTextNote, $inlinePart] = $this->prepareAttachmentForGemini($attachment, $shouldMask, $masker);
             if ($attachmentTextNote !== null) {
                 $promptText = $attachmentTextNote."\n\n".$promptText;
@@ -149,6 +162,10 @@ class CopilotService
             }
         }
         $userParts[] = ['text' => $promptText];
+
+        if ($shouldMask && $masker->tokenCount() > 0) {
+            $emit('Menyamarkan data sensitif (PII)…');
+        }
 
         $contents[] = [
             'role' => 'user',
@@ -180,6 +197,12 @@ class CopilotService
         $maxIterations = 4;
 
         for ($iteration = 1; $iteration <= $maxIterations; $iteration++) {
+            if ($iteration === 1) {
+                $emit($attachment !== null ? 'Memahami pertanyaan & lampiran…' : 'Memahami pertanyaan…');
+            } else {
+                $emit('Menyusun jawaban berdasarkan data proyek…');
+            }
+
             $response = $this->geminiClient->generateContent(
                 systemInstruction: $systemInstruction,
                 contents: $contents,
@@ -213,6 +236,8 @@ class CopilotService
                     $responseParts[] = ['functionResponse' => $errPayload];
                     continue;
                 }
+
+                $emit($this->statusMessageForTool($toolName));
 
                 $execution = $registry->execute($toolName, $toolArgs, $toolContext);
                 $invokedTools[] = $toolName;
@@ -253,6 +278,16 @@ class CopilotService
         $conversation->forceFill(['last_message_at' => $replyTimestamp])->save();
 
         return $assistantMessage;
+    }
+
+    private function statusMessageForTool(string $toolName): string
+    {
+        return match ($toolName) {
+            'get_workspace_summary' => 'Membaca ringkasan seluruh proyek Anda…',
+            'get_project_baseline' => 'Memeriksa baseline proyek & sisa revisi…',
+            'calculate_addon_price' => 'Menghitung estimasi biaya add-on…',
+            default => 'Memeriksa data workspace…',
+        };
     }
 
     private function systemInstruction(User $user, ?Project $project): string
