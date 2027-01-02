@@ -18,6 +18,7 @@ test('LENIS_CONFIG matches smooth wheel momentum baseline and valid easing curve
     assert.equal(LENIS_CONFIG.smoothWheel, true);
     assert.equal(LENIS_CONFIG.duration, 1.1);
     assert.equal(LENIS_CONFIG.syncTouch, false);
+    assert.equal(LENIS_CONFIG.allowNestedScroll, true);
     assert.equal(typeof LENIS_CONFIG.easing, 'function');
     assert.ok(LENIS_CONFIG.easing(0) < 0.01);
     assert.ok(LENIS_CONFIG.easing(0.5) > 0.9 && LENIS_CONFIG.easing(0.5) < 1);
